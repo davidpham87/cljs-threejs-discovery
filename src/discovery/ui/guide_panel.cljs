@@ -91,7 +91,9 @@
   [lesson params]
   (when-let [data-fn (:lesson/data-fn lesson)]
     (try
-      (:tower/invariant-check (data-fn params))
+      (let [spec (data-fn params)]
+        (or (:tower/invariant-check spec)
+            (:flex/invariant-check spec)))
       (catch :default _ nil))))
 
 (defn- solution-drawer

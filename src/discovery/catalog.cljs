@@ -1,5 +1,5 @@
 (ns discovery.catalog
-  "Single source of truth for the 8 interactive discovery lessons, binding pure
+  "Single source of truth for the 9 interactive discovery lessons, binding pure
    data models, R3F scenes, Pólya guides, camera presets, and control specs."
   (:require [discovery.lessons.data.l01-stage :as d01]
             [discovery.lessons.data.l02-hierarchy :as d02]
@@ -9,6 +9,7 @@
             [discovery.lessons.data.l06-data-artefact :as d06]
             [discovery.lessons.data.l07-procedural-instancing :as d07]
             [discovery.lessons.data.l08-cyber-pavilion :as d08]
+            [discovery.lessons.data.l09-webgl-flex :as d09]
             [discovery.lessons.guides :as guides]
             [discovery.lessons.scenes.l01-stage :as s01]
             [discovery.lessons.scenes.l02-hierarchy :as s02]
@@ -18,6 +19,7 @@
             [discovery.lessons.scenes.l06-data-artefact :as s06]
             [discovery.lessons.scenes.l07-procedural-instancing :as s07]
             [discovery.lessons.scenes.l08-cyber-pavilion :as s08]
+            [discovery.lessons.scenes.l09-webgl-flex :as s09]
             [discovery.lessons.solutions :as solutions]))
 
 (def lessons
@@ -359,7 +361,74 @@
     :lesson/data-fn d08/scene-spec
     :lesson/scene s08/scene
     :lesson/guide (get guides/guides :08-cyber-pavilion)
-    :lesson/solutions (get solutions/by-lesson :08-cyber-pavilion)}])
+    :lesson/solutions (get solutions/by-lesson :08-cyber-pavilion)}
+
+   {:lesson/id :09-webgl-flex-html
+    :lesson/number "09"
+    :lesson/title "WebGL Flexbox & 3D HTML Layout"
+    :lesson/level "Extension"
+    :lesson/concept "Compare pure WebGL Flexbox meshes side-by-side with live projected 3D DOM Flexbox (<Html transform>), using kebab-case R3F tags."
+    :lesson/camera {:position [0 1.4 9.6] :fov 48}
+    :lesson/target [0 0.15 0]
+    :lesson/background "#080d18"
+    :lesson/aria-description "Interactive 3D comparison stage displaying an extruded pure WebGL Flexbox board beside a live projected HTML CSS Flexbox board inside the WebGL canvas."
+    :lesson/defaults d09/defaults
+    :lesson/controls [{:control/key :flex/render-mode
+                       :control/label "Render Mode"
+                       :control/type :choice
+                       :control/options [{:value :compare :label "Compare Both"}
+                                         {:value :webgl :label "WebGL Only"}
+                                         {:value :html :label "3D <Html> Only"}]}
+                      {:control/key :flex/preset
+                       :control/label "Card Preset"
+                       :control/type :choice
+                       :control/options [{:value :balanced :label "Balanced (Slack)"}
+                                         {:value :hero-split :label "Hero 2:1:1"}]}
+                      {:control/key :flex/direction
+                       :control/label "flex-direction"
+                       :control/type :choice
+                       :control/options [{:value :row :label "Row"}
+                                         {:value :column :label "Column"}]}
+                      {:control/key :flex/justify
+                       :control/label "justify-content"
+                       :control/type :choice
+                       :control/options [{:value :flex-start :label "Start"}
+                                         {:value :center :label "Center"}
+                                         {:value :space-between :label "Between"}
+                                         {:value :space-around :label "Around"}
+                                         {:value :space-evenly :label "Evenly"}]}
+                      {:control/key :flex/align
+                       :control/label "align-items"
+                       :control/type :choice
+                       :control/options [{:value :stretch :label "Stretch"}
+                                         {:value :flex-start :label "Start"}
+                                         {:value :center :label "Center"}
+                                         {:value :flex-end :label "End"}]}
+                      {:control/key :flex/gap
+                       :control/label "Flex Gap"
+                       :control/type :range
+                       :control/min 0.04
+                       :control/max 0.40
+                       :control/step 0.04
+                       :control/unit " u"}
+                      {:control/key :flex/card-depth
+                       :control/label "WebGL Extrusion Depth"
+                       :control/type :range
+                       :control/min 0.04
+                       :control/max 0.42
+                       :control/step 0.02
+                       :control/unit " u"}
+                      {:control/key :flex/tilt-deg
+                       :control/label "Board Tilt Angle"
+                       :control/type :range
+                       :control/min -35
+                       :control/max 35
+                       :control/step 1
+                       :control/unit "°"}]
+    :lesson/data-fn d09/scene-spec
+    :lesson/scene s09/scene
+    :lesson/guide (get guides/guides :09-webgl-flex-html)
+    :lesson/solutions (get solutions/by-lesson :09-webgl-flex-html)}])
 
 (def by-id
   "Lookup map from :lesson/id keyword to full lesson descriptor."

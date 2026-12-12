@@ -1,6 +1,7 @@
 (ns discovery.state
   "Pure ClojureScript state transitions over an open namespaced studio state map.
-   Zero Three.js, React, Reagent, or DOM imports.")
+   Zero Three.js, React, Reagent, or DOM imports."
+  (:require [clojure.string :as str]))
 
 (defn initial-state
   "Builds the initial studio state map from lesson default parameter maps."
@@ -104,15 +105,25 @@
   [state tab]
   (assoc state :app/active-tab tab))
 
+(defn- slug->kebab-str
+  [raw]
+  (let [cleaned (-> (str raw)
+                    str/trim
+                    (str/replace #"^#+" "")
+                    (str/replace #"([0-9a-z])([A-Z])" "$1-$2")
+                    (str/replace #"[_\s]+" "-")
+                    (str/replace #"-+" "-")
+                    (str/replace #"(^-+|-+$)" "")
+                    str/lower-case)]
+    cleaned))
+
 (defn parse-lesson-hash
-  "Parses a URL hash string (e.g. \"#02-transforms-hierarchy\") into a keyword
+  "Parses a URL hash string into a canonical kebab-case lesson ID keyword
    present in valid-ids, or returns nil when invalid or absent."
   [hash-str valid-ids]
   (when (and (string? hash-str) (seq valid-ids))
-    (let [raw (if (= \# (first hash-str))
-                (subs hash-str 1)
-                hash-str)]
-      (when (seq raw)
-        (let [k (keyword raw)]
+    (let [kebab (slug->kebab-str hash-str)]
+      (when (seq kebab)
+        (let [k (keyword kebab)]
           (when (contains? (set valid-ids) k)
             k))))))
