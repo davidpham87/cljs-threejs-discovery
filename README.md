@@ -1,6 +1,6 @@
 # CLJS × Three.js Discovery Studio
 
-An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring eight progressive, 100% procedural 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
+An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring nine progressive, 100% procedural 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
 
 > **Live Demo:** [Live Studio on GitHub Pages](https://davidpham87.github.io/cljs-threejs-discovery/)
 
@@ -48,7 +48,7 @@ This studio was inspired by [`tcoppex/cljs-r3f-projects`](https://github.com/tco
 - **100% procedural scenes**: custom `THREE.LatheGeometry`, single-draw-call `[:instancedMesh]`, and offscreen `<canvas>` textures—zero external `.glb` or `.png` downloads.
 
 ### Why Rich Hickey's Principles Elevate CLJS + Three.js
-1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.lessons.data.*`, `discovery.lessons.guides`, `discovery.lessons.solutions`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
+1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.lessons.data.*`, `discovery.lessons.guides`, `discovery.lessons.solutions`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
 2. **The Epochal Time Model:** Discrete user intent (`!db` studio parameters, pause state, tile selection) lives in immutable state transitions; continuous 60–120 fps rendering runs inside `useFrame` over `useRef` handles with zero VDOM churn.
 3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) are confined to the thin boundary in `src/discovery/r3f.cljs`—respecting WebGL object lifecycles without leaking JS mutation into domain logic.
 
@@ -62,7 +62,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 
 ---
 
-## 8-Lesson Curriculum
+## 9-Lesson Curriculum
 
 | # | Lesson ID | Title | Level | Core Concept & Companion Guide |
 |---|-----------|-------|-------|--------------------------------|
@@ -74,6 +74,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 06 | `:06-data-artefact` | Data-Driven 3D Artefacts: Composing Worlds from Values | Intermediate | Pure EDN Brutalist Spiral Tower + tiny Hiccup interpreter · [06-data-driven-artefacts.md](lessons/06-data-driven-artefacts.md) |
 | 07 | `:07-procedural-instancing` | Procedural Geometry & Instanced Rendering | Advanced | `THREE.LatheGeometry`, 1-draw-call `[:instancedMesh]`, `.dispose()` · [07-procedural-geometry-instancing.md](lessons/07-procedural-geometry-instancing.md) |
 | 08 | `:08-cyber-pavilion` | Capstone: The Neon Cyber-Pavilion | Capstone | `car-show` homage: generalized tunnel, scrolling `CanvasTexture`, dual spots · [08-cyber-pavilion-capstone.md](lessons/08-cyber-pavilion-capstone.md) |
+| 09 | `:09-webgl-flex-html` | WebGL Flexbox & 3D HTML Layout | Extension | Pure CLJS Flexbox meshes vs. 3D `<Html>` CSS Flexbox + kebab Hiccup parser · [09-webgl-flex-and-html.md](lessons/09-webgl-flex-and-html.md) |
 
 ---
 
@@ -110,14 +111,15 @@ npm run release
 │   ├── index.html               # Studio HTML shell
 │   └── css/styles.css           # Light/dark CSS Grid layout & controls
 ├── lessons/
-│   ├── 01-minimal-stage.md      # Pólya guides 01–08 (companion Markdown notes)
-│   └── ...                      # ... through 08-cyber-pavilion-capstone.md
+│   ├── 01-minimal-stage.md      # Pólya guides 01–09 (companion Markdown notes)
+│   └── ...                      # ... through 09-webgl-flex-and-html.md
 ├── src/discovery/
 │   ├── core.cljs                # Root Reagent mount, hash & motion-reduce sync
-│   ├── catalog.cljs             # 8-lesson registry (specs, controls, cameras)
+│   ├── catalog.cljs             # 9-lesson registry (specs, controls, cameras)
+│   ├── hiccup.cljs              # Pure kebab-case Hiccup-to-R3F tag normalizer
 │   ├── math.cljs                # Pure math: clamp, lerp, damp, spherical, hsl
 │   ├── state.cljs               # Pure studio state transitions & hash parser
-│   ├── r3f.cljs                 # Thin R3F boundary (use-dispose!, mutators)
+│   ├── r3f.cljs                 # Thin R3F boundary (use-dispose!, Html, mutators)
 │   ├── ui/
 │   │   ├── sidebar.cljs         # Accessible lesson navigation list
 │   │   ├── stage.cljs           # Single [r3f/canvas] + camera-sync + Orbit
@@ -126,10 +128,11 @@ npm run release
 │   └── lessons/
 │       ├── guides.cljs          # Pure EDN Pólya guide maps for studio UI
 │       ├── solutions.cljs       # Pure CLJS exercise answers & live presets
-│       ├── data/l01..l08.cljs   # Pure CLJS geometry/kinematics/data models
-│       └── scenes/l01..l08.cljs # Declarative R3F Hiccup + useFrame scenes
+│       ├── data/l01..l09.cljs   # Pure CLJS geometry/kinematics/flex models
+│       └── scenes/l01..l09.cljs # Declarative R3F Hiccup + useFrame scenes
 └── test/discovery/
     ├── core_test.cljs           # Unit tests for discovery.math & state
     ├── lessons_early_test.cljs  # Unit tests for pure lesson data 01–04
-    └── lessons_advanced_test.cljs # Unit tests for pure lesson data 05–08
+    ├── lessons_advanced_test.cljs # Unit tests for pure lesson data 05–08
+    └── hiccup_and_flex_test.cljs  # Property & unit tests for hiccup + l09
 ```

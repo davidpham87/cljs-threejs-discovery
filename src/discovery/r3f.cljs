@@ -3,6 +3,7 @@
   (:require ["react" :as react]
             ["@react-three/fiber" :as r3f-lib]
             ["@react-three/drei/core/OrbitControls" :refer [OrbitControls]]
+            ["@react-three/drei/web/Html" :refer [Html]]
             [applied-science.js-interop :as j]
             [reagent.core :as r]))
 
@@ -11,6 +12,9 @@
 
 (defonce orbit-controls
   (r/adapt-react-class OrbitControls))
+
+(defonce html
+  (r/adapt-react-class Html))
 
 (defn use-dispose!
   "Disposes a Three.js resource when it changes or when the component unmounts."
