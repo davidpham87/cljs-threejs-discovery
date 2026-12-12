@@ -1,0 +1,16 @@
+{:source-paths ["src" "test"]
+ :dependencies [[reagent "1.2.0"]
+                [applied-science/js-interop "0.4.2"]]
+ :builds {:app {:target :browser
+                :output-dir "public/js"
+                :asset-path "js"
+                :js-options {:entry-keys ["module" "browser" "main"]}
+                :compiler-options {:infer-externs :auto
+                                   :output-feature-set :es8}
+                :modules {:app {:entries [discovery.core]
+                                :init-fn discovery.core/init!}}
+                :devtools {:after-load discovery.core/mount-root}}
+          :test {:target :node-test
+                 :output-to "target/test.js"
+                 :ns-regexp "^discovery\\..*-test$"}}
+ :dev-http {8080 {:root "public"}}}
