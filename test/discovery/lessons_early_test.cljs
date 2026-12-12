@@ -59,7 +59,7 @@
       (is (<= 25.0 (:stage/fov (l01/scene-spec {:stage/fov fov})) 85.0))))
 
   (testing "light-mode dispatches studio, ambient-only, lights-off, fallback"
-    (is (= #{:studio :ambient-only :lights-off} l01/valid-light-modes))
+    (is (= #{:studio :ambient-only :lights-off :rim-only} l01/valid-light-modes))
     (let [studio (l01/scene-spec {:stage/light-mode :studio})
           ambient (l01/scene-spec {:stage/light-mode :ambient-only})
           off (l01/scene-spec {:stage/light-mode :lights-off})
@@ -194,3 +194,104 @@
       (is (approx= 0.0 (get-in spec [:pbr/matte-sphere :sphere/metalness])))
       (is (= (l04/light-position 120)
              (get-in spec [:pbr/key-light :light/position]))))))
+
+(deftest l01-solutions-test
+  (testing ":l01-ex1-dodecahedron accepts :dodecahedron shape"
+    (let [spec (l01/scene-spec {:stage/shape :dodecahedron
+                                :lesson/solution :l01-ex1-dodecahedron})]
+      (is (= :dodecahedron (:stage/shape spec)))
+      (is (= :dodecahedronGeometry
+             (get-in spec [:stage/subject :subject/geometry])))
+      (is (= [0.95 0]
+             (get-in spec [:stage/subject :subject/geometry-args])))))
+
+  (testing ":l01-ex2-rim-light supports :rim-only directional preset"
+    (let [spec (l01/scene-spec {:stage/light-mode :rim-only
+                                :lesson/solution :l01-ex2-rim-light})
+          lights (:stage/lights spec)]
+      (is (= :rim-only (:stage/light-mode spec)))
+      (is (= 1 (count lights)))
+      (is (= {:light/kind :directional
+              :light/position [-3.2 2.4 -5.2]
+              :light/intensity 2.8
+              :light/color "#bae6fd"}
+             (first lights)))))
+
+  (testing ":l01-ex3-physical-decay compares decay 0 vs decay 2 point lights"
+    (let [spec (l01/scene-spec {:stage/light-mode :studio
+                                :lesson/solution :l01-ex3-physical-decay})
+          lights (:stage/lights spec)]
+      (is (= 3 (count lights)))
+      (is (= [:ambient :point :point] (mapv :light/kind lights)))
+      (is (= 0 (:light/decay (nth lights 1))))
+      (is (= "#38bdf8" (:light/color (nth lights 1))))
+      (is (true? (:light/marker? (nth lights 1))))
+      (is (= 2 (:light/decay (nth lights 2))))
+      (is (= "#f59e0b" (:light/color (nth lights 2))))
+      (is (true? (:light/marker? (nth lights 2)))))))
+
+(deftest l02-solutions-test
+  (testing ":l02-ex1-inclined-moon tilts lunar orbital plane"
+    (let [base (l02/scene-spec {})
+          sol (l02/scene-spec {:lesson/solution :l02-ex1-inclined-moon})]
+      (is (approx= 0.0
+                   (get-in base [:orrery/moon :moon/orbit-inclination-rad])))
+      (is (approx= 0.35
+                   (get-in sol [:orrery/moon :moon/orbit-inclination-rad])))))
+
+  (testing ":l02-ex2-outer-ice-giant adds slower outer ringed planet"
+    (let [base (l02/scene-spec {:orrery/planet-distance 3.0})
+          sol (l02/scene-spec {:orrery/planet-distance 3.0
+                               :lesson/solution :l02-ex2-outer-ice-giant})
+          outer (:orrery/outer-planet sol)]
+      (is (nil? (:orrery/outer-planet base)))
+      (is (some? outer))
+      (is (approx= (* 1.55 3.0) (:planet/distance outer)))
+      (is (approx= 0.34 (:planet/radius outer)))
+      (is (= "#67e8f9" (:planet/color outer)))
+      (is (= "#a5f3fc" (:planet/ring-color outer)))
+      (is (approx= (m/deg->rad 12.0) (:planet/tilt-rad outer)))
+      (is (approx= 0.9 (l02/outer-planet-orbit-angle 2.0 1.0)))
+      (is (< (l02/outer-planet-orbit-angle 2.0 1.2)
+             (l02/planet-orbit-angle 2.0 1.2))))))
+
+(deftest l03-solutions-test
+  (testing ":l03-ex1-lissajous and pendulum-z-angle kinematics"
+    (let [base (l03/scene-spec {})
+          sol (l03/scene-spec {:lesson/solution :l03-ex1-lissajous})
+          z0 (l03/pendulum-z-angle 0 0.0 1.2 1.4 0.45)
+          z1 (l03/pendulum-z-angle 2 1.5 1.2 1.4 0.45)]
+      (is (false? (:wave/lissajous? base)))
+      (is (true? (:wave/lissajous? sol)))
+      (is (approx= (* 0.42 1.4) z0))
+      (is (<= (js/Math.abs z1) (* 0.42 1.4)))))
+
+  (testing ":l03-ex2-smooth-pause enables damped pause time-scale"
+    (let [base (l03/scene-spec {})
+          sol (l03/scene-spec {:lesson/solution :l03-ex2-smooth-pause})]
+      (is (false? (:wave/smooth-pause? base)))
+      (is (true? (:wave/smooth-pause? sol))))))
+
+(deftest l04-solutions-test
+  (testing ":l04-ex1-shadow-acne lowers mapSize and zeros shadow-bias"
+    (let [base (l04/scene-spec {})
+          sol (l04/scene-spec {:lesson/solution :l04-ex1-shadow-acne})]
+      (is (= 1024 (get-in base [:pbr/key-light :light/shadow-map-size])))
+      (is (approx= -0.0005 (get-in base [:pbr/key-light :light/shadow-bias])))
+      (is (= 256 (get-in sol [:pbr/key-light :light/shadow-map-size])))
+      (is (approx= 0.0 (get-in sol [:pbr/key-light :light/shadow-bias])))))
+
+  (testing ":l04-ex2-three-point-rim adds opposite-azimuth cyan rim light"
+    (let [base (l04/scene-spec {:pbr/light-angle-deg 35})
+          sol (l04/scene-spec {:pbr/light-angle-deg 35
+                               :lesson/solution :l04-ex2-three-point-rim})
+          rim (:pbr/rim-light sol)
+          [kx _ kz] (get-in sol [:pbr/key-light :light/position])
+          [rx _ rz] (:light/position rim)]
+      (is (nil? (:pbr/rim-light base)))
+      (is (some? rim))
+      (is (= (l04/light-position 215.0) (:light/position rim)))
+      (is (approx= 2.6 (:light/intensity rim)))
+      (is (= "#38bdf8" (:light/color rim)))
+      (is (approx= 0.13 (:light/orb-radius rim)))
+      (is (< (+ (* kx rx) (* kz rz)) 0.0)))))

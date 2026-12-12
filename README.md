@@ -48,7 +48,7 @@ This studio was inspired by [`tcoppex/cljs-r3f-projects`](https://github.com/tco
 - **100% procedural scenes**: custom `THREE.LatheGeometry`, single-draw-call `[:instancedMesh]`, and offscreen `<canvas>` textures—zero external `.glb` or `.png` downloads.
 
 ### Why Rich Hickey's Principles Elevate CLJS + Three.js
-1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.lessons.data.*`, `discovery.lessons.guides`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
+1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.lessons.data.*`, `discovery.lessons.guides`, `discovery.lessons.solutions`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
 2. **The Epochal Time Model:** Discrete user intent (`!db` studio parameters, pause state, tile selection) lives in immutable state transitions; continuous 60–120 fps rendering runs inside `useFrame` over `useRef` handles with zero VDOM churn.
 3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) are confined to the thin boundary in `src/discovery/r3f.cljs`—respecting WebGL object lifecycles without leaking JS mutation into domain logic.
 
@@ -58,7 +58,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 1. **Understand the Problem** — Unknown, Given, Condition, and an ASCII coordinate/architecture diagram.
 2. **Devise a Plan** — Separating pure EDN data models from the R3F scene graph.
 3. **Carry Out the Plan** — Concise annotated ClojureScript code and host interop notes.
-4. **Look Back & Extend** — Rich Hickey design reflection, `tcoppex` comparison, and hands-on exercises.
+4. **Look Back & Extend** — Rich Hickey design reflection, `tcoppex` comparison, and hands-on exercises. Every exercise features an interactive **"Show Answer & Live Result"** button inside the studio's **Pólya Guide** tab to reveal the answer and render its live 3D solution immediately.
 
 ---
 
@@ -125,6 +125,7 @@ npm run release
 │   │   └── guide_panel.cljs     # ARIA tabs: Pólya Guide, Controls, EDN
 │   └── lessons/
 │       ├── guides.cljs          # Pure EDN Pólya guide maps for studio UI
+│       ├── solutions.cljs       # Pure CLJS exercise answers & live presets
 │       ├── data/l01..l08.cljs   # Pure CLJS geometry/kinematics/data models
 │       └── scenes/l01..l08.cljs # Declarative R3F Hiccup + useFrame scenes
 └── test/discovery/

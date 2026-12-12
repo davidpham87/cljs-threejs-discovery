@@ -25,7 +25,7 @@
   (str "#" (channel->hex r) (channel->hex g) (channel->hex b)))
 
 (defn tile-color
-  "Computes an anodized-slate-to-cyan palette color for tile (row, col) in an NxN grid."
+  "Computes palette color for tile (row, col) in an NxN grid."
   [row col n]
   (let [denom (max 1.0 (double (dec n)))
         u (/ (double col) denom)
@@ -34,7 +34,7 @@
     (rgb->hex (m/hsl->rgb hue 0.62 0.42))))
 
 (defn tile-accent-color
-  "Computes the bright highlight color for tile (row, col) when hovered or active."
+  "Computes highlight color for tile (row, col) when hovered or active."
   [row col n]
   (let [denom (max 1.0 (double (dec n)))
         u (/ (double col) denom)
@@ -42,28 +42,47 @@
         hue (+ 0.50 (* 0.16 u) (* 0.12 v))]
     (rgb->hex (m/hsl->rgb hue 0.88 0.64))))
 
+(defn manhattan-distance
+  "Computes Manhattan grid distance |r1 - r2| + |c1 - c2| between tiles."
+  [r1 c1 r2 c2]
+  (+ (js/Math.abs (- r1 r2)) (js/Math.abs (- c1 c2))))
+
+(defn velocity-emissive-rgb
+  "Maps vertical travel delta-y to a hot magenta-white [r g b] vector."
+  [delta-y]
+  (let [v (m/clamp (* 2.8 (js/Math.abs (double delta-y))) 0.0 1.0)]
+    [(* 1.6 v) (* 0.35 v) (* 1.25 v)]))
+
+(defn- target-y
+  [active? nbr? hovered? lift]
+  (cond
+    active? (+ base-y lift)
+    nbr? (+ base-y (* 0.5 lift))
+    hovered? (+ base-y (* 0.24 lift))
+    :else base-y))
+
 (defn tile-target
-  "Computes target transform values {:target/y :target/scale :target/spin-speed :target/emissive-intensity}
-   from discrete interaction flags and lesson parameters."
-  [{:keys [hovered? active?]} params]
+  "Computes target transform map from discrete flags and lesson parameters."
+  [{:keys [hovered? active? neighbor-active?]} params]
   (let [{:tiles/keys [lift-height spin-active?]} (merge defaults params)
-        lift (double (m/clamp lift-height 0.2 1.6))]
-    {:target/y (cond
-                 active? (+ base-y lift)
-                 hovered? (+ base-y (* 0.24 lift))
-                 :else base-y)
-     :target/scale (cond
-                     active? 1.12
-                     hovered? 1.05
-                     :else 1.0)
+        lift (double (m/clamp lift-height 0.2 1.6))
+        nbr? (boolean (and (not active?) neighbor-active?))]
+    {:target/y (target-y active? nbr? hovered? lift)
+     :target/scale (cond active? 1.12 nbr? 1.06 hovered? 1.05 :else 1.0)
      :target/spin-speed (if (and active? spin-active?) 1.5 0.0)
-     :target/emissive-intensity (cond
-                                  active? 0.55
-                                  hovered? 0.25
-                                  :else 0.05)}))
+     :target/emissive-intensity
+     (cond active? 0.55 nbr? 0.35 hovered? 0.25 :else 0.05)}))
+
+(defn- step-rot-y
+  [rot-y spin-speed lam step-dt]
+  (if (pos? (double (or spin-speed 0.0)))
+    (mod (+ rot-y (* step-dt (double spin-speed))) m/two-pi)
+    (let [r (mod rot-y m/two-pi)
+          goal (if (> r m/pi) m/two-pi 0.0)]
+      (mod (m/damp r goal lam step-dt) m/two-pi))))
 
 (defn step-tile-motion
-  "Pure exponential damping step from current motion state toward target over dt seconds."
+  "Pure exponential damping step from motion state toward target over dt."
   [{:motion/keys [y scale rot-y]}
    {:target/keys [y-target scale-target spin-speed] :as target}
    damping
@@ -71,17 +90,10 @@
   (let [ty (or (:target/y target) y-target base-y)
         ts (or (:target/scale target) scale-target 1.0)
         lam (double (m/clamp damping 0.5 20.0))
-        step-dt (m/clamp (double dt) 0.0 0.05)
-        next-y (m/damp y ty lam step-dt)
-        next-scale (m/damp scale ts lam step-dt)
-        next-rot (if (pos? (double (or spin-speed 0.0)))
-                   (mod (+ rot-y (* step-dt (double spin-speed))) m/two-pi)
-                   (let [r (mod rot-y m/two-pi)
-                         goal (if (> r m/pi) m/two-pi 0.0)]
-                     (mod (m/damp r goal lam step-dt) m/two-pi)))]
-    {:motion/y next-y
-     :motion/scale next-scale
-     :motion/rot-y next-rot}))
+        step-dt (m/clamp (double dt) 0.0 0.05)]
+    {:motion/y (m/damp y ty lam step-dt)
+     :motion/scale (m/damp scale ts lam step-dt)
+     :motion/rot-y (step-rot-y rot-y spin-speed lam step-dt)}))
 
 (defn grid-tiles
   "Builds the centered NxN vector of pure tile descriptors."
@@ -103,17 +115,21 @@
              :tile/accent-color (tile-accent-color r c n)}))))
 
 (defn scene-spec
-  "Returns a pure EDN description of the Lesson 5 interactive acoustic tile grid."
+  "Returns pure EDN spec for the Lesson 5 interactive acoustic tile grid."
   [params]
-  (let [{:tiles/keys [grid-size damping lift-height spin-active?]} (merge defaults params)
+  (let [cfg (merge defaults params)
+        {:tiles/keys [grid-size damping lift-height spin-active?]} cfg
         n (int (m/clamp grid-size 2 5))
         lam (double (m/clamp damping 1.0 14.0))
         lift (double (m/clamp lift-height 0.2 1.6))
-        plinth-span (+ (* (double n) tile-spacing) 0.55)]
+        plinth-span (+ (* (double n) tile-spacing) 0.55)
+        sol (:lesson/solution params)]
     {:tiles/grid-size n
      :tiles/damping lam
      :tiles/lift-height lift
      :tiles/spin-active? (boolean spin-active?)
+     :tiles/neighbor-ripple? (= sol :l05-ex1-neighbor-ripple)
+     :tiles/velocity-glow? (= sol :l05-ex2-velocity-glow)
      :tiles/plinth {:plinth/size [plinth-span 0.22 plinth-span]
                     :plinth/position [0.0 -0.11 0.0]
                     :plinth/color "#1e293b"}

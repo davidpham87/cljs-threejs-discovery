@@ -150,3 +150,44 @@
       (is (nil? (state/parse-lesson-hash "" valid-ids)))
       (is (nil? (state/parse-lesson-hash nil valid-ids)))
       (is (nil? (state/parse-lesson-hash "#01-minimal-stage" #{}))))))
+
+(deftest state-solutions-toggle-and-revert-test
+  (let [d1 {:stage/shape :octahedron :stage/color "#ff7a59" :stage/fov 45}
+        defaults {:01-minimal-stage d1
+                  :02-transforms-hierarchy {:orrery/orbit-speed 0.8}}
+        sol-a {:solution/id :l01-ex1-dodecahedron
+               :solution/params {:stage/shape :dodecahedron
+                                 :stage/color "#a78bfa"}}
+        sol-b {:solution/id :l01-ex2-rim-light
+               :solution/params {:stage/light-mode :rim-only :stage/fov 65}}]
+    (testing "activate, switch cleanly, and toggle off restoring saved params"
+      (let [s0 (-> (state/initial-state defaults)
+                   (state/set-param :stage/color "#34d399"))]
+        (is (nil? (state/active-solution-id s0)))
+        (is (nil? (:lesson/solution (state/effective-lesson-params s0))))
+        (let [s1 (state/toggle-solution s0 sol-a d1)]
+          (is (= :l01-ex1-dodecahedron (state/active-solution-id s1)))
+          (is (= :dodecahedron
+                 (:stage/shape (state/effective-lesson-params s1))))
+          (is (= :l01-ex1-dodecahedron
+                 (:lesson/solution (state/effective-lesson-params s1))))
+          (let [s2 (state/toggle-solution s1 sol-b d1)]
+            (is (= :l01-ex2-rim-light (state/active-solution-id s2)))
+            (is (= "#ff7a59"
+                   (:stage/color (state/effective-lesson-params s2))))
+            (is (= :rim-only
+                   (:stage/light-mode (state/effective-lesson-params s2))))
+            (let [s3 (state/toggle-solution s2 sol-b d1)]
+              (is (nil? (state/active-solution-id s3)))
+              (is (= "#34d399" (:stage/color (state/lesson-params s3))))
+              (is (nil? (:lesson/solution
+                         (state/effective-lesson-params s3)))))))))
+
+    (testing "reset-lesson-params clears active solution and saved params"
+      (let [s1 (-> (state/initial-state defaults)
+                   (state/set-param :stage/fov 70)
+                   (state/toggle-solution sol-a d1))
+            s-reset (state/reset-lesson-params s1 d1)]
+        (is (nil? (state/active-solution-id s-reset)))
+        (is (nil? (get-in s-reset [:app/saved-params :01-minimal-stage])))
+        (is (= d1 (state/effective-lesson-params s-reset)))))))

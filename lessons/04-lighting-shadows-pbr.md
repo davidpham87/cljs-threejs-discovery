@@ -102,9 +102,18 @@
 - **Rich Hickey Reflection:** Pure coordinate math (`light-position` via `spherical->cartesian`) stays Node-testable, while Three.js host quirks (`"shadow-mapSize-width"`, `:decay 0`, `THREE/SRGBColorSpace`, and `use-dispose!`) stay isolated and explicit at the scene boundary.
 - **Comparison with `tcoppex/cljs-r3f-projects`:** Pre-r155 demos relied on legacy light decay and often missed Reagent's keyword camelCase trap on shadow maps. Generating an equirectangular `CanvasTexture` offline also avoids external HDR/EXR downloads.
 - **Hands-On Exercises:**
-  1. Compare the hero sphere against the left matte sphere (`roughness 0.92`, `metalness 0.0`) and right chrome sphere (`roughness 0.12`, `metalness 0.95`) while sweeping **Roughness** and **Metalness**.
-  2. Lower `"shadow-mapSize-width"` / `"shadow-mapSize-height"` to `256` and set `"shadow-bias"` to `0.0` to observe pixelated shadow edges and surface acne.
-  3. Add a cool rim `:pointLight` at `(+ light-angle-deg 180)` degrees using `data/light-position` and `:decay 0` to separate silhouettes from the dark backdrop.
+  1. **Shadow resolution vs. acne** — Lower `"shadow-mapSize-width"` / `"shadow-mapSize-height"` to `256` and set `"shadow-bias"` to `0.0` to observe pixelated shadow edges and surface acne.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l04_lighting.cljs`, set `:light/shadow-map-size 256` and `:light/shadow-bias 0.0` on `:pbr/key-light`, and pass them into `^{:key (str shadow-map-size "-" shadow-bias)} [:spotLight ...]` in `src/discovery/lessons/scenes/l04_lighting.cljs`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to see blocky shadows and shadow acne live in WebGL.
+
+     </details>
+  2. **Three-point studio rig** — Add a cool rim `:pointLight` at `(+ light-angle-deg 180)` degrees using `data/light-position` and `:decay 0` to separate silhouettes from the dark backdrop.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l04_lighting.cljs`, compute `:pbr/rim-light` at `(light-position (+ safe-angle 180.0))`, and in `src/discovery/lessons/scenes/l04_lighting.cljs`, mount a cool cyan `[:pointLight ... :decay 0]` plus orb marker opposite the warm key spotlight. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to view the three-point rim highlight live in WebGL.
+
+     </details>
 
 ---
 

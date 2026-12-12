@@ -101,10 +101,20 @@
 
 - **Rich Hickey Reflection:** Each `[:group]` is simple because it owns *one* role—orbital angle, radial translation, or axial tilt. Composing single-purpose coordinate frames eliminates braided trigonometric expressions for child bodies.
 - **Comparison with `tcoppex/cljs-r3f-projects`:** Imperative scene examples often compute flat world offsets in `useFrame` or hardcode dimensions inside JSX/Hiccup; here `data/l02_hierarchy.cljs` keeps orbital parameters and angle formulas pure and testable under Node.js.
+- **Try It Live:** Slide **Axial Tilt** between `0°` and `45°` to watch the equatorial ring and lunar orbit tilt together as one inherited coordinate frame.
 - **Hands-On Exercises:**
-  1. Slide **Axial Tilt** between `0°` and `45°` to watch the ring and Moon orbit tilt together as one nested child coordinate frame.
-  2. Wrap `moon-orbit-ref` inside an extra `[:group {:rotation [0.15 0 0]}]` to incline the Moon's orbital plane relative to the planet's equatorial ring.
-  3. Add a second outer planet group at `(* 1.55 planet-distance)` using a slower orbital multiplier inside `data/l02_hierarchy.cljs`.
+  1. **Inclined lunar orbit** — Wrap `moon-orbit-ref` in an intermediate `[:group {:rotation [0.35 0 0]}]` to incline the Moon's orbital plane relative to the planet's rings.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l02_hierarchy.cljs`, set `:moon/orbit-inclination-rad` (`0.35`), and in `src/discovery/lessons/scenes/l02_hierarchy.cljs`, wrap both the lunar guide ring and `[:group {:ref moon-orbit-ref} ...]` inside `[:group {:rotation [inclination-rad 0.0 0.0]}]`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to render the tilted cyan lunar orbit live in WebGL.
+
+     </details>
+  2. **Add an outer ice giant** — Add a second `outer-orbit-ref` `[:group]` at `1.55×` `planet-distance` rotating at `0.45×` orbital velocity.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l02_hierarchy.cljs`, define `outer-planet-orbit-angle` (`0.45×` speed) and `:orrery/outer-planet` at `(* 1.55 safe-dist)`; in `src/discovery/lessons/scenes/l02_hierarchy.cljs`, rotate `outer-orbit-ref` inside `useFrame` and nest its radial offset, `12°` tilt, sphere, and ring. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to watch both planets orbit live in WebGL.
+
+     </details>
 
 ---
 

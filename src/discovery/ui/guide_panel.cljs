@@ -87,19 +87,73 @@
      (when-let [note (:cljs-note carry-out)]
        [:p note])]))
 
+(defn- live-invariant-check
+  [lesson params]
+  (when-let [data-fn (:lesson/data-fn lesson)]
+    (try
+      (:tower/invariant-check (data-fn params))
+      (catch :default _ nil))))
+
+(defn- solution-drawer
+  [panel-id sol lesson params]
+  (let [inv (live-invariant-check lesson params)]
+    [:div.solution-drawer {:id panel-id}
+     [:p.solution-summary (:solution/summary sol)]
+     [:p.solution-watch
+      [:strong "Watch in 3D: "]
+      (:solution/watch-for sol)]
+     [:pre.code-block
+      {:tab-index 0
+       :role "region"
+       :aria-label (str (:solution/title sol) " solution code")}
+      [:code (:solution/code sol)]]
+     (when inv
+       [:pre.edn-inspector
+        {:tab-index 0
+         :role "region"
+         :aria-label "Live slab invariant check"}
+        [:code (safe-pprint-str inv)]])]))
+
+(defn- solution-toggle-btn
+  [active? panel-id title-id sol on-toggle-solution]
+  [:button.solution-toggle-btn
+   {:type "button"
+    :aria-expanded (boolean active?)
+    :aria-controls panel-id
+    :aria-describedby title-id
+    :on-click #(when on-toggle-solution (on-toggle-solution sol))}
+   (if active?
+     "Hide Answer & Revert"
+     "Show Answer & Live Result")])
+
+(defn- exercise-item
+  [idx {:keys [title prompt]}
+   {:keys [lesson params active-solution on-toggle-solution]}]
+  (let [sol (nth (:lesson/solutions lesson) idx nil)
+        sol-id (:solution/id sol)
+        active? (and (some? sol-id)
+                     (= sol-id (:solution/id active-solution)))
+        panel-id (when sol-id (str "solution-panel-" (name sol-id)))
+        title-id (str "ex-title-" (name (:lesson/id lesson)) "-" idx)]
+    ^{:key title}
+    [:li.exercise-item
+     [:p.exercise-prompt [:strong {:id title-id} title] " — " prompt]
+     (when sol
+       [:<>
+        [solution-toggle-btn active? panel-id title-id sol on-toggle-solution]
+        (when active?
+          [solution-drawer panel-id sol lesson params])])]))
+
 (defn- exercises-section
-  [exercises]
+  [exercises opts]
   (when (seq exercises)
     [:section.polya-section
      [:h3 "Exercises"]
      (into [:ol.exercise-list]
-           (mapv (fn [{:keys [title prompt]}]
-                   ^{:key title}
-                   [:li [:strong title] " — " prompt])
-                 exercises))]))
+           (map-indexed #(exercise-item %1 %2 opts) exercises))]))
 
 (defn- guide-content
-  [lesson]
+  [{:keys [lesson] :as opts}]
   (let [guide (:lesson/guide lesson)
         {:polya/keys [summary concepts understand
                       plan carry-out look-back exercises]} guide]
@@ -112,7 +166,7 @@
      (bullet-section "2. Devise a Plan" plan)
      (carry-out-section carry-out)
      (bullet-section "4. Look Back & Extend" look-back)
-     (exercises-section exercises)]))
+     (exercises-section exercises opts)]))
 
 (defn- controls-content
   [{:keys [lesson params on-change-param on-reset]}]
@@ -197,9 +251,13 @@
      label]))
 
 (defn- tab-panel-body
-  [current-tab {:keys [lesson params on-change-param on-reset]}]
+  [current-tab {:keys [lesson params on-change-param on-reset
+                       active-solution on-toggle-solution]}]
   (case current-tab
-    :guide     [guide-content lesson]
+    :guide     [guide-content {:lesson lesson
+                               :params params
+                               :active-solution active-solution
+                               :on-toggle-solution on-toggle-solution}]
     :controls  [controls-content {:lesson lesson
                                   :params params
                                   :on-change-param on-change-param

@@ -435,6 +435,7 @@
     position: absolute;
     inset-block-start: 0.75rem;
     inset-inline-start: 0.75rem;
+    max-inline-size: calc(100% - 1.5rem);
     z-index: 1;
     display: inline-flex;
     align-items: center;
@@ -759,9 +760,121 @@
     padding-inline-start: 1.25rem;
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: 0.75rem;
+    min-inline-size: 0;
     max-inline-size: 65ch;
     text-wrap: pretty;
+  }
+
+  .exercise-item {
+    display: list-item;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+  }
+
+  .exercise-item .exercise-prompt {
+    margin-block: 0 0.5rem;
+  }
+
+  .solution-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-block-size: 38px;
+    min-inline-size: 44px;
+    padding-block: 0.4rem;
+    padding-inline: 0.85rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .solution-toggle-btn:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+    border-color: var(--accent);
+  }
+
+  .solution-toggle-btn:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .solution-toggle-btn[aria-expanded="true"] {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .solution-toggle-btn[aria-expanded="true"]:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .solution-drawer {
+    margin-block-start: 0.6rem;
+    padding-block: 0.75rem;
+    padding-inline: 0.9rem;
+    border: 1px solid var(--border);
+    border-inline-start: 4px solid var(--accent);
+    border-radius: var(--radius-md);
+    background-color: var(--surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .solution-summary {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+    overflow-wrap: break-word;
+  }
+
+  .solution-watch {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+    overflow-wrap: break-word;
+  }
+
+  .solution-watch strong {
+    color: var(--text);
+  }
+
+  @media (forced-colors: active) {
+    .solution-toggle-btn {
+      background-color: ButtonFace;
+      color: ButtonText;
+      border-color: ButtonText;
+    }
+
+    .solution-toggle-btn[aria-expanded="true"] {
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+
+    .solution-toggle-btn:focus-visible {
+      outline: 3px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    .solution-drawer {
+      background-color: Canvas;
+      color: CanvasText;
+      border-color: CanvasText;
+      border-inline-start-color: Highlight;
+    }
   }
 
   @media (pointer: coarse) {
@@ -769,6 +882,7 @@
     .tab-btn,
     .choice-btn,
     .action-btn,
+    .solution-toggle-btn,
     .control-row input[type="range"],
     .control-row select,
     .control-row input[type="number"] {
@@ -780,7 +894,8 @@
     .lesson-btn,
     .tab-btn,
     .choice-btn,
-    .action-btn {
+    .action-btn,
+    .solution-toggle-btn {
       transition: none;
     }
   }

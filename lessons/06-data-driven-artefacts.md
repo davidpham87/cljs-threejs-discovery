@@ -106,10 +106,20 @@
 
 - **Rich Hickey Reflection:** In *The Value of Values*, Rich advocates treating structured information as immutable values rather than hidden mutable objects. Because our Brutalist Tower is plain EDN data first, you can inspect, diff, filter, serialize, and test it independently of Three.js.
 - **Comparison with `tcoppex/cljs-r3f-projects`:** Most R3F demos generate meshes directly inside nested Hiccup `for` loops, coupling geometry math to React rendering. Splitting `scene-spec` from `render-part` turns scene construction into a clean, composable data pipeline.
+- **Try It Live:** Set **Perimeter Columns** to `3`, then `8`, and inspect `:slab-0`'s `:part/size` radial-segments argument switching the floor slab from a triangle to an octagon.
 - **Hands-On Exercises:**
-  1. Set **Perimeter Columns** to `3`, then `8`, and inspect how `:slab-0`'s `:part/size` radial-segments argument changes the floor slab from a triangular prism into an octagon.
-  2. Add a `:fin` part kind in `tower-parts` protruding radially between alternating tiers, and add a `:fin` branch to `part->geometry`.
-  3. Write a pure ClojureScript predicate checking that every `:slab` part's Y coordinate strictly increases with `:part/tier`.
+  1. **Add architectural fins** — Emit a `:fin` part kind in `tower-parts` protruding radially between alternating tiers, and add a `:fin` branch to `part->geometry`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l06_data_artefact.cljs`, emit `:part/kind :fin` radial boxes on even tiers inside `tower-parts`, and in `src/discovery/lessons/scenes/l06_data_artefact.cljs`, add `:fin [:boxGeometry {:args size}]` to `part->geometry`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to render the amber fins live in WebGL and inspect them in **EDN Inspector**.
+
+     </details>
+  2. **Pure structural invariant** — Write a pure ClojureScript predicate checking that every `:slab` part's Y coordinate strictly increases with `:part/tier`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l06_data_artefact.cljs`, implement `slabs-strictly-ascending?` and `slab-invariant-report`, and highlight verified slabs in `src/discovery/lessons/scenes/l06_data_artefact.cljs` (`:emissive "#10b981"`). Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to verify the emerald slabs in WebGL and view the live invariant report.
+
+     </details>
 
 ---
 

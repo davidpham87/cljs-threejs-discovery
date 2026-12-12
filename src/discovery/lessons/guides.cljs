@@ -87,7 +87,7 @@
      "Notice how the Moon orbits inside the planet's tilted equatorial plane simply because its orbit group is a child of the axial-tilt group."]
     :polya/exercises
     [{:title "Inclined lunar orbit"
-      :prompt "Wrap moon-orbit-ref in an intermediate [:group {:rotation [0.15 0 0]}] to incline the Moon's orbital plane relative to the planet's rings."}
+      :prompt "Wrap moon-orbit-ref in an intermediate [:group {:rotation [0.35 0 0]}] to incline the Moon's orbital plane relative to the planet's rings."}
      {:title "Add an outer ice giant"
       :prompt "Add a second planet-orbit [:group] at 1.55x planet-distance rotating at 0.45x orbital velocity."}]}
 

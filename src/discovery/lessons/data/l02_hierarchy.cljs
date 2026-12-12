@@ -1,5 +1,6 @@
 (ns discovery.lessons.data.l02-hierarchy
-  "Pure ClojureScript data and orbital kinematics for Lesson 2: Transforms & Scene Graph Hierarchy.
+  "Pure ClojureScript data and orbital kinematics for Lesson 2:
+   Transforms & Scene Graph Hierarchy.
    Zero Three.js, React, Reagent, r3f, or DOM imports."
   (:require [discovery.math :as m]))
 
@@ -24,6 +25,11 @@
   [elapsed orbit-speed]
   (* (double elapsed) (double orbit-speed) 3.4))
 
+(defn outer-planet-orbit-angle
+  "Computes outer ice giant orbital angle around the Sun in radians."
+  [elapsed orbit-speed]
+  (* (double elapsed) (double orbit-speed) 0.45))
+
 (defn orrery-angles
   "Returns a pure map of orbital and axial rotation angles at elapsed time."
   [elapsed params]
@@ -34,32 +40,65 @@
      :orrery/planet-spin-angle (planet-spin-angle elapsed speed)
      :orrery/moon-orbit-angle (moon-orbit-angle elapsed speed)}))
 
+(def ^:private sun-spec
+  {:sun/radius 0.72
+   :sun/color "#fde68a"
+   :sun/emissive "#f59e0b"
+   :sun/emissive-intensity 1.65
+   :sun/light-intensity 2.4
+   :sun/light-color "#fff3c4"})
+
+(defn- normalize-params
+  [params]
+  (let [{:orrery/keys [orbit-speed planet-distance
+                       axial-tilt-deg show-orbits?]}
+        (merge defaults params)
+        spd (double (or orbit-speed (:orrery/orbit-speed defaults)))
+        dst (double (or planet-distance (:orrery/planet-distance defaults)))
+        tlt (double (or axial-tilt-deg (:orrery/axial-tilt-deg defaults)))]
+    {:orrery/orbit-speed (m/clamp spd 0.0 5.0)
+     :orrery/planet-distance (m/clamp dst 1.5 8.0)
+     :orrery/axial-tilt-deg (m/clamp tlt -90.0 90.0)
+     :orrery/show-orbits? (boolean show-orbits?)}))
+
+(defn- planet-spec
+  [safe-dist]
+  {:planet/radius 0.42
+   :planet/distance safe-dist
+   :planet/color "#38bdf8"
+   :planet/ring-radius 0.76
+   :planet/ring-tube 0.045
+   :planet/ring-color "#fcd34d"})
+
+(defn- outer-planet-spec
+  [safe-dist]
+  {:planet/distance (* 1.55 safe-dist)
+   :planet/radius 0.34
+   :planet/color "#67e8f9"
+   :planet/ring-radius 0.56
+   :planet/ring-tube 0.025
+   :planet/ring-color "#a5f3fc"
+   :planet/tilt-rad (m/deg->rad 12.0)})
+
+(defn- moon-spec
+  [safe-dist inclined?]
+  {:moon/radius 0.14
+   :moon/distance (+ 1.05 (* 0.08 safe-dist))
+   :moon/color "#e2e8f0"
+   :moon/orbit-inclination-rad (if inclined? 0.35 0.0)})
+
 (defn scene-spec
   "Returns a pure, inspectable EDN map describing the nested Solar Orrery."
   [params]
-  (let [{:orrery/keys [orbit-speed planet-distance axial-tilt-deg show-orbits?]}
-        (merge defaults params)
-        safe-speed (m/clamp (double (or orbit-speed (:orrery/orbit-speed defaults))) 0.0 5.0)
-        safe-dist (m/clamp (double (or planet-distance (:orrery/planet-distance defaults))) 1.5 8.0)
-        safe-tilt (m/clamp (double (or axial-tilt-deg (:orrery/axial-tilt-deg defaults))) -90.0 90.0)
-        moon-dist (+ 1.05 (* 0.08 safe-dist))]
-    {:orrery/orbit-speed safe-speed
-     :orrery/planet-distance safe-dist
-     :orrery/axial-tilt-deg safe-tilt
-     :orrery/axial-tilt-rad (m/deg->rad safe-tilt)
-     :orrery/show-orbits? (boolean show-orbits?)
-     :orrery/sun {:sun/radius 0.72
-                  :sun/color "#fde68a"
-                  :sun/emissive "#f59e0b"
-                  :sun/emissive-intensity 1.65
-                  :sun/light-intensity 2.4
-                  :sun/light-color "#fff3c4"}
-     :orrery/planet {:planet/radius 0.42
-                     :planet/distance safe-dist
-                     :planet/color "#38bdf8"
-                     :planet/ring-radius 0.76
-                     :planet/ring-tube 0.045
-                     :planet/ring-color "#fcd34d"}
-     :orrery/moon {:moon/radius 0.14
-                   :moon/distance moon-dist
-                   :moon/color "#e2e8f0"}}))
+  (let [{:orrery/keys [planet-distance axial-tilt-deg]
+         :as clean} (normalize-params params)
+        sol (:lesson/solution params)
+        inclined? (= sol :l02-ex1-inclined-moon)
+        outer? (= sol :l02-ex2-outer-ice-giant)]
+    (cond-> (assoc clean
+                   :orrery/axial-tilt-rad (m/deg->rad axial-tilt-deg)
+                   :orrery/sun sun-spec
+                   :orrery/planet (planet-spec planet-distance)
+                   :orrery/moon (moon-spec planet-distance inclined?))
+      outer? (assoc :orrery/outer-planet
+                    (outer-planet-spec planet-distance)))))
