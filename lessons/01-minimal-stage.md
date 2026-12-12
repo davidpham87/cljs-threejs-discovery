@@ -1,0 +1,115 @@
+# Lesson 01: The Minimal Stage — Scene, Camera, Light & Mesh
+
+- **Lesson ID:** `:01-minimal-stage`
+- **Level:** Foundation
+- **Namespaces:** `discovery.lessons.data.l01-stage` · `discovery.lessons.scenes.l01-stage`
+- **Camera:** `{:position [3.4 2.6 4.2] :fov 45}` -> target `[0 0.4 0]`
+
+### Interactive Controls
+
+| Key | Type | Default | Range / Options |
+|-----|------|---------|-----------------|
+| `:stage/shape` | Choice | `:octahedron` | `:box`, `:octahedron`, `:torus-knot` |
+| `:stage/size` | Range | `1.2` | `0.5` – `2.2` (step `0.1`) |
+| `:stage/wireframe?` | Toggle | `false` | `true` / `false` |
+| `:stage/show-axes?` | Toggle | `true` | `true` / `false` |
+| `:stage/color` | Choice | `"#ff7a59"` | `"#ff7a59"`, `"#38bdf8"`, `"#a78bfa"`, `"#34d399"` |
+| `:stage/fov` | Range | `45°` | `25°` – `85°` (step `5°`) |
+| `:stage/light-mode` | Choice | `:studio` | `:studio`, `:ambient-only`, `:lights-off` |
+
+---
+
+## 0. Three.js & 3D Concepts (No Prior Rendering Needed)
+
+- **Rendering & WebGL:** **Rendering** turns 3D math, triangle meshes, and lights into a flat 2D picture inside an HTML `<canvas>` using your GPU via **WebGL**.
+- **Scene & Right-Handed Y-Up Coordinates:** The `Scene` holds every object and light around center origin `[0 0 0]`. Toggle **Show XYZ Axes**: Red `+X` points right, Green `+Y` points up, and Blue `+Z` points out of the screen toward you.
+- **Camera, FOV & Frustum:** A virtual eye at `position` (`[3.4 2.6 4.2]`) looking at `target` (`[0 0.4 0]`). **FOV** (Field of View) sets the vertical lens angle—drag **Camera FOV** between `25°` (telephoto zoom) and `85°` (wide-angle)—while `near` (`0.1`) and `far` (`100`) planes bound the viewing pyramid (*frustum*):
+
+```text
+  [Camera Eye] ===( near 0.1 )===>  25 deg narrow zoom  ...  85 deg wide lens
+                 \----------------[ Subject Mesh ]----------------/ (far 100)
+```
+
+- **Mesh = Geometry + Material:** Every visible 3D object (`[:mesh]`) pairs a **Geometry** (3D vertices wired into triangles—toggle **Wireframe** to expose the skeleton!) with a **Material** (`meshStandardMaterial`, the surface skin deciding color and light bounce).
+- **Lighting (Ambient vs. Directional):** Physically shaded `meshStandardMaterial` multiplies light by surface color (`0 light = pitch black`)! Try **Lighting Mode**: **`:lights-off`** removes all lamps (black silhouette), **`:ambient-only`** lights every face equally (flat 2D look), and **`:studio`** adds directional sun-like rays that reveal 3D faces and depth.
+
+## 1. Understand the Problem
+
+- **Unknown:** How do we turn plain ClojureScript values into a lit, interactive 3D stage with live camera-lens and lighting experiments—without imperative `new THREE.Scene()` boilerplate?
+- **Given:** One persistent `[r3f/canvas]` with `OrbitControls` in `discovery.ui.stage`, camera `{:position [3.4 2.6 4.2] :fov 45}` aimed at `[0 0.4 0]`, and pure parameters (`:stage/shape`, `:stage/size`, `:stage/wireframe?`, `:stage/show-axes?`, `:stage/color`, `:stage/fov`, `:stage/light-mode`).
+- **Condition:** Switching lessons or tweaking controls updates only the scene subtree (or `cam.fov` without snapping orbited camera coordinates), obeys right-handed Y-up coordinates, clamps invalid FOV/sizes safely, and stays inspectable as pure EDN.
+
+```text
+          +Y (Green, Up)
+           |
+           |    [Subject Mesh @ (0, center-y, 0)]
+           |   / \        <-- Directional Key Light [4.5, 6.5, 4.0]
+           |  /___\
+          / \             Right-Handed Y-Up Frame:
+         /   `--------> +X (Red, Right)
+        v
+      +Z (Blue, Toward Viewer)   Camera @ [3.4, 2.6, 4.2] -> [0, 0.4, 0]
+   === Grid Helper @ y = -1.0 ===   Frustum: FOV 25°..85°, near 0.1, far 100
+```
+
+## 2. Devise a Plan
+
+1. **Separate What from How:** Define `defaults`, `shape-geometries`, `valid-light-modes`, `lights-by-mode`, and `(scene-spec params)` as pure EDN in `discovery.lessons.data.l01-stage` with zero DOM or Three.js imports.
+2. **Drive Lights & Geometry from Data:** In `discovery.lessons.scenes.l01-stage`, map `:stage/lights` cleanly (`0` lights for `:lights-off`, `1` for `:ambient-only`, `3` for `:studio`), plus `render-subject`, `render-helper-grid`, and optional `render-helper-axes`.
+3. **Sync Camera FOV Without Resetting Orbit:** Pass `:stage/fov` into `discovery.ui.stage/camera-sync` (`apply-fov!`) to update `cam.fov` and call `(.updateProjectionMatrix ^js cam)` independently of lesson-reset effects.
+
+## 3. Carry Out the Plan
+
+```clojure
+;; Pure geometry & lighting mode lookup in discovery.lessons.data.l01-stage
+(def valid-light-modes #{:studio :ambient-only :lights-off})
+
+(def ^:private lights-by-mode
+  {:studio       [{:light/kind :ambient :light/intensity 0.65 :light/color "#e2e8f0"}
+                  {:light/kind :directional :light/position [4.5 6.5 4.0]
+                   :light/intensity 1.6 :light/color "#fff7ed"}
+                  {:light/kind :directional :light/position [-4.0 2.5 -3.5]
+                   :light/intensity 0.5 :light/color "#93c5fd"}]
+   :ambient-only [{:light/kind :ambient :light/intensity 1.35 :light/color "#f1f5f9"}]
+   :lights-off   []})
+
+;; Declarative Hiccup renderer in discovery.lessons.scenes.l01-stage
+(defn- render-subject [shape wireframe? color subject]
+  (let [{:subject/keys [geometry geometry-args position rotation scale]} subject]
+    ^{:key "subject"}
+    [:mesh {:position position :rotation rotation :scale scale
+            :cast-shadow true :receive-shadow true}
+     ^{:key (name shape)} [geometry {:args geometry-args}]
+     [:meshStandardMaterial {:color color :roughness 0.35
+                             :metalness 0.25 :wireframe wireframe?}]]))
+
+(defn scene [{:keys [params]}]
+  (let [{:stage/keys [shape wireframe? color subject grid axes lights]}
+        (data/scene-spec params)
+        children (cond-> (into [] (keep-indexed render-light) lights)
+                   true (conj (render-subject shape wireframe? color subject))
+                   true (conj (render-helper-grid grid))
+                   axes (conj (render-helper-axes axes)))]
+    (into [:group] children)))
+
+;; Camera FOV update in discovery.ui.stage (keeps orbited position intact)
+(defn- apply-fov! [^js cam fov]
+  (when (and cam (number? fov))
+    (j/assoc! cam :fov fov)
+    (.updateProjectionMatrix ^js cam)))
+```
+
+**Host Interop Note:** On native R3F tags (`:octahedronGeometry`, `:meshStandardMaterial`), Reagent converts prop maps and `:args` vectors to JavaScript props automatically. Tagging the geometry with `^{:key (name shape)}` ensures React replaces the Three.js geometry cleanly on shape switches, and calling `(.updateProjectionMatrix ^js cam)` in `discovery.ui.stage/apply-fov!` recomputes the camera projection matrix whenever `:stage/fov` moves.
+
+## 4. Look Back & Extend
+
+- **Rich Hickey Reflection:** Placing `[r3f/canvas]` once in `discovery.ui.stage` *decomplects* WebGL context ownership from lesson content. Every change to `:stage/light-mode`, `:stage/shape`, or `:stage/fov` becomes a pure data transition inspectable in the **EDN Inspector** tab before WebGL draws a frame.
+- **Comparison with `tcoppex/cljs-r3f-projects`:** Many `tcoppex` examples mount a separate `<Canvas>` per widget and inline fixed lights inside Hiccup. Sharing one persistent Canvas and deriving `:stage/lights` from `lights-by-mode` lets beginners isolate ambient vs. directional shading effortlessly.
+- **Hands-On Exercises:**
+  1. Toggle **Wireframe** on `:torus-knot`, then switch **Lighting Mode** from `:studio` to `:ambient-only` and `:lights-off` to observe why directional rays create 3D surface shading.
+  2. Sweep **Camera FOV** from `25°` to `85°` while orbiting close to the polyhedron to compare telephoto compression with wide-angle distortion.
+  3. Add a `:dodecahedron` entry to `shape-geometries` in `data/l01_stage.cljs` and expose it in `catalog.cljs` (`:dodecahedronGeometry` with `:geometry/args [0.95 0]`).
+
+---
+
+> **Next:** [Lesson 02 — Transforms & Scene Graph Hierarchy](02-transforms-and-hierarchy.md)

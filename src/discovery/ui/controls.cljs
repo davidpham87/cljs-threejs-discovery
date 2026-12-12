@@ -1,0 +1,99 @@
+(ns discovery.ui.controls
+  "Pure data-driven parameter controls renderer over a lesson's :lesson/controls spec.")
+
+(defn- control-dom-id
+  [lesson-id k]
+  (str "ctrl-" (name lesson-id) "-" (or (namespace k) "p") "-" (name k)))
+
+(defn- step-decimals
+  [step]
+  (let [s (str (or step 1))]
+    (if-let [idx (.indexOf s ".")]
+      (if (neg? idx) 0 (- (count s) idx 1))
+      0)))
+
+(defn- format-range-value
+  [val step unit]
+  (let [n (if (number? val) val 0)
+        decimals (step-decimals step)
+        num-str (if (pos? decimals)
+                  (.toFixed (js/Number. n) decimals)
+                  (str (js/Math.round n)))]
+    (if unit
+      (str num-str unit)
+      num-str)))
+
+(defn- parse-range-input
+  [raw step]
+  (if (integer? step)
+    (js/parseInt raw 10)
+    (js/parseFloat raw)))
+
+(defn- render-control
+  [lesson-id params on-change-param spec]
+  (let [{:control/keys [key label type min max step unit options]} spec
+        val (get params key)
+        input-id (control-dom-id lesson-id key)]
+    (case type
+      :range
+      ^{:key input-id}
+      [:div.control-row
+       [:label {:for input-id}
+        [:span label]
+        [:span {:aria-hidden "true"} (format-range-value val step unit)]]
+       [:input {:id input-id
+                :type "range"
+                :min min
+                :max max
+                :step step
+                :value (str (if (some? val) val min))
+                :on-change (fn [e]
+                             (let [parsed (parse-range-input (.. e -target -value) step)]
+                               (when-not (js/Number.isNaN parsed)
+                                 (on-change-param key parsed))))}]]
+
+      :toggle
+      ^{:key input-id}
+      [:div.control-row
+       [:div.choice-group
+        [:input {:id input-id
+                 :type "checkbox"
+                 :checked (boolean val)
+                 :on-change #(on-change-param key (.. % -target -checked))}]
+        [:label {:for input-id} label]]]
+
+      :choice
+      (let [group-label-id (str input-id "-label")]
+        ^{:key input-id}
+        [:div.control-row
+         [:strong {:id group-label-id} label]
+         (into [:div.choice-group {:role "group"
+                                   :aria-labelledby group-label-id}]
+               (mapv (fn [opt]
+                       (let [opt-val (if (map? opt) (:value opt) opt)
+                             opt-label (if (map? opt)
+                                         (:label opt)
+                                         (if (keyword? opt-val) (name opt-val) (str opt-val)))
+                             pressed? (= val opt-val)]
+                         ^{:key (str opt-val)}
+                         [:button.choice-btn
+                          {:type "button"
+                           :aria-pressed (boolean pressed?)
+                           :on-click #(on-change-param key opt-val)}
+                          opt-label]))
+                     options))])
+
+      nil)))
+
+(defn controls-panel
+  "Renders all controls declared in (:lesson/controls lesson) plus a reset action."
+  [{:keys [lesson params on-change-param on-reset]}]
+  (let [lesson-id (:lesson/id lesson)
+        controls (:lesson/controls lesson)]
+    [:div.control-group
+     (into [:<>]
+           (mapv #(render-control lesson-id params on-change-param %) controls))
+     [:button.action-btn
+      {:type "button"
+       :on-click #(when on-reset (on-reset))}
+      "Reset Lesson Parameters"]]))
