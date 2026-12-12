@@ -100,10 +100,20 @@
 - **Rich Hickey Reflection:** *Are We There Yet?* separates immutable **Values** (wave parameters), **State** (discrete UI snapshots in `!db`), and continuous **Processes**. Driving animation ticks through React state complects UI reconciliation with GPU refresh cadence.
 - **Comparison with `tcoppex/cljs-r3f-projects`:** In `tcoppex/r3f-demos/animation.cljs` (`Boxes.cljs`), calling `setState` inside `useFrame` re-renders VDOM 60 times/sec and `rotate-mesh!` allocates fresh `[x y z]` vectors every frame. Here, `r3f/set-rotation!` mutates in place with zero GC pressure.
 - **Testable Without WebGL:** Because `pendulum-angle`, `pendulum-pose`, and `scene-spec` live in pure ClojureScript, `test/discovery/lessons_early_test.cljs` verifies phase symmetry, amplitude bounds, and HSL-to-RGB colors directly in Node.js (`npm test`).
+- **Try It Live:** Click **Pause** in the studio header and drag **Pendulum Count** or **Phase Step**—notice how `elapsed-ref` freezes cleanly while Hiccup re-renders at that exact timestamp.
 - **Hands-On Exercises:**
-  1. Click **Pause** in the studio header and drag **Pendulum Count** or **Phase Step**—notice how `elapsed-ref` stays frozen while Hiccup re-renders cleanly at that exact timestamp.
-  2. Add a secondary Z-axis cosine angle helper in `data/l03_motion.cljs` and pass both `rx` and `rz` via `(r3f/set-rotation! pivot rx 0.0 rz)` so the pendulums trace 3D ellipses.
-  3. Replace the instantaneous freeze when `paused?` toggles with a velocity multiplier smoothly eased toward `0.0` or `1.0` using `m/damp`.
+  1. **Lissajous 2D swing** — Add a secondary Z-axis cosine angle helper in `data/l03_motion.cljs` and pass both `rx` and `rz` via `(r3f/set-rotation! pivot rx 0.0 rz)` so the pendulums trace 3D ellipses.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l03_motion.cljs`, export `pendulum-z-angle` using `js/Math.cos` at `1.5×` speed, and in `src/discovery/lessons/scenes/l03_motion.cljs`, pass that Z angle to `(r3f/set-rotation! pivot rx 0.0 rz)` inside `useFrame` with zero allocations. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to watch the 3D Lissajous ribbon live in WebGL.
+
+     </details>
+  2. **Smooth pause deceleration** — Replace the instantaneous freeze when `paused?` toggles with a time-scale multiplier smoothly eased toward `0.0` or `1.0` using `m/damp`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l03_motion.cljs`, expose `:wave/smooth-pause?`, and in `src/discovery/lessons/scenes/l03_motion.cljs`, damp a mutable `time-scale-ref` toward `(if paused? 0.0 1.0)` via `(m/damp (.-current time-scale-ref) target 2.8 dt)` before scaling `elapsed-ref`. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to test smooth ramp-up and Pause coasting live in WebGL.
+
+     </details>
 
 ---
 

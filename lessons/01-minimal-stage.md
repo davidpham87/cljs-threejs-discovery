@@ -9,13 +9,13 @@
 
 | Key | Type | Default | Range / Options |
 |-----|------|---------|-----------------|
-| `:stage/shape` | Choice | `:octahedron` | `:box`, `:octahedron`, `:torus-knot` |
+| `:stage/shape` | Choice | `:octahedron` | `:box`, `:octahedron`, `:torus-knot`, `:dodecahedron` |
 | `:stage/size` | Range | `1.2` | `0.5` – `2.2` (step `0.1`) |
 | `:stage/wireframe?` | Toggle | `false` | `true` / `false` |
 | `:stage/show-axes?` | Toggle | `true` | `true` / `false` |
 | `:stage/color` | Choice | `"#ff7a59"` | `"#ff7a59"`, `"#38bdf8"`, `"#a78bfa"`, `"#34d399"` |
 | `:stage/fov` | Range | `45°` | `25°` – `85°` (step `5°`) |
-| `:stage/light-mode` | Choice | `:studio` | `:studio`, `:ambient-only`, `:lights-off` |
+| `:stage/light-mode` | Choice | `:studio` | `:studio`, `:ambient-only`, `:lights-off`, `:rim-only` |
 
 ---
 
@@ -106,9 +106,24 @@
 - **Rich Hickey Reflection:** Placing `[r3f/canvas]` once in `discovery.ui.stage` *decomplects* WebGL context ownership from lesson content. Every change to `:stage/light-mode`, `:stage/shape`, or `:stage/fov` becomes a pure data transition inspectable in the **EDN Inspector** tab before WebGL draws a frame.
 - **Comparison with `tcoppex/cljs-r3f-projects`:** Many `tcoppex` examples mount a separate `<Canvas>` per widget and inline fixed lights inside Hiccup. Sharing one persistent Canvas and deriving `:stage/lights` from `lights-by-mode` lets beginners isolate ambient vs. directional shading effortlessly.
 - **Hands-On Exercises:**
-  1. Toggle **Wireframe** on `:torus-knot`, then switch **Lighting Mode** from `:studio` to `:ambient-only` and `:lights-off` to observe why directional rays create 3D surface shading.
-  2. Sweep **Camera FOV** from `25°` to `85°` while orbiting close to the polyhedron to compare telephoto compression with wide-angle distortion.
-  3. Add a `:dodecahedron` entry to `shape-geometries` in `data/l01_stage.cljs` and expose it in `catalog.cljs` (`:dodecahedronGeometry` with `:geometry/args [0.95 0]`).
+  1. **Add a fourth polyhedron** — Extend `shape-geometries` in `data/l01_stage.cljs` and `catalog.cljs` with `:dodecahedron -> {:geometry/type :dodecahedronGeometry :geometry/args [0.95 0]}`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l01_stage.cljs`, add `:dodecahedron` to `shape-geometries`, and in `src/discovery/catalog.cljs`, append `{:value :dodecahedron :label "Dodecahedron"}` to `:stage/shape`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to switch the stage live to a violet dodecahedron in WebGL.
+
+     </details>
+  2. **Add a rim-lit preset to `:stage/light-mode`** — Extend `valid-light-modes` in `data/l01_stage.cljs` with `:rim-only` (one `directionalLight` behind the mesh) and sweep `:stage/fov` between `25°` and `85°`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l01_stage.cljs`, add `:rim-only` to `valid-light-modes` and `lights-by-mode` with a single back-directional light at `[-3.2 2.4 -5.2]`, and expose `{:value :rim-only :label "Rim Only"}` in `src/discovery/catalog.cljs`. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to inspect the backlit silhouette at `65°` FOV live in WebGL.
+
+     </details>
+  3. **Explore physical light decay** — Add a fill `:pointLight` first with `:decay 0` and then with `:decay 2` to observe Three.js `r170` inverse-square falloff.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l01_stage.cljs` and `src/discovery/lessons/scenes/l01_stage.cljs`, extend `render-light` with a `:point` branch passing `:decay` (`0` vs. `2`) and mount equidistant cyan (`:decay 0`) vs. amber (`:decay 2`) point lights. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to compare constant vs. $1/r^2$ attenuation side by side in WebGL.
+
+     </details>
 
 ---
 

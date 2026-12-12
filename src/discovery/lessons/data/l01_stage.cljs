@@ -13,13 +13,15 @@
    :stage/light-mode :studio})
 
 (def valid-light-modes
-  #{:studio :ambient-only :lights-off})
+  #{:studio :ambient-only :lights-off :rim-only})
 
 (def shape-geometries
   {:box {:geometry/type :boxGeometry
          :geometry/args [1.3 1.3 1.3]}
    :octahedron {:geometry/type :octahedronGeometry
                 :geometry/args [1.0 0]}
+   :dodecahedron {:geometry/type :dodecahedronGeometry
+                  :geometry/args [0.95 0]}
    :torus-knot {:geometry/type :torusKnotGeometry
                 :geometry/args [0.72 0.24 128 24]}})
 
@@ -38,7 +40,28 @@
    :ambient-only [{:light/kind :ambient
                    :light/intensity 1.35
                    :light/color "#f1f5f9"}]
+   :rim-only [{:light/kind :directional
+               :light/position [-3.2 2.4 -5.2]
+               :light/intensity 2.8
+               :light/color "#bae6fd"}]
    :lights-off []})
+
+(def ^:private physical-decay-lights
+  [{:light/kind :ambient
+    :light/intensity 0.14
+    :light/color "#e2e8f0"}
+   {:light/kind :point
+    :light/position [-4.2 3.0 -4.2]
+    :light/intensity 2.4
+    :light/decay 0
+    :light/color "#38bdf8"
+    :light/marker? true}
+   {:light/kind :point
+    :light/position [4.2 3.0 4.2]
+    :light/intensity 2.4
+    :light/decay 2
+    :light/color "#f59e0b"
+    :light/marker? true}])
 
 (defn- normalize-params
   [params]
@@ -68,7 +91,10 @@
   "Returns a pure, inspectable EDN map for Lesson 1's minimal 3D stage."
   [params]
   (let [{:stage/keys [shape size show-axes? light-mode]
-         :as clean} (normalize-params params)]
+         :as clean} (normalize-params params)
+        lights (if (= (:lesson/solution params) :l01-ex3-physical-decay)
+                 physical-decay-lights
+                 (get lights-by-mode light-mode))]
     (assoc clean
            :stage/subject (subject-spec shape size)
            :stage/grid {:grid/args [10 10 "#475569" "#334155"]
@@ -76,4 +102,4 @@
            :stage/axes (when show-axes?
                          {:axes/size 2.4
                           :axes/position [0.0 0.0 0.0]})
-           :stage/lights (get lights-by-mode light-mode))))
+           :stage/lights lights)))

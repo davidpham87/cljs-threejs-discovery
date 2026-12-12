@@ -105,10 +105,20 @@
 - **Rich Hickey Reflection:** Discrete user intent (`active?` boolean) and continuous physical settling (`m/damp` over `dt`) belong in separate mechanisms. Keeping animation frames out of React state eliminates VDOM churn while remaining trivial to pause or test (`step-tile-motion`).
 - **Comparison with `tcoppex/cljs-r3f-projects`:** `tcoppex/r3f-demos/animation.cljs` pulls in `@react-spring/three` and `regenerator-runtime` (`animated.mesh`), burying interpolation inside opaque proxy wrappers. Our 3-line pure `m/damp` formula (`lerp(cur, target, 1 - exp(-lambda * dt))`) gives frame-rate-independent easing with zero dependencies.
 - **Testable Without WebGL:** Pure functions `tile-target`, `step-tile-motion`, and `grid-tiles` are verified directly in Node.js (`test/discovery/lessons_advanced_test.cljs`).
+- **Try It Live:** Orbit to a shallow angle where front tiles visually overlap back tiles, then click a front tile to confirm `.stopPropagation` blocks rear hits.
 - **Hands-On Exercises:**
-  1. Orbit to a shallow angle where front tiles visually overlap back tiles, then hover/click a front tile to confirm `.stopPropagation` blocks rear hits.
-  2. Lift `active?` state into a parent map and boost neighboring tiles at Manhattan distance `1` by `(* 0.5 lift-height)`.
-  3. Modulate `r3f/set-emissive-rgb!` dynamically proportional to `(js/Math.abs (- (:target/y target) (.-y st)))` while a tile is actively traveling.
+  1. **Neighbor ripple activation** — Lift `active?` state into the grid parent and boost neighboring tiles at Manhattan distance `1` by `(* 0.5 lift-height)`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l05_interaction.cljs`, export `manhattan-distance` and extend `tile-target` to lift `:neighbor-active?` tiles by `(* 0.5 lift)`; in `src/discovery/lessons/scenes/l05_interaction.cljs`, lift `active-ids` into `tile-grid` and check neighbor distance `= 1`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to see the interactive cross ripple live in WebGL.
+
+     </details>
+  2. **Velocity-linked emissive glow** — Modulate `r3f/set-emissive-rgb!` dynamically proportional to `(js/Math.abs (- (:target/y target) (.-y st)))` while a tile is traveling.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l05_interaction.cljs`, define `velocity-emissive-rgb`, and in `src/discovery/lessons/scenes/l05_interaction.cljs`, compute remaining travel `(- (:target/y target) next-y)` inside `useFrame` to call `r3f/set-emissive-rgb!` with zero allocations. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab and click tiles to watch the kinetic flash live in WebGL.
+
+     </details>
 
 ---
 

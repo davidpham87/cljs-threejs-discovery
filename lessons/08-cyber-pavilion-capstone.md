@@ -11,7 +11,7 @@
 |-----|------|---------|-----------------|
 | `:pavilion/ring-count` | Range | `12` | `6` – `18` (step `2`) |
 | `:pavilion/speed` | Range | `1.0` | `0.2` – `2.5` (step `0.1`) |
-| `:pavilion/palette` | Choice | `:synthwave` | `:synthwave`, `:emerald`, `:solar` |
+| `:pavilion/palette` | Choice | `:synthwave` | `:synthwave`, `:emerald`, `:solar`, `:bioluminescent` |
 | `:pavilion/core-facets` | Range | `1` | `0` – `2` (step `1`) |
 
 ---
@@ -102,8 +102,18 @@
   - *Epochal Time & Disposal (L03, L07):* `elapsed-ref` + `r3f/set-emissive-rgb!` + `r3f/use-dispose!` on `CanvasTexture`.
   - *Data-Driven Palettes (L06):* Switch between `:synthwave`, `:emerald`, and `:solar` purely via EDN lookup maps.
 - **Hands-On Exercises:**
-  1. Add a fourth `:bioluminescent` palette map to `palettes` in `data/l08_cyber_pavilion.cljs` and expose it in `catalog.cljs` without modifying rendering code.
-  2. Adjust `ring-scale` in `data/l08_cyber_pavilion.cljs` using `m/smoothstep` so rings gently flare wider as they pass around the central crystal sculpture.
+  1. **Create a fourth palette** — Add a `:bioluminescent` palette map to `palettes` in `data/l08_cyber_pavilion.cljs` and expose it in `catalog.cljs` without modifying rendering code.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l08_cyber_pavilion.cljs`, add `:bioluminescent` to `palettes` (cyan/violet rings, spotlights, crystal, and grid colors), and add `{:value :bioluminescent :label "Bioluminescent"}` in `src/discovery/catalog.cljs`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to switch the pavilion live in WebGL.
+
+     </details>
+  2. **Pulse tunnel aperture** — Adjust `ring-scale` in `data/l08_cyber_pavilion.cljs` using `m/smoothstep` so rings gently flare wider as they pass around the central crystal sculpture.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l08_cyber_pavilion.cljs`, add a 3-arity `(ring-scale z count pulse-aperture?)` adding an inverted `m/smoothstep` flare near `z = 0`, and pass `pulse-aperture?` through `apply-rings!` in `src/discovery/lessons/scenes/l08_cyber_pavilion.cljs`. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to watch the breathing tunnel aperture live in WebGL.
+
+     </details>
 
 ---
 

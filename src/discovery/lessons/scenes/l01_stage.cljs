@@ -2,8 +2,21 @@
   "R3F scene renderer for Lesson 1: The Minimal Stage."
   (:require [discovery.lessons.data.l01-stage :as data]))
 
+(defn- render-point-light
+  [idx {:light/keys [position intensity decay color marker?]}]
+  ^{:key (str "light-" idx)}
+  [:group
+   [:pointLight {:position position
+                 :intensity intensity
+                 :decay (if (some? decay) decay 0)
+                 :color color}]
+   (when marker?
+     [:mesh {:position position}
+      [:sphereGeometry {:args [0.16 16 16]}]
+      [:meshBasicMaterial {:color color}]])])
+
 (defn- render-light
-  [idx {:light/keys [kind intensity color position]}]
+  [idx {:light/keys [kind intensity color position] :as light}]
   (case kind
     :ambient
     ^{:key (str "light-" idx)}
@@ -14,6 +27,9 @@
     [:directionalLight {:position position
                         :intensity intensity
                         :color color}]
+
+    :point
+    (render-point-light idx light)
 
     nil))
 

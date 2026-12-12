@@ -3,6 +3,7 @@
    reduced-motion integration, accessible landmarks, and studio shell."
   (:require ["react" :as react]
             [discovery.catalog :as catalog]
+            [discovery.lessons.solutions :as solutions]
             [discovery.state :as state]
             [discovery.ui.guide-panel :as guide-panel]
             [discovery.ui.sidebar :as sidebar]
@@ -50,66 +51,93 @@
     (swap! !db state/select-lesson lesson-id)
     (sync-url-hash! lesson-id)))
 
+(defn- use-lesson-title!
+  [lesson]
+  (react/useEffect
+   (fn []
+     (when (exists? js/document)
+       (set! (.-title js/document)
+             (str (:lesson/number lesson) ". " (:lesson/title lesson)
+                  " — CLJS × Three.js Discovery")))
+     js/undefined)
+   #js [(:lesson/id lesson)]))
+
+(defn- skip-link
+  []
+  [:a.skip-link.visually-hidden
+   {:href "#lesson-stage"
+    :on-click (fn [e]
+                (.preventDefault e)
+                (when-let [el (.getElementById js/document "lesson-stage")]
+                  (.focus el)))}
+   "Skip to 3D stage"])
+
+(defn- header-actions
+  [lesson paused?]
+  [:div.header-actions
+   [:button.action-btn
+    {:type "button"
+     :aria-pressed paused?
+     :on-click #(swap! !db state/toggle-paused)}
+    "Pause animation"]
+   [:button.action-btn
+    {:type "button"
+     :on-click #(swap! !db update :app/view-reset-token (fnil inc 0))}
+    "Reset View"]
+   [:button.action-btn
+    {:type "button"
+     :on-click #(swap! !db state/reset-lesson-params
+                       (:lesson/defaults lesson))}
+    "Reset Params"]])
+
+(defn- studio-header
+  [lesson paused?]
+  [:header.studio-header
+   [:div.studio-brand
+    [:h1 "CLJS × Three.js Discovery Studio"]
+    [:span (str (:lesson/number lesson) ". " (:lesson/title lesson))]]
+   [header-actions lesson paused?]])
+
+(defn- stage-props
+  [s lesson params paused? active-solution]
+  {:lesson lesson
+   :params params
+   :paused? paused?
+   :active-solution active-solution
+   :view-reset-token (or (:app/view-reset-token s) 0)})
+
+(defn- guide-panel-props
+  [s lesson params active-solution]
+  {:lesson lesson
+   :active-tab (:app/active-tab s)
+   :params params
+   :active-solution active-solution
+   :on-select-tab #(swap! !db state/set-active-tab %)
+   :on-change-param #(swap! !db state/set-param %1 %2)
+   :on-toggle-solution #(swap! !db state/toggle-solution
+                               % (:lesson/defaults lesson))
+   :on-reset #(swap! !db state/reset-lesson-params
+                     (:lesson/defaults lesson))})
+
 (defn- studio-app-view
   []
   (let [s @!db
-        lesson-id (:app/lesson-id s)
-        lesson (get catalog/by-id lesson-id (first catalog/lessons))
-        params (state/lesson-params s (:lesson/id lesson))
-        paused? (boolean (:app/paused? s))
-        active-tab (:app/active-tab s)
-        view-reset-token (or (:app/view-reset-token s) 0)]
-    (react/useEffect
-     (fn []
-       (when (exists? js/document)
-         (set! (.-title js/document)
-               (str (:lesson/number lesson) ". " (:lesson/title lesson)
-                    " — CLJS × Three.js Discovery")))
-       js/undefined)
-     #js [(:lesson/id lesson)])
+        lesson (get catalog/by-id (:app/lesson-id s) (first catalog/lessons))
+        lid (:lesson/id lesson)
+        sol-id (state/active-solution-id s lid)
+        sol (when sol-id (get solutions/by-id sol-id))
+        params (state/effective-lesson-params s lid)
+        paused? (boolean (:app/paused? s))]
+    (use-lesson-title! lesson)
     [:div.studio-shell
-     [:a.skip-link.visually-hidden
-      {:href "#lesson-stage"
-       :on-click (fn [e]
-                   (.preventDefault e)
-                   (when-let [el (.getElementById js/document "lesson-stage")]
-                     (.focus el)))}
-      "Skip to 3D stage"]
-     [:header.studio-header
-      [:div.studio-brand
-       [:h1 "CLJS × Three.js Discovery Studio"]
-       [:span (str (:lesson/number lesson) ". " (:lesson/title lesson))]]
-      [:div.header-actions
-       [:button.action-btn
-        {:type "button"
-         :aria-pressed paused?
-         :on-click #(swap! !db state/toggle-paused)}
-        "Pause animation"]
-       [:button.action-btn
-        {:type "button"
-         :on-click #(swap! !db update :app/view-reset-token (fnil inc 0))}
-        "Reset View"]
-       [:button.action-btn
-        {:type "button"
-         :on-click #(swap! !db state/reset-lesson-params (:lesson/defaults lesson))}
-        "Reset Params"]]]
-     [sidebar/sidebar
-      {:lessons catalog/lessons
-       :active-lesson-id (:lesson/id lesson)
-       :on-select-lesson select-lesson!}]
+     [skip-link]
+     [studio-header lesson paused?]
+     [sidebar/sidebar {:lessons catalog/lessons
+                       :active-lesson-id lid
+                       :on-select-lesson select-lesson!}]
      [:main#lesson-stage.studio-stage {:tab-index -1}
-      [stage/stage
-       {:lesson lesson
-        :params params
-        :paused? paused?
-        :view-reset-token view-reset-token}]]
-     [guide-panel/guide-panel
-      {:lesson lesson
-       :active-tab active-tab
-       :params params
-       :on-select-tab #(swap! !db state/set-active-tab %)
-       :on-change-param #(swap! !db state/set-param %1 %2)
-       :on-reset #(swap! !db state/reset-lesson-params (:lesson/defaults lesson))}]]))
+      [stage/stage (stage-props s lesson params paused? sol)]]
+     [guide-panel/guide-panel (guide-panel-props s lesson params sol)]]))
 
 (defn studio-app
   []

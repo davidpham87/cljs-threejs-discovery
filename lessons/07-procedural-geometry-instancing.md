@@ -9,7 +9,7 @@
 
 | Key | Type | Default | Range / Options |
 |-----|------|---------|-----------------|
-| `:vessel/profile` | Choice | `:amphora` | `:amphora`, `:chalice`, `:spindle` |
+| `:vessel/profile` | Choice | `:amphora` | `:amphora`, `:chalice`, `:spindle`, `:goblet` |
 | `:vessel/segments` | Range | `32` | `8` – `48` (step `4`) |
 | `:swarm/count` | Range | `180` | `40` – `320` (step `20`) |
 | `:swarm/orbit-radius` | Range | `3.2` | `2.2` – `4.8` (step `0.2`) |
@@ -107,10 +107,20 @@
 
 - **Rich Hickey Reflection:** Honest host interop means keeping the mathematical curves (`[r y]` vectors) pure and simple while giving manual GPU allocations explicit, deterministic lifetime hooks (`useMemo` + `use-dispose!`).
 - **Comparison with `tcoppex/cljs-r3f-projects`:** Mounting 320 individual `[:mesh]` elements creates 320 React nodes and 320 WebGL draw calls; instancing with a flat `Float32Array` seed buffer and scratch `Object3D`/`Color` delivers 1 draw call and zero GC pressure.
+- **Try It Live:** Slide **Radial Segments** down to `8` and up to `48`, then orbit above `:amphora` to see how segments shape silhouettes and why `THREE/DoubleSide` reveals the inner wall.
 - **Hands-On Exercises:**
-  1. Slide **Radial Segments** down to `8` and up to `48`, then orbit above `:amphora` to see how segment counts shape silhouettes and why `THREE/DoubleSide` reveals the inner rim.
-  2. Add a `:goblet` profile curve in `data/l07_procedural_instancing.cljs` with a narrow stem and wide bowl, ensuring all radii remain $\ge 0$.
-  3. Animate per-shard hue over time in `useFrame` using `r3f/set-instance-color!` and `r3f/mark-instance-colors-dirty!`.
+  1. **Design a flared goblet profile** — Add a `:goblet` profile curve in `data/l07_procedural_instancing.cljs` with a narrow stem and wide bowl, ensuring all radii remain $\ge 0$.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l07_procedural_instancing.cljs`, add `:goblet` `[r y]` points to `profiles` (keeping all `r >= 0`), and register `{:value :goblet :label "Goblet"}` in `src/discovery/catalog.cljs`. Click **"Show Answer & Live Result"** in the studio's **Pólya Guide** tab to revolve the goblet live in WebGL.
+
+     </details>
+  2. **Animate per-instance colors** — Animate per-shard hue over time in `useFrame` using `r3f/set-instance-color!` and `r3f/mark-instance-colors-dirty!`.
+     <details><summary>Click for Answer & Live Studio Hint</summary>
+
+     In `src/discovery/lessons/data/l07_procedural_instancing.cljs`, export `animated-shard-color`, and in `src/discovery/lessons/scenes/l07_procedural_instancing.cljs`, loop inside `useFrame` calling `r3f/set-instance-color!` (reusing `scratch-color`) followed by `r3f/mark-instance-colors-dirty!`. Click **"Show Answer & Live Result"** in the **Pólya Guide** tab to watch 220 shards ripple in rainbow hues live in WebGL.
+
+     </details>
 
 ---
 

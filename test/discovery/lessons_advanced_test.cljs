@@ -42,10 +42,13 @@
     (let [idle (l05/tile-target {:hovered? false :active? false} l05/defaults)
           hovered (l05/tile-target {:hovered? true :active? false} l05/defaults)
           active (l05/tile-target {:hovered? false :active? true} l05/defaults)
+          no-spin-cfg (assoc l05/defaults :tiles/spin-active? false)
           active-no-spin (l05/tile-target {:hovered? false :active? true}
-                                          (assoc l05/defaults :tiles/spin-active? false))]
+                                          no-spin-cfg)]
       (is (< (:target/y idle) (:target/y hovered) (:target/y active)))
-      (is (< (:target/scale idle) (:target/scale hovered) (:target/scale active)))
+      (is (< (:target/scale idle)
+             (:target/scale hovered)
+             (:target/scale active)))
       (is (zero? (:target/spin-speed idle)))
       (is (pos? (:target/spin-speed active)))
       (is (zero? (:target/spin-speed active-no-spin)))
@@ -54,6 +57,47 @@
         (is (< (:motion/y s0) (:motion/y s1) (:target/y active)))
         (is (< (:motion/scale s0) (:motion/scale s1) (:target/scale active)))
         (is (pos? (:motion/rot-y s1)))))))
+
+(deftest l05-solutions-test
+  (testing "l05-ex1-neighbor-ripple manhattan distance and neighbor lift"
+    (is (= 0 (l05/manhattan-distance 1 1 1 1)))
+    (is (= 1 (l05/manhattan-distance 1 1 0 1)))
+    (is (= 1 (l05/manhattan-distance 1 1 1 2)))
+    (is (= 2 (l05/manhattan-distance 1 1 2 2)))
+    (doseq [r1 [0 1 2] c1 [0 1 2] r2 [0 1 2] c2 [0 1 2]]
+      (is (= (l05/manhattan-distance r1 c1 r2 c2)
+             (l05/manhattan-distance r2 c2 r1 c1))))
+    (let [nbr (l05/tile-target
+               {:hovered? false :active? false :neighbor-active? true}
+               l05/defaults)
+          both (l05/tile-target
+                {:hovered? false :active? true :neighbor-active? true}
+                l05/defaults)
+          spec (l05/scene-spec {:lesson/solution :l05-ex1-neighbor-ripple})]
+      (is (approx= (+ 0.16 (* 0.5 0.85)) (:target/y nbr) 1e-9))
+      (is (approx= 1.06 (:target/scale nbr) 1e-9))
+      (is (approx= 0.35 (:target/emissive-intensity nbr) 1e-9))
+      (is (zero? (:target/spin-speed nbr)))
+      (is (approx= (+ 0.16 0.85) (:target/y both) 1e-9))
+      (is (true? (:tiles/neighbor-ripple? spec)))
+      (is (false? (:tiles/velocity-glow? spec)))))
+
+  (testing "l05-ex2-velocity-glow RGB mapping and scene-spec flag"
+    (let [c0 (l05/velocity-emissive-rgb 0.0)
+          c1 (l05/velocity-emissive-rgb 0.25)
+          c2 (l05/velocity-emissive-rgb -0.25)
+          cmax (l05/velocity-emissive-rgb 0.9)
+          spec (l05/scene-spec {:lesson/solution :l05-ex2-velocity-glow})]
+      (is (= [0.0 0.0 0.0] c0))
+      (is (= c1 c2))
+      (is (approx= (* 1.6 0.7) (nth c1 0) 1e-9))
+      (is (approx= (* 0.35 0.7) (nth c1 1) 1e-9))
+      (is (approx= (* 1.25 0.7) (nth c1 2) 1e-9))
+      (is (approx= 1.6 (nth cmax 0) 1e-9))
+      (is (approx= 0.35 (nth cmax 1) 1e-9))
+      (is (approx= 1.25 (nth cmax 2) 1e-9))
+      (is (true? (:tiles/velocity-glow? spec)))
+      (is (false? (:tiles/neighbor-ripple? spec))))))
 
 (deftest l06-data-artefact-test
   (testing "defaults and part counts across parameter combinations"
@@ -96,6 +140,39 @@
         (let [slab-rys (map #(second (:part/rotation %)) slabs)]
           (is (apply < slab-rys)))))))
 
+(deftest l06-solutions-test
+  (testing "l06-ex1-architectural-fins emits radial fins on even tiers"
+    (doseq [[tiers cols] [[3 3] [8 4] [10 6]]]
+      (let [spec (l06/scene-spec {:tower/tiers tiers
+                                  :tower/columns cols
+                                  :lesson/solution :l06-ex1-architectural-fins})
+            parts (:tower/parts spec)
+            fins (filter #(= :fin (:part/kind %)) parts)
+            even-tiers (count (filter even? (range tiers)))]
+        (is (true? (:tower/fins? spec)))
+        (is (= (* even-tiers cols) (count fins)))
+        (is (every? #(and (even? (:part/tier %))
+                          (= [0.10 0.18 0.95] (:part/size %))
+                          (= "#f59e0b" (:part/color %)))
+                    fins))
+        (is (l06/slabs-strictly-ascending? parts)))))
+
+  (testing "l06-ex2-slab-invariant verification and report"
+    (let [spec (l06/scene-spec {:tower/tiers 8
+                                :lesson/solution :l06-ex2-slab-invariant})
+          parts (:tower/parts spec)
+          report (:tower/invariant-check spec)
+          bad-parts [{:part/kind :slab :part/position [0 1.0 0]}
+                     {:part/kind :slab :part/position [0 0.9 0]}]
+          plain (l06/scene-spec {:tower/tiers 8})]
+      (is (true? (l06/slabs-strictly-ascending? parts)))
+      (is (false? (l06/slabs-strictly-ascending? bad-parts)))
+      (is (true? (:invariant/slabs-strictly-ascending? report)))
+      (is (= 8 (:invariant/slab-count report)))
+      (is (pos? (:invariant/min-y-step report)))
+      (is (= 8 (count (:invariant/y-levels report))))
+      (is (nil? (:tower/invariant-check plain))))))
+
 (deftest l07-procedural-instancing-test
   (testing "defaults and non-negative LatheGeometry profile radii"
     (is (= {:vessel/profile :amphora
@@ -103,7 +180,7 @@
             :swarm/count 180
             :swarm/orbit-radius 3.2}
            l07/defaults))
-    (doseq [prof [:amphora :chalice :spindle]]
+    (doseq [prof [:amphora :chalice :spindle :goblet]]
       (let [pts (l07/vessel-profile-points prof)]
         (is (>= (count pts) 8))
         (is (every? (fn [[r y]]
@@ -135,6 +212,34 @@
         (is (number? y0))
         (is (not= (:shard/position t0) (:shard/position t1)))))))
 
+(deftest l07-solutions-test
+  (testing "l07-ex1-goblet-profile geometry constraints and spec"
+    (let [pts (l07/vessel-profile-points :goblet)
+          radii (map first pts)
+          spec (l07/scene-spec {:vessel/profile :goblet
+                                :vessel/segments 40
+                                :lesson/solution :l07-ex1-goblet-profile})]
+      (is (>= (count pts) 12))
+      (is (every? #(>= % 0.0) radii))
+      (is (<= (apply min (subvec (vec radii) 1 (dec (count radii)))) 0.12))
+      (is (>= (apply max radii) 1.0))
+      (is (= :goblet (:vessel/profile spec)))
+      (is (= 40 (:vessel/segments spec)))))
+
+  (testing "l07-ex2-animated-colors time progression and bounds"
+    (let [c0 (l07/animated-shard-color 0 220 0.0)
+          c1 (l07/animated-shard-color 0 220 2.5)
+          c2 (l07/animated-shard-color 45 220 2.5)
+          spec (l07/scene-spec {:swarm/count 220
+                                :lesson/solution :l07-ex2-animated-colors})
+          plain (l07/scene-spec {:swarm/count 220})]
+      (doseq [rgb [c0 c1 c2] ch rgb]
+        (is (<= 0.0 ch 1.0)))
+      (is (not= c0 c1))
+      (is (not= c1 c2))
+      (is (true? (:swarm/animate-colors? spec)))
+      (is (false? (:swarm/animate-colors? plain))))))
+
 (deftest l08-cyber-pavilion-test
   (testing "defaults, palettes, and scene-spec"
     (is (= {:pavilion/ring-count 12
@@ -142,7 +247,7 @@
             :pavilion/palette :synthwave
             :pavilion/core-facets 1}
            l08/defaults))
-    (doseq [pal-k [:synthwave :emerald :solar]]
+    (doseq [pal-k [:synthwave :emerald :solar :bioluminescent]]
       (let [pal (l08/resolve-palette pal-k)]
         (is (= 3 (count (:palette/ring-a pal))))
         (is (= 3 (count (:palette/ring-b pal))))
@@ -152,13 +257,14 @@
         (is (str/starts-with? (:palette/spot-b pal) "#"))
         (is (str/starts-with? (:palette/grid-line pal) "#")))))
 
-  (testing "generalized ring-frame bounds and invariants across arbitrary ring counts"
+  (testing "generalized ring-frame bounds across arbitrary ring counts"
     (doseq [cnt [1 6 10 12 14 18 25]
-            pal [:synthwave :emerald :solar]
+            pal [:synthwave :emerald :solar :bioluminescent]
             elapsed [0.0 1.35 12.7 100.0]]
       (let [half-span (* 0.5 cnt 3.2)]
         (dotimes [idx cnt]
-          (let [{:ring/keys [z scale emissive]} (l08/ring-frame idx cnt elapsed pal)
+          (let [{:ring/keys [z scale emissive]}
+                (l08/ring-frame idx cnt elapsed pal)
                 [er eg eb] emissive]
             (is (<= (- half-span) z))
             (is (< z half-span))
@@ -170,6 +276,36 @@
 
     ;; Verify scene-spec emits exact ring-count frames
     (doseq [cnt [6 12 18]]
-      (let [spec (l08/scene-spec {:pavilion/ring-count cnt :pavilion/palette :emerald})]
+      (let [spec (l08/scene-spec {:pavilion/ring-count cnt
+                                  :pavilion/palette :emerald})]
         (is (= cnt (:pavilion/ring-count spec)))
         (is (= cnt (count (:pavilion/rings spec))))))))
+
+(deftest l08-solutions-test
+  (testing "l08-ex1-bioluminescent palette spec"
+    (let [spec (l08/scene-spec {:pavilion/palette :bioluminescent
+                                :lesson/solution :l08-ex1-bioluminescent})
+          pal (:pavilion/palette-spec spec)]
+      (is (= :bioluminescent (:pavilion/palette spec)))
+      (is (= [0.04 0.96 0.88] (:palette/ring-a pal)))
+      (is (= [0.45 0.25 1.0] (:palette/ring-b pal)))
+      (is (= "#06b6d4" (:palette/spot-a pal)))
+      (is (= "#8b5cf6" (:palette/spot-b pal)))
+      (is (= "#020814" (:palette/floor-bg pal)))))
+
+  (testing "l08-ex2-pulse-aperture 3-arity ring-scale and 5-arity ring-frame"
+    (is (approx= (l08/ring-scale 0.0 14) (l08/ring-scale 0.0 14 false) 1e-9))
+    (is (> (l08/ring-scale 0.0 14 true) (l08/ring-scale 0.0 14 false)))
+    (is (<= 0.35 (l08/ring-scale 0.0 14 true) 1.55))
+    (is (approx= (l08/ring-scale 18.0 14 true)
+                 (l08/ring-scale 18.0 14 false) 1e-9))
+    (let [spec (l08/scene-spec {:pavilion/ring-count 14
+                                :pavilion/speed 1.1
+                                :lesson/solution :l08-ex2-pulse-aperture})]
+      (is (true? (:pavilion/pulse-aperture? spec)))
+      (is (= 14 (count (:pavilion/rings spec))))
+      (dotimes [idx 14]
+        (let [{:ring/keys [scale emissive]}
+              (l08/ring-frame idx 14 1.25 :synthwave true)]
+          (is (<= 0.35 scale 1.55))
+          (is (every? #(<= 0.0 % 1.0) emissive)))))))

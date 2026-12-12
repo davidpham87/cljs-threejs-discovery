@@ -17,7 +17,8 @@
             [discovery.lessons.scenes.l05-interaction :as s05]
             [discovery.lessons.scenes.l06-data-artefact :as s06]
             [discovery.lessons.scenes.l07-procedural-instancing :as s07]
-            [discovery.lessons.scenes.l08-cyber-pavilion :as s08]))
+            [discovery.lessons.scenes.l08-cyber-pavilion :as s08]
+            [discovery.lessons.solutions :as solutions]))
 
 (def lessons
   "Ordered vector of open namespaced lesson descriptors."
@@ -36,7 +37,8 @@
                        :control/type :choice
                        :control/options [{:value :box :label "Box"}
                                          {:value :octahedron :label "Octahedron"}
-                                         {:value :torus-knot :label "Torus Knot"}]}
+                                         {:value :torus-knot :label "Torus Knot"}
+                                         {:value :dodecahedron :label "Dodecahedron"}]}
                       {:control/key :stage/size
                        :control/label "Scale"
                        :control/type :range
@@ -69,10 +71,12 @@
                        :control/type :choice
                        :control/options [{:value :studio :label "Studio"}
                                          {:value :ambient-only :label "Ambient Only"}
-                                         {:value :lights-off :label "Lights Off"}]}]
+                                         {:value :lights-off :label "Lights Off"}
+                                         {:value :rim-only :label "Rim Only"}]}]
     :lesson/data-fn d01/scene-spec
     :lesson/scene s01/scene
-    :lesson/guide (get guides/guides :01-minimal-stage)}
+    :lesson/guide (get guides/guides :01-minimal-stage)
+    :lesson/solutions (get solutions/by-lesson :01-minimal-stage)}
 
    {:lesson/id :02-transforms-hierarchy
     :lesson/number "02"
@@ -110,7 +114,8 @@
                        :control/type :toggle}]
     :lesson/data-fn d02/scene-spec
     :lesson/scene s02/scene
-    :lesson/guide (get guides/guides :02-transforms-hierarchy)}
+    :lesson/guide (get guides/guides :02-transforms-hierarchy)
+    :lesson/solutions (get solutions/by-lesson :02-transforms-hierarchy)}
 
    {:lesson/id :03-time-and-motion
     :lesson/number "03"
@@ -150,7 +155,8 @@
                        :control/unit " rad"}]
     :lesson/data-fn d03/scene-spec
     :lesson/scene s03/scene
-    :lesson/guide (get guides/guides :03-time-and-motion)}
+    :lesson/guide (get guides/guides :03-time-and-motion)
+    :lesson/solutions (get solutions/by-lesson :03-time-and-motion)}
 
    {:lesson/id :04-lighting-pbr
     :lesson/number "04"
@@ -192,7 +198,8 @@
                        :control/type :toggle}]
     :lesson/data-fn d04/scene-spec
     :lesson/scene s04/scene
-    :lesson/guide (get guides/guides :04-lighting-pbr)}
+    :lesson/guide (get guides/guides :04-lighting-pbr)
+    :lesson/solutions (get solutions/by-lesson :04-lighting-pbr)}
 
    {:lesson/id :05-interaction-damping
     :lesson/number "05"
@@ -228,7 +235,8 @@
                        :control/type :toggle}]
     :lesson/data-fn d05/scene-spec
     :lesson/scene s05/scene
-    :lesson/guide (get guides/guides :05-interaction-damping)}
+    :lesson/guide (get guides/guides :05-interaction-damping)
+    :lesson/solutions (get solutions/by-lesson :05-interaction-damping)}
 
    {:lesson/id :06-data-artefact
     :lesson/number "06"
@@ -268,7 +276,8 @@
                        :control/step 1}]
     :lesson/data-fn d06/scene-spec
     :lesson/scene s06/scene
-    :lesson/guide (get guides/guides :06-data-artefact)}
+    :lesson/guide (get guides/guides :06-data-artefact)
+    :lesson/solutions (get solutions/by-lesson :06-data-artefact)}
 
    {:lesson/id :07-procedural-instancing
     :lesson/number "07"
@@ -285,7 +294,8 @@
                        :control/type :choice
                        :control/options [{:value :amphora :label "Amphora"}
                                          {:value :chalice :label "Chalice"}
-                                         {:value :spindle :label "Spindle"}]}
+                                         {:value :spindle :label "Spindle"}
+                                         {:value :goblet :label "Goblet"}]}
                       {:control/key :vessel/segments
                        :control/label "Radial Segments"
                        :control/type :range
@@ -307,7 +317,8 @@
                        :control/unit " m"}]
     :lesson/data-fn d07/scene-spec
     :lesson/scene s07/scene
-    :lesson/guide (get guides/guides :07-procedural-instancing)}
+    :lesson/guide (get guides/guides :07-procedural-instancing)
+    :lesson/solutions (get solutions/by-lesson :07-procedural-instancing)}
 
    {:lesson/id :08-cyber-pavilion
     :lesson/number "08"
@@ -337,7 +348,8 @@
                        :control/type :choice
                        :control/options [{:value :synthwave :label "Synthwave"}
                                          {:value :emerald :label "Emerald"}
-                                         {:value :solar :label "Solar"}]}
+                                         {:value :solar :label "Solar"}
+                                         {:value :bioluminescent :label "Bioluminescent"}]}
                       {:control/key :pavilion/core-facets
                        :control/label "Core Detail Level"
                        :control/type :range
@@ -346,7 +358,8 @@
                        :control/step 1}]
     :lesson/data-fn d08/scene-spec
     :lesson/scene s08/scene
-    :lesson/guide (get guides/guides :08-cyber-pavilion)}])
+    :lesson/guide (get guides/guides :08-cyber-pavilion)
+    :lesson/solutions (get solutions/by-lesson :08-cyber-pavilion)}])
 
 (def by-id
   "Lookup map from :lesson/id keyword to full lesson descriptor."

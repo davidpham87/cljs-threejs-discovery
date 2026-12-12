@@ -70,12 +70,14 @@
 
 (defn stage
   "Renders the single persistent WebGL stage figure, badge, and caption."
-  [{:keys [lesson paused?] :as props}]
+  [{:keys [lesson paused? active-solution] :as props}]
   [:figure.stage-figure
    [:div.stage-canvas-wrap
     [:span.stage-badge
      (str (:lesson/number lesson) " · " (:lesson/level lesson)
-          (when paused? " · Paused"))]
+          (when paused? " · Paused")
+          (when active-solution
+            (str " · Answer: " (:solution/title active-solution))))]
     [:f> canvas-stage props]]
    [:figcaption.stage-figcaption
     (:lesson/aria-description lesson)]])

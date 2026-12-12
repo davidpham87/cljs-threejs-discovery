@@ -15,6 +15,8 @@
                         :01-minimal-stage)]
      {:app/lesson-id default-id
       :app/params params
+      :app/solutions {}
+      :app/saved-params {}
       :app/active-tab (or active-tab :guide)
       :app/paused? (boolean paused?)})))
 
@@ -30,15 +32,67 @@
   ([state lesson-id]
    (get-in state [:app/params lesson-id] {})))
 
+(defn active-solution-id
+  "Returns the active solution ID for the active or specified lesson-id."
+  ([state]
+   (active-solution-id state (:app/lesson-id state)))
+  ([state lesson-id]
+   (get-in state [:app/solutions lesson-id])))
+
+(defn effective-lesson-params
+  "Returns lesson params with active :lesson/solution injected when active."
+  ([state]
+   (effective-lesson-params state (:app/lesson-id state)))
+  ([state lesson-id]
+   (let [base (lesson-params state lesson-id)
+         sol-id (active-solution-id state lesson-id)]
+     (cond-> base
+       sol-id (assoc :lesson/solution sol-id)))))
+
 (defn set-param
   "Updates parameter k to v on the currently active lesson's parameter map."
   [state k v]
   (assoc-in state [:app/params (:app/lesson-id state) k] v))
 
+(defn- deactivate-solution
+  [state lid defaults]
+  (let [saved (get-in state [:app/saved-params lid])]
+    (-> state
+        (update :app/solutions dissoc lid)
+        (assoc-in [:app/params lid] (or saved defaults {}))
+        (update :app/saved-params dissoc lid))))
+
+(defn- activate-solution
+  [state lid solution defaults]
+  (let [saved (get-in state [:app/saved-params lid])
+        snapshot (if (nil? saved) (lesson-params state lid) saved)
+        merged (merge (or defaults {}) (:solution/params solution))]
+    (-> state
+        (assoc-in [:app/saved-params lid] snapshot)
+        (assoc-in [:app/solutions lid] (:solution/id solution))
+        (assoc-in [:app/params lid] merged))))
+
+(defn toggle-solution
+  "Toggles an exercise solution on or off for the active lesson,
+   snapshotting and restoring pre-solution parameters."
+  [state solution defaults]
+  (let [lid (:app/lesson-id state)
+        sid (:solution/id solution)]
+    (cond
+      (nil? sid) state
+      (= (active-solution-id state lid) sid)
+      (deactivate-solution state lid defaults)
+      :else
+      (activate-solution state lid solution defaults))))
+
 (defn reset-lesson-params
-  "Resets the currently active lesson's parameter map to defaults."
+  "Resets the active lesson's params to defaults and clears active solution."
   [state defaults]
-  (assoc-in state [:app/params (:app/lesson-id state)] (or defaults {})))
+  (let [lid (:app/lesson-id state)]
+    (-> state
+        (assoc-in [:app/params lid] (or defaults {}))
+        (update :app/solutions dissoc lid)
+        (update :app/saved-params dissoc lid))))
 
 (defn toggle-paused
   "Toggles :app/paused? on the studio state."
