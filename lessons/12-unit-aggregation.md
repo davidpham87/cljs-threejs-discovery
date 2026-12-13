@@ -42,10 +42,24 @@ sums across multi-dimensional facets—while automatically adapting between a
   volume crosses `120 MWh`, `place-radial-cells` switches smoothly into
   **size-ranked concentric rings**: top sums take the inner crown while smaller
   cells spread cleanly around the outer ring.
-- **GPU Instance Raycasting (`event.instanceId`):**
-  Hovering or clicking any coin reads `(j/get e :instanceId)` and highlights both
-  the exact observation (`MG-42`, MWh value) and its enclosing spatial cell
-  aggregate (`Cell Sum`, `Stack Slot k / n`).
+- **Unstacked Radial Color Dispersion (`:radial-cluster`):**
+  When Group/Stack Mode is set to `:radial-cluster`, colors do not stack on top
+  of each other in one mixed tower. Instead, each cell computes every color's
+  total, places the **largest color stack at the exact cell center**, and
+  disperses the remaining colors radially around it (`r >= 0.41u`). Every tower
+  stays pure single-color (`:same-color-stacks?`) with `:center-is-max?`.
+- **1,000,000 (`1e6`) Points in 1 WebGL Points Draw Call:**
+  Beyond `180` lit `InstancedMesh` coins, the `:dense-4k` (`4,000`) and
+  `:mega-1m` (`1,000,000`) tiers partition exact integer counts via **Hamilton
+  largest-remainder apportionment** (`discovery.aggregation-scale`) across at
+  most `64` segment boxes. A custom vertex shader packs static plastic-sequence
+  offsets with `uSegBox[64]` (`72` custom uniform vectors total) and SDF-clips
+  every point sprite into a crisp Disc, Square, or Octagon at `60 FPS`.
+- **GPU Instance & Cell Picking:**
+  Hovering or clicking any unit token reads `(j/get e :instanceId)` and highlights
+  both the individual observation (`MG-42`, MWh value) and its enclosing spatial
+  cell (`Cell Sum`, `Center (Max)` or `Radial #k`). In `4k`/`1e6` modes, hovering
+  any cell pedestal reveals exact point counts and weighted sums.
 
 ---
 
@@ -53,24 +67,23 @@ sums across multi-dimensional facets—while automatically adapting between a
 
 ```text
 +-----------------------------------------------------------------------------+
-| 1. PURE AGGREGATION ENGINE (discovery.aggregation, 0 Three.js/DOM imports)  |
-|    Observations (N=24..180) -> group-by (col, row) -> sort-by color-dim     |
-|    -> prefix-sum Y stack -> resolve-layout (:auto: total > 120 => :radial)  |
+| 1. PURE AGGREGATION ENGINE (discovery.aggregation & aggregation-scale)     |
+|    - :unit-180 (24..180)  -> exact unit tokens -> stride-5 InstancedMesh    |
+|    - :dense-4k / :mega-1m -> Hamilton 192 buckets -> <= 64 uSegBox segments |
 +-----------------------------------------------------------------------------+
                       |                                  |
-         total <= 120 v (:grid)             total > 120  v (:radial)
+         :stacked     v                                  v :radial-cluster
 +------------------------------------+  +-------------------------------------+
-|   COL x ROW GRID FACETS            |  |   SIZE-RANKED RADIAL FACETS         |
-|     [Eu]   [Am]   [As]   [Af]      |  |          (outer: smaller sums)      |
-|  S  [==]   [===]  [====] [==]      |  |        [o]     [o]     [o]          |
-|  W  [===]  [==]   [===]  [=]       |  |     [o]   [===]   [====]  [o]       |
-|  B  [==]   [=]    [==]   [==]      |  |          (inner: top sums)          |
-|  G  [=]    [==]   [===]  [=]       |  |        [o]   [===]   [o]            |
+|   MIXED VERTICAL STACKS            |  |   CENTER-MAX RADIAL COLOR CROWN     |
+|     [Purple] (top band)            |  |             (Wind)                  |
+|     [Green ]                       |  |    (Grid)  [SOLAR MAX]  (Storage)   |
+|     [Blue  ]                       |  |          ^ center-is-max!           |
+|     [Yellow] (bottom band)         |  |   Single-color unstacked towers     |
 +------------------------------------+  +-------------------------------------+
                       \                                  /
-                       v  1-draw-call [:instanced-mesh] (Disc|Square|Octagon)
+                       v  [:instanced-mesh] OR [:points SDF ShaderMaterial]
 +-----------------------------------------------------------------------------+
-|  Zero-alloc useFrame m/damp morphing + instanceId raycast .viz3d-tooltip    |
+|  Zero-alloc useFrame m/damp morphing across Grid <-> Size-Ranked Radial     |
 +-----------------------------------------------------------------------------+
 ```
 
@@ -78,68 +91,66 @@ sums across multi-dimensional facets—while automatically adapting between a
 
 ## 1. Understand the Problem
 
-- **Unknown:** How can a single 3D chart let learners inspect individual records
-  (shape, categorical color, value) *and* compare summed spatial aggregates
-  across dimensions—while adapting layout from Matrix Grid to Radial Rings as
-  volume grows?
-- **Given:** Deterministic energy microgrid deployment records (`12..180`),
-  three token shapes (`:disc`, `:square`, `:octagon`), column/row facets (plus
-  `:none` collapse), color dimension, metric (`:sum` or `:count`), and layout
-  policy (`:auto`, `:grid`, `:radial`).
-- **Condition:** Sum and count are strictly conserved across every split/merge,
-  stacked tokens never intersect vertically (`y-min(k) > y-max(k-1)`), occupied
-  cell pads stay separated by `>= 1.35 * shape-diameter`, and `Float32Array`
-  morphing runs at `60 FPS` without React VDOM churn.
+- **Unknown:** How can a 3D unit chart switch seamlessly between **mixed vertical
+  color stacks** and **unstacked center-max radial color clusters**—and scale
+  from `180` lit coins to `4,000` and `1,000,000` (`1e6`) observations in WebGL?
+- **Given:** Microgrid observations (`12..180`, `4,000`, or `1,000,000`), three
+  token shapes (`:disc`, `:square`, `:octagon`), `:agg/stack-mode` (`:stacked` |
+  `:radial-cluster`), `:agg/scale-tier`, Col/Row facets, metric, and layout mode.
+- **Condition:** Sum and integer count are strictly conserved at every scale,
+  tokens never intersect (`y-min(k) > y-max(k-1)`), `:radial-cluster` enforces
+  `:same-color-stacks?` and `:center-is-max?`, and `uSegBox[64]` stays within
+  safe WebGL vertex uniform bounds (`72` vectors).
 
 ## 2. Devise a Plan
 
-1. Implement pure shape geometry specs, `resolve-layout-mode`, `group-observations`,
-   `place-grid-cells`, `place-radial-cells`, `compute-height-scale`,
-   `stack-cell-tokens`, and `check-invariants` in `src/discovery/aggregation.cljs`.
-2. Generate `180` skewed multi-dimensional observations, sRGB dimension palettes,
-   and 3 exercise presets in `src/discovery/lessons/data/l12_unit_aggregation.cljs`.
-3. Build composable R3F components in `src/discovery/lessons/scenes/l12_unit_aggregation.cljs`:
-   `unit-token-instanced-field`, `facet-pedestals`, `stage-hud-and-headers`, and
-   `token-tooltip` (plus `r3f/set-instance-hex-color!` in `src/discovery/r3f.cljs`).
+1. Implement `:radial-cluster` sub-stack offsets, height normalization, and
+   invariants in `src/discovery/aggregation.cljs`.
+2. Build pure Hamilton-apportioned `compile-scale-aggregation` (`4,000` and
+   `1,000,000` points into `<= 64` segments) in `src/discovery/aggregation_scale.cljs`.
+3. Render `4k`/`1e6` SDF-clipped Disc, Square, and Octagon particle towers in
+   `src/discovery/lessons/scenes/l12_point_cloud.cljs` alongside stride-5
+   `InstancedMesh` morphing in `l12_unit_aggregation.cljs`.
 
 ## 3. Carry Out the Plan
 
 ```clojure
-(agg/compile-aggregation obs
-  {:shape :octagon :col-dim :region :row-dim :sector
-   :color-dim :tier :metric :sum :layout-mode :auto})
+;; Pure compilation for 1,000,000 points with unstacked center-max clusters:
+(agg-scale/compile-scale-aggregation 1000000
+  {:shape :disc :stack-mode :radial-cluster :col-dim :region
+   :row-dim :quarter :color-dim :sector :metric :sum :layout-mode :auto})
 
-;; One keyed InstancedMesh draws all stacked tokens smoothly:
-^{:key shape}
-[:instanced-mesh {:ref (:inst-ref refs) :args [nil nil 180]
-                  :on-click #(when-let [id (pick-instance-id n %)] (on-pin id))}
- (unit-shape-geometry shape)
- [:mesh-standard-material {:roughness 0.28 :metalness 0.20}]]
+;; Single-draw-call GLSL ShaderMaterial moves all 1e6 points via 64 uniforms:
+vec4 box = uSegBox[int(clamp(floor(aSegCol.x + 0.5), 0.0, 63.0))];
+vec3 worldPos = vec3(box.x + ox, box.y + position.x * box.w, box.z + oz);
 ```
 
-- **Host Gotcha:** Invalidate `(j/assoc! inst :boundingSphere nil)` whenever
-  tokens morph between Grid and Radial positions so Three.js recomputes the
-  `InstancedMesh` bounding sphere on the next pointer raycast.
+- **Host Gotcha:** Declare `aSegCol` with `normalized = false` in
+  `THREE.BufferAttribute(segUint8, 2, false)` so integer segment/color indices
+  `0..63` arrive unscaled in GLSL, and always keep vertex uniforms `<= 128`.
 
 ## 4. Look Back & Extend
 
-- **Rich Hickey Lens:** Separation between `discovery.aggregation` (pure EDN
-  compilation & invariant verification) and `l12_unit_aggregation.cljs`
-  (`Float32Array` transforms + Three.js buffers) lets property-based tests prove
-  conservation, non-overlap, and layout policies across synthetic inputs before
-  any WebGL context is created.
+- **Rich Hickey Lens:** Isolating exact bucket math in `discovery.aggregation-scale`
+  lets Node property tests assert exact `1,000,000`-point conservation, non-overlap,
+  and center-max invariants in `< 1 ms` without allocating a million EDN maps.
 
 ### Exercises (Try Clicking Live Solutions in the Studio!)
 
 1. **Octagon Stacks & 3-Dim Sum (`Region × Sector × Tier`):** Switch shape to
-   `:octagon`, grid facets to `Region × Sector` across `96` observations, and
-   color by `:tier`.
-2. **Cross the `120 MWh` Threshold into Auto Radial Facets:** Keep layout on
-   `:auto`, switch shape to `:square`, and raise observations to `168` (`> 120
-   MWh`) to watch stacks morph into size-ranked concentric rings.
-3. **Marginal Collapse Across Dimensions:** Set Row Facet to `:none` (`:all`),
-   Col Facet to `:sector`, Color to `:region`, Metric to `:count`, and Layout to
-   `:radial` to collapse `120` tokens into four marginal sector towers.
+   `:octagon`, grid facets to `Region × Sector` (`96` obs), and color by `:tier`.
+2. **Cross the `120 MWh` Threshold into Auto Radial Facets:** Raise sample size
+   to `168` with Squares in `:auto` layout to watch size-ranked concentric rings.
+3. **Marginal Collapse Across Dimensions:** Collapse Row Facet to `:none` across
+   Sectors colored by `:region` (`120` obs) in `:radial` mode.
+4. **Unstacked Radial Color Dispersion (`Center = Max`):** Switch Group/Stack
+   Mode to `:radial-cluster` (`144` obs) so the largest color tower stands at cell
+   center with remaining colors orbiting cleanly next to it.
+5. **4,000 Observations as Radial Octagon Clusters:** Select `:dense-4k`
+   (`4,000` pts) with Octagons + `:radial-cluster` in Radial layout.
+6. **1,000,000 (`1e6`) Observations in 1 WebGL Points Draw Call:** Activate
+   `:mega-1m` (`1,000,000` pts) with `:radial-cluster` to stream one million
+   SDF-clipped sprites in one draw call.
 
 ---
 
@@ -147,7 +158,7 @@ sums across multi-dimensional facets—while automatically adapting between a
 
 By the end of this lesson, you should be able to:
 
-- **Equal-Footprint Unit Marks in 1 Draw Call:** Render Disc, Square, and Octagon observations with matched `~0.23 u²` footprints via keyed `[:instanced-mesh]`.
-- **Prefix-Sum Vertical Stacking & Conservation:** Sort observations by color dimension, stack `y-min -> y-max` cleanly, and conserve sum and count across facets.
-- **Multi-Dimensional Spatial Sums & Marginal Collapse:** Facet by arbitrary `Col x Row` dimensions or collapse via `:none` while keeping tall stacks bounded in world space.
-- **Adaptive Grid/Radial Layouts & Instance Picking:** Switch smoothly from Grid to size-ranked Radial rings past threshold and pick coins accurately via `event.instanceId`.
+- **Equal-Footprint Marks & Unstacked Radial Dispersion:** Render Disc, Square, and Octagon marks via keyed `[:instanced-mesh]` and switch cleanly between mixed stacks and center-max radial color clusters.
+- **Prefix-Sum Stacking & Conservation Invariants:** Conserve sum and count across every facet split/collapse while proving `:center-is-max?`, `:same-color-stacks?`, and strictly ordered Y bounds.
+- **1,000,000 (`1e6`) Points in 1 WebGL Shader Draw Call:** Partition exact Hamilton-apportioned buckets across `<= 64` `uSegBox` uniforms and stream `1e6` SDF-clipped point sprites via `THREE.Points`.
+- **Adaptive Grid/Radial Layouts & Instance Picking:** Morph smoothly from Grid to size-ranked Radial rings past threshold and inspect tokens/cells accurately via `event.instanceId` or pedestal picking.

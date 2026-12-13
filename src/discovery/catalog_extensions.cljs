@@ -5,11 +5,13 @@
             [discovery.lessons.data.l10-textures-shaders :as d10]
             [discovery.lessons.data.l11-dataviz-gapminder :as d11]
             [discovery.lessons.data.l12-unit-aggregation :as d12]
+            [discovery.lessons.data.l13-graph-embeddings :as d13]
             [discovery.lessons.guides :as guides]
             [discovery.lessons.scenes.l09-webgl-flex :as s09]
             [discovery.lessons.scenes.l10-textures-shaders :as s10]
             [discovery.lessons.scenes.l11-dataviz-gapminder :as s11]
             [discovery.lessons.scenes.l12-unit-aggregation :as s12]
+            [discovery.lessons.scenes.l13-graph-embeddings :as s13]
             [discovery.lessons.solutions :as solutions]))
 
 (def extension-lessons
@@ -191,6 +193,15 @@
       :control/options [{:value :disc :label "Disc"}
                         {:value :square :label "Square"}
                         {:value :octagon :label "Octagon"}]}
+     {:control/key :agg/stack-mode :control/label "Group / Stack Mode"
+      :control/type :choice
+      :control/options [{:value :stacked :label "Stacked (Mixed Colors)"}
+                        {:value :radial-cluster :label "Radial Cluster (By Color)"}]}
+     {:control/key :agg/scale-tier :control/label "Point Scale Tier"
+      :control/type :choice
+      :control/options [{:value :unit-180 :label "Unit Coins (24–180)"}
+                        {:value :dense-4k :label "4,000 Points (1000s)"}
+                        {:value :mega-1m :label "1,000,000 Points (1e6)"}]}
      {:control/key :agg/layout-mode :control/label "Facet Layout"
       :control/type :choice
       :control/options [{:value :auto :label "Auto (By Size)"}
@@ -228,4 +239,57 @@
     :lesson/data-fn d12/scene-spec
     :lesson/scene s12/scene
     :lesson/guide (get guides/guides :12-unit-aggregation)
-    :lesson/solutions (get solutions/by-lesson :12-unit-aggregation)}])
+    :lesson/solutions (get solutions/by-lesson :12-unit-aggregation)}
+
+   {:lesson/id :13-graph-embeddinggemma2
+    :lesson/number "13"
+    :lesson/title "3D Graph: EmbeddingGemma 2 (O(10k))"
+    :lesson/level "Extension"
+    :lesson/concept
+    (str "Explore 10,097 real google/embeddinggemma-2 768-d query vectors "
+         "and 26,000 cosine k-NN edges in 3D via GPU Manifold <-> PCA <-> "
+         "Cosine Sphere morphing and 1-hop ego highlighting.")
+    :lesson/camera {:position [0.0 3.2 10.6] :fov 46}
+    :lesson/target [0 0 0]
+    :lesson/background "#050814"
+    :lesson/aria-description
+    (str "Interactive 3D semantic graph of 10,097 google/embeddinggemma-2 "
+         "StackExchange questions with 26,000 k-NN cosine edges and "
+         "GPU layout morphing between Semantic Manifold, exact PCA, and Cosine Sphere.")
+    :lesson/defaults d13/defaults
+    :lesson/controls
+    [{:control/key :graph/dataset :control/label "Dataset View"
+      :control/type :choice
+      :control/options [{:value :embeddinggemma-10k :label "EmbeddingGemma 2 (10k)"}
+                        {:value :ego-hubs-500 :label "Top Hubs (500)"}
+                        {:value :synthetic-small :label "Concept Sample (64)"}]}
+     {:control/key :graph/layout :control/label "3D Projection"
+      :control/type :choice
+      :control/options [{:value :manifold :label "3D Semantic Manifold"}
+                        {:value :pca :label "Exact 3D PCA"}
+                        {:value :sphere :label "Cosine Sphere"}]}
+     {:control/key :graph/min-cosine :control/label "Cosine Edge Threshold"
+      :control/type :range :control/min 0.55 :control/max 0.95
+      :control/step 0.02 :control/unit ""}
+     {:control/key :graph/cluster-filter :control/label "Topic Filter"
+      :control/type :choice
+      :control/options [{:value :all :label "All 8 Topics"}
+                        {:value :c0 :label "RPG"}
+                        {:value :c1 :label "Home/DIY"}
+                        {:value :c2 :label "English"}
+                        {:value :c3 :label "Sci-Fi/Sci"}
+                        {:value :c4 :label "Stats/ML"}
+                        {:value :c5 :label "Shell/OS"}
+                        {:value :c6 :label "Photo/Music"}
+                        {:value :c7 :label "Servers"}]}
+     {:control/key :graph/point-size :control/label "Node Point Scale"
+      :control/type :range :control/min 0.6 :control/max 2.2
+      :control/step 0.1 :control/unit "x"}
+     {:control/key :graph/show-edges? :control/label "Show k-NN Cosine Edges"
+      :control/type :toggle}
+     {:control/key :graph/auto-orbit? :control/label "Gentle Orbital Drift"
+      :control/type :toggle}]
+    :lesson/data-fn d13/scene-spec
+    :lesson/scene s13/scene
+    :lesson/guide (get guides/guides :13-graph-embeddinggemma2)
+    :lesson/solutions (get solutions/by-lesson :13-graph-embeddinggemma2)}])

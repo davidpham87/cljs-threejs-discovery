@@ -261,10 +261,92 @@
           "  {:shape :disc :col-dim :sector :row-dim :none\n"
           "   :color-dim :region :metric :count :layout-mode :radial})")
      :solution/params {:agg/shape :disc
+                       :agg/stack-mode :stacked
+                       :agg/scale-tier :unit-180
                        :agg/facet-col :sector
                        :agg/facet-row :none
                        :agg/color-dim :region
                        :agg/metric :count
                        :agg/layout-mode :radial
                        :agg/sample-size 120
+                       :agg/sort-by-color? true}}
+
+    {:solution/id :l12-ex4-radial-color-cluster
+     :solution/lesson-id :12-unit-aggregation
+     :solution/exercise-index 3
+     :solution/title "Unstacked Radial Color Dispersion (Center = Max)"
+     :solution/summary
+     (str "Sets :agg/stack-mode to :radial-cluster so colors no longer stack "
+          "mixed-color vertically; instead each cell places its largest color "
+          "stack at the exact cell center with sibling colors radially next to it.")
+     :solution/watch-for
+     (str "Each cell displays a cyan sub-cluster ring with Solar gold at center "
+          "and Wind, Storage, and Grid stacked unmixed radially around it; "
+          ":center-is-max? and :same-color-stacks? stay true.")
+     :solution/code
+     (str ";; discovery.aggregation/stack-cell-tokens (:radial-cluster)\n"
+          "{:agg/stack-mode :radial-cluster :agg/scale-tier :unit-180\n"
+          " :agg/facet-col :region :agg/facet-row :quarter :agg/color-dim :sector}\n"
+          ";; sub-rank 0 -> [cell-x cell-z]; 1..k-1 -> polar radius r >= 0.41u")
+     :solution/params {:agg/shape :disc
+                       :agg/stack-mode :radial-cluster
+                       :agg/scale-tier :unit-180
+                       :agg/facet-col :region
+                       :agg/facet-row :quarter
+                       :agg/color-dim :sector
+                       :agg/metric :sum
+                       :agg/layout-mode :grid
+                       :agg/sample-size 144
+                       :agg/sort-by-color? true}}
+
+    {:solution/id :l12-ex5-dense-4k-radial
+     :solution/lesson-id :12-unit-aggregation
+     :solution/exercise-index 4
+     :solution/title "4,000 Observations as Radial Octagon Clusters"
+     :solution/summary
+     (str "Switches to the :dense-4k (4,000 points) GPU Points tier powered by "
+          "exact Hamilton-apportioned buckets and an SDF octagon ShaderMaterial "
+          "in concentric size-ranked Radial rings.")
+     :solution/watch-for
+     (str "Crisp 8-sided octagon particle towers form across Region x Sector "
+          "facets while keeping every integer point conserved (:point-count 4000).")
+     :solution/code
+     (str ";; discovery.aggregation-scale/compile-scale-aggregation\n"
+          "(agg-scale/compile-scale-aggregation 4000\n"
+          "  {:shape :octagon :stack-mode :radial-cluster :layout-mode :radial})\n"
+          ";; Hover any pedestal to inspect exact 4,000-point cell totals.")
+     :solution/params {:agg/shape :octagon
+                       :agg/stack-mode :radial-cluster
+                       :agg/scale-tier :dense-4k
+                       :agg/facet-col :region
+                       :agg/facet-row :sector
+                       :agg/color-dim :quarter
+                       :agg/metric :sum
+                       :agg/layout-mode :radial
+                       :agg/sort-by-color? true}}
+
+    {:solution/id :l12-ex6-mega-1m-webgl
+     :solution/lesson-id :12-unit-aggregation
+     :solution/exercise-index 5
+     :solution/title "1,000,000 (1e6) Observations in 1 WebGL Points Draw Call"
+     :solution/summary
+     (str "Streams 1,000,000 distinct colored point sprites in a single Three.js "
+          "Points draw call using static plastic-sequence offsets plus 64 "
+          "CPU-damped uSegBox uniforms (15 KB) morphing at 60fps.")
+     :solution/watch-for
+     (str "One million discs swarm inside radially dispersed Sector clusters on "
+          "size-ranked polar rings with :point-count 1000000 and 0 VDOM churn.")
+     :solution/code
+     (str ";; discovery.lessons.scenes.l12-point-cloud vertex shader:\n"
+          "vec4 box = uSegBox[int(aSegCol.x)]; // 64 segments total!\n"
+          "vec3 worldPos = vec3(box.x + ox, box.y + position.x * box.w, box.z + oz);\n"
+          ";; 1,000,000 pts morph live in 1 Points call with 0 per-frame uploads.")
+     :solution/params {:agg/shape :disc
+                       :agg/stack-mode :radial-cluster
+                       :agg/scale-tier :mega-1m
+                       :agg/facet-col :region
+                       :agg/facet-row :quarter
+                       :agg/color-dim :sector
+                       :agg/metric :sum
+                       :agg/layout-mode :auto
                        :agg/sort-by-color? true}}]})

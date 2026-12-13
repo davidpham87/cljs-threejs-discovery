@@ -2,6 +2,7 @@
   "Pure ClojureScript dataset, dimension palettes, solution overrides, and
    scene-spec builder for Lesson 12: Unit Aggregation & Adaptive Facets."
   (:require [discovery.aggregation :as agg]
+            [discovery.aggregation-scale :as agg-scale]
             [discovery.math :as m]))
 
 (def dimensions
@@ -90,6 +91,8 @@
 (def defaults
   "Initial Lesson 12 control parameters."
   {:agg/shape :disc
+   :agg/stack-mode :stacked
+   :agg/scale-tier :unit-180
    :agg/facet-col :region
    :agg/facet-row :quarter
    :agg/color-dim :sector
@@ -101,32 +104,33 @@
 (def solution-overrides
   "Clickable exercise preset overrides mapped by :solution/id."
   {:l12-ex1-octagon-grid-sum
-   {:agg/shape :octagon
-    :agg/facet-col :region
-    :agg/facet-row :sector
-    :agg/color-dim :tier
-    :agg/metric :sum
-    :agg/layout-mode :grid
-    :agg/sample-size 96
+   {:agg/shape :octagon :agg/stack-mode :stacked :agg/scale-tier :unit-180
+    :agg/facet-col :region :agg/facet-row :sector :agg/color-dim :tier
+    :agg/metric :sum :agg/layout-mode :grid :agg/sample-size 96
     :agg/sort-by-color? true}
    :l12-ex2-auto-radial-scale
-   {:agg/shape :square
-    :agg/facet-col :region
-    :agg/facet-row :sector
-    :agg/color-dim :quarter
-    :agg/metric :sum
-    :agg/layout-mode :auto
-    :agg/sample-size 168
+   {:agg/shape :square :agg/stack-mode :stacked :agg/scale-tier :unit-180
+    :agg/facet-col :region :agg/facet-row :sector :agg/color-dim :quarter
+    :agg/metric :sum :agg/layout-mode :auto :agg/sample-size 168
     :agg/sort-by-color? true}
    :l12-ex3-marginal-collapse
-   {:agg/shape :disc
-    :agg/facet-col :sector
-    :agg/facet-row :none
-    :agg/color-dim :region
-    :agg/metric :count
-    :agg/layout-mode :radial
-    :agg/sample-size 120
-    :agg/sort-by-color? true}})
+   {:agg/shape :disc :agg/stack-mode :stacked :agg/scale-tier :unit-180
+    :agg/facet-col :sector :agg/facet-row :none :agg/color-dim :region
+    :agg/metric :count :agg/layout-mode :radial :agg/sample-size 120
+    :agg/sort-by-color? true}
+   :l12-ex4-radial-color-cluster
+   {:agg/shape :disc :agg/stack-mode :radial-cluster :agg/scale-tier :unit-180
+    :agg/facet-col :region :agg/facet-row :quarter :agg/color-dim :sector
+    :agg/metric :sum :agg/layout-mode :grid :agg/sample-size 144
+    :agg/sort-by-color? true}
+   :l12-ex5-dense-4k-radial
+   {:agg/shape :octagon :agg/stack-mode :radial-cluster :agg/scale-tier :dense-4k
+    :agg/facet-col :region :agg/facet-row :sector :agg/color-dim :quarter
+    :agg/metric :sum :agg/layout-mode :radial :agg/sort-by-color? true}
+   :l12-ex6-mega-1m-webgl
+   {:agg/shape :disc :agg/stack-mode :radial-cluster :agg/scale-tier :mega-1m
+    :agg/facet-col :region :agg/facet-row :quarter :agg/color-dim :sector
+    :agg/metric :sum :agg/layout-mode :auto :agg/sort-by-color? true}})
 
 (defn color-legend
   "Returns ordered {:key :label :color} legend entries for color-dim."
@@ -144,6 +148,7 @@
         r-dim (:agg/facet-row merged)
         k-dim (:agg/color-dim merged)]
     {:shape (:agg/shape merged)
+     :stack-mode (or (:agg/stack-mode merged) :stacked)
      :col-dim c-dim
      :row-dim r-dim
      :col-order (get-in dimensions [c-dim :dim/order] [:all])
@@ -158,11 +163,14 @@
      :sort-by-color? (boolean (:agg/sort-by-color? merged))}))
 
 (defn- attach-dim-meta
-  [compiled merged n]
+  [compiled merged point-count render-mode tier sample-n]
   (let [c-dim (:agg/facet-col merged)
         r-dim (:agg/facet-row merged)
         k-dim (:agg/color-dim merged)]
     (assoc compiled
+           :agg/render-mode render-mode
+           :agg/scale-tier tier
+           :agg/point-count point-count
            :agg/facet-col c-dim
            :agg/facet-row r-dim
            :agg/col-label (get-in dimensions [c-dim :dim/label] "Col")
@@ -170,17 +178,23 @@
            :agg/color-dim k-dim
            :agg/color-label (get-in dimensions [k-dim :dim/label] "Color")
            :agg/color-legend (color-legend k-dim)
-           :agg/sample-size n
+           :agg/sample-size sample-n
            :agg/sort-by-color? (boolean (:agg/sort-by-color? merged)))))
 
 (defn scene-spec
   "Pure value transformation turning Lesson 12 params into a full stacked
-   aggregation & facet scene specification."
+   or radially clustered aggregation & facet scene specification."
   [params]
   (let [ovr (when-let [s (:lesson/solution params)]
               (get solution-overrides s))
         merged (merge defaults params ovr)
-        n (long (m/clamp (or (:agg/sample-size merged) 84) 12 max-observations))
-        obs (subvec all-observations 0 n)
-        compiled (agg/compile-aggregation obs (build-compile-opts merged))]
-    (attach-dim-meta compiled merged n)))
+        tier (or (:agg/scale-tier merged) :unit-180)
+        opts (build-compile-opts merged)
+        sample-n (long (m/clamp (or (:agg/sample-size merged) 84)
+                                12 max-observations))]
+    (if (= tier :unit-180)
+      (-> (agg/compile-aggregation (subvec all-observations 0 sample-n) opts)
+          (attach-dim-meta merged sample-n :instanced-coins tier sample-n))
+      (let [pt-n (if (= tier :mega-1m) 1000000 4000)]
+        (-> (agg-scale/compile-scale-aggregation pt-n opts)
+            (attach-dim-meta merged pt-n :gpu-points tier sample-n))))))

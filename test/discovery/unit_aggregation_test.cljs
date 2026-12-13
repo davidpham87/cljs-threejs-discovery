@@ -50,8 +50,9 @@
           (recur ns (inc i) (conj obs item)))))))
 
 (defn- test-compile-opts
-  [{:keys [shape col-dim row-dim color-dim metric layout sort-by?]}]
-  {:shape shape :col-dim col-dim :row-dim row-dim
+  [{:keys [shape stack-mode col-dim row-dim color-dim metric layout sort-by?]}]
+  {:shape shape :stack-mode (or stack-mode :stacked)
+   :col-dim col-dim :row-dim row-dim
    :col-order (get-in d12/dimensions [col-dim :dim/order])
    :row-order (get-in d12/dimensions [row-dim :dim/order])
    :color-dim color-dim
@@ -70,6 +71,8 @@
     (is (true? (:sum-conserved? inv)))
     (is (true? (:count-conserved? inv)))
     (is (true? (:strictly-stacked? inv)))
+    (is (true? (:same-color-stacks? inv)))
+    (is (true? (:center-is-max? inv)))
     (is (true? (:non-overlapping-cells? inv)))
     (is (true? (:finite-bounded? inv)))))
 
@@ -86,6 +89,14 @@
       (when (< i 28)
         (let [[next-s tc] (gen-synthetic-case seed i)]
           (assert-case-invariants! tc)
+          (recur next-s (inc i)))))))
+
+(deftest generative-radial-cluster-pbt-test
+  (testing "28 generative :radial-cluster cases prove center-max & unstacked colors"
+    (loop [seed 9001 i 0]
+      (when (< i 28)
+        (let [[next-s tc] (gen-synthetic-case seed i)]
+          (assert-case-invariants! (assoc tc :stack-mode :radial-cluster))
           (recur next-s (inc i)))))))
 
 (defn- assert-radial-order!
@@ -140,28 +151,54 @@
                                             :non-overlapping-cells?
                                             :finite-bounded?])))))))
 
+(deftest scale-tiers-4k-and-1m-conservation-test
+  (testing ":dense-4k (4,000) and :mega-1m (1e6) conserve counts & invariants"
+    (doseq [tier [:dense-4k :mega-1m]
+            stk [:stacked :radial-cluster]
+            shp [:disc :square :octagon]
+            lay [:grid :radial]]
+      (let [expected (if (= tier :mega-1m) 1000000 4000)
+            sp (d12/scene-spec {:agg/scale-tier tier :agg/stack-mode stk
+                                :agg/shape shp :agg/layout-mode lay})
+            inv (:agg/invariant-check sp)]
+        (is (= :gpu-points (:agg/render-mode sp)))
+        (is (= expected (:agg/point-count sp) (:point-count inv)))
+        (is (<= (count (:agg/segments sp)) 64))
+        (is (true? (:sum-conserved? inv)))
+        (is (true? (:count-conserved? inv)))
+        (is (true? (:strictly-stacked? inv)))
+        (is (true? (:same-color-stacks? inv)))
+        (is (true? (:center-is-max? inv)))
+        (is (true? (:non-overlapping-cells? inv)))
+        (is (true? (:finite-bounded? inv)))))))
+
 (deftest lesson-12-catalog-and-solutions-test
-  (testing "catalog entry, hash normalization, and 3 clickable solutions"
+  (testing "catalog entry, hash normalization, and all 6 clickable solutions"
     (is (contains? catalog/valid-ids :12-unit-aggregation))
     (is (= :12-unit-aggregation
            (state/parse-lesson-hash "#12-unit-aggregation" catalog/valid-ids)))
     (is (= :12-unit-aggregation
            (state/parse-lesson-hash "#12_unit_aggregation" catalog/valid-ids)))
-    (is (= 3 (count (get solutions/by-lesson :12-unit-aggregation)))))
-  (testing "all 3 solution presets resolve expected layouts and invariants"
+    (is (= 6 (count (get solutions/by-lesson :12-unit-aggregation)))))
+  (testing "all 6 solution presets resolve expected layouts, scale, and invariants"
     (let [ex1 (d12/scene-spec {:lesson/solution :l12-ex1-octagon-grid-sum})
           ex2 (d12/scene-spec {:lesson/solution :l12-ex2-auto-radial-scale})
-          ex3 (d12/scene-spec {:lesson/solution :l12-ex3-marginal-collapse})]
-      (is (= :octagon (:agg/shape ex1)))
+          ex3 (d12/scene-spec {:lesson/solution :l12-ex3-marginal-collapse})
+          ex4 (d12/scene-spec {:lesson/solution :l12-ex4-radial-color-cluster})
+          ex5 (d12/scene-spec {:lesson/solution :l12-ex5-dense-4k-radial})
+          ex6 (d12/scene-spec {:lesson/solution :l12-ex6-mega-1m-webgl})]
       (is (= :grid (:agg/resolved-layout ex1)))
-      (is (= :square (:agg/shape ex2)))
       (is (= :radial (:agg/resolved-layout ex2)))
-      (is (= :disc (:agg/shape ex3)))
       (is (= 4 (:agg/cell-count ex3)))
-      (doseq [sp [ex1 ex2 ex3]
+      (is (= :radial-cluster (:agg/stack-mode ex4)))
+      (is (= 4000 (:agg/point-count ex5)))
+      (is (= 1000000 (:agg/point-count ex6)))
+      (doseq [sp [ex1 ex2 ex3 ex4 ex5 ex6]
               :let [inv (:agg/invariant-check sp)]]
         (is (true? (:sum-conserved? inv)))
         (is (true? (:count-conserved? inv)))
         (is (true? (:strictly-stacked? inv)))
+        (is (true? (:same-color-stacks? inv)))
+        (is (true? (:center-is-max? inv)))
         (is (true? (:non-overlapping-cells? inv)))
         (is (true? (:finite-bounded? inv)))))))

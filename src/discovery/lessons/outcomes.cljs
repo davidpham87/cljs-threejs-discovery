@@ -115,12 +115,22 @@
     {:outcome/skill "Zero-Alloc Timeline Interpolation"
      :outcome/check "Precompute Float32Array keyframe tables and advance multi-decade Gapminder sweeps at 60fps without React churn."}]
 
-   :12-unit-aggregation
-   [{:outcome/skill "Equal-Footprint Unit Marks in 1 Draw Call"
-     :outcome/check "Render Disc, Square, and Octagon observations with matched ~0.23 u^2 footprints via keyed [:instanced-mesh]."}
-    {:outcome/skill "Prefix-Sum Vertical Stacking & Conservation"
-     :outcome/check "Sort observations by color dimension, stack y-min -> y-max cleanly, and conserve sum and count across facets."}
-    {:outcome/skill "Multi-Dimensional Spatial Sums & Marginal Collapse"
-     :outcome/check "Facet by arbitrary Col x Row dimensions or collapse via :none while keeping tall stacks bounded in world space."}
+    :12-unit-aggregation
+   [{:outcome/skill "Equal-Footprint Marks & Unstacked Radial Dispersion"
+     :outcome/check "Render Disc, Square, and Octagon marks via keyed [:instanced-mesh] and switch cleanly between mixed stacks and center-max radial color clusters."}
+    {:outcome/skill "Prefix-Sum Stacking & Conservation Invariants"
+     :outcome/check "Conserve sum and count across every facet split/collapse while proving :center-is-max?, :same-color-stacks?, and strictly ordered Y bounds."}
+    {:outcome/skill "1,000,000 (1e6) Points in 1 WebGL Shader Draw Call"
+     :outcome/check "Partition exact Hamilton-apportioned buckets across <= 64 uSegBox uniforms and stream 1e6 SDF-clipped point sprites via THREE.Points."}
     {:outcome/skill "Adaptive Grid/Radial Layouts & Instance Picking"
-     :outcome/check "Switch smoothly from Grid to size-ranked Radial rings past threshold and pick coins accurately via event.instanceId."}]})
+     :outcome/check "Morph smoothly from Grid to size-ranked Radial rings past threshold and inspect tokens/cells accurately via event.instanceId or pedestal picking."}]
+
+   :13-graph-embeddinggemma2
+   [{:outcome/skill "Graph Topology as Immutable Data & Compact Binary"
+     :outcome/check "Decode dense 768-d EmbeddingGemma 2 k-NN graphs from little-endian DataView buffers alongside normalized manifold, PCA, and sphere coords."}
+    {:outcome/skill "2-Draw-Call 3D Graphs (Points + LineSegments)"
+     :outcome/check "Render 10,097 nodes and 26,000 cosine edges at 60fps with BufferGeometry + ShaderMaterial and GPU alpha cluster/threshold filtering."}
+    {:outcome/skill "GPU Manifold <-> PCA <-> Sphere Layout Morphing"
+     :outcome/check "Interpolate smoothly via mix(aFrom, position, uMorph) in vertex shaders while syncing geometry attributes for exact screen picking."}
+    {:outcome/skill "Ego-Network Inspection & Raycaster Tuning"
+     :outcome/check "Tune raycaster.params.Points.threshold and render 1-hop golden neighbor subgraphs to inspect local high-cosine semantic neighborhoods."}]})
