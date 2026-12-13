@@ -1,5 +1,5 @@
 (ns discovery.lessons.solutions-graph
-  "Clickable exercise solutions for Lesson 13: 3D Graph & EmbeddingGemma 2.")
+  "Clickable exercise solutions for Lessons 13 and 14 (Graph & Cosmograph).")
 
 (def by-lesson
   "Map from :13-graph-embeddinggemma2 to clickable exercise solutions."
@@ -77,4 +77,95 @@
                        :graph/show-edges? true
                        :graph/cluster-filter :all
                        :graph/point-size 1.35
-                       :graph/auto-orbit? false}}]})
+                       :graph/auto-orbit? false}}]
+
+   :14-cosmograph-gpu-graph
+   [{:solution/id :l14-ex1-gpu-clustering-10k
+     :solution/lesson-id :14-cosmograph-gpu-graph
+     :solution/exercise-index 0
+     :solution/title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering Force"
+     :solution/summary
+     (str "Streams all 10,097 LoTTE StackExchange nodes and high-cosine links into "
+          "@cosmos.gl/graph as stride-2 Float32Arrays, then sets simulationCluster "
+          "0.65 so ping-pong GPU fragment shaders orbit each cluster around its anchor.")
+     :solution/watch-for
+     (str "All 8 EmbeddingGemma 2 topics pull cleanly toward distinct GPU ring anchors "
+          "while spring forces preserve bridge links between neighboring domains.")
+     :solution/code
+     (str ";; discovery.lessons.scenes.l14-cosmograph\n"
+          "(.setPointPositions ^js g (:positions bufs) true)\n"
+          "(.setPointClusters ^js g (:point-clusters bufs))\n"
+          "(.setClusterPositions ^js g (:cluster-positions bufs))\n"
+          "(.render ^js g 1.0 0) (.start ^js g 1.0)")
+     :solution/params {:cosmos/dataset :embeddinggemma-10k
+                       :cosmos/seed-layout :manifold-xy
+                       :cosmos/sim-running? true
+                       :cosmos/cluster-force 0.65
+                       :cosmos/attractor-force 0.0
+                       :cosmos/collision 0.0
+                       :cosmos/repulsion 1.4
+                       :cosmos/link-spring 1.0
+                       :cosmos/curved-links? false
+                       :cosmos/link-style :solid
+                       :cosmos/point-shape :circle
+                       :cosmos/min-cosine 0.76
+                       :cosmos/cluster-filter :all}}
+
+    {:solution/id :l14-ex2-collision-curved
+     :solution/lesson-id :14-cosmograph-gpu-graph
+     :solution/exercise-index 1
+     :solution/title "Enable Spatial-Hash Collision, Dashed Curved Links & Hexagons"
+     :solution/summary
+     (str "Initializes hubs from linear PCA (PC1/PC2), switches to Hexagon glyphs "
+          "and Dashed Curved Bezier edges, and raises simulationCollision to 0.85 "
+          "so spatial-hash GPU buckets keep every node crisp and non-overlapping.")
+     :solution/watch-for
+     (str "Overlapping PCA hubs push gently apart via spatial-hash collision while "
+          "curved dashed links arc smoothly between high-cosine hubs.")
+     :solution/code
+     (str ";; discovery.cosmograph-spec/compile-graph-config\n"
+          "{:simulationCollision 0.85 :simulationCollisionPadding 1.5\n"
+          " :curvedLinks true :linkDefaultStyle 1 :pointDefaultShape 5}")
+     :solution/params {:cosmos/dataset :ego-hubs-500
+                       :cosmos/seed-layout :pca-2d
+                       :cosmos/sim-running? true
+                       :cosmos/cluster-force 0.20
+                       :cosmos/attractor-force 0.35
+                       :cosmos/collision 0.85
+                       :cosmos/repulsion 1.0
+                       :cosmos/link-spring 1.0
+                       :cosmos/curved-links? true
+                       :cosmos/link-style :dashed
+                       :cosmos/point-shape :hexagon
+                       :cosmos/min-cosine 0.72
+                       :cosmos/cluster-filter :all}}
+
+    {:solution/id :l14-ex3-stats-ml-ego-focus
+     :solution/lesson-id :14-cosmograph-gpu-graph
+     :solution/exercise-index 2
+     :solution/title "Highlight Stats & ML Stars Around Seed Attractors"
+     :solution/summary
+     (str "Isolates Cluster 4 (Stats & ML) via highlightedPointIndices while turning "
+          "non-matching points to alpha 0.12, swapping glyphs to Stars, and engaging "
+          "setPointAttractors to tether nodes elastically near EmbeddingGemma XY.")
+     :solution/watch-for
+     (str "Pink Stats & ML star glyphs illuminate over dimmed context nodes; click "
+          "any highlighted star to spotlight its immediate k-NN neighbors.")
+     :solution/code
+     (str ";; Config-driven highlighting in cosmos.gl v3:\n"
+          "(.setConfigPartial ^js g\n"
+          "  #js {\"highlightedPointIndices\" c4-ids\n"
+          "       \"focusedPointIndex\" hub0 \"pointGreyoutOpacity\" 0.12})")
+     :solution/params {:cosmos/dataset :ego-hubs-500
+                       :cosmos/seed-layout :manifold-xy
+                       :cosmos/sim-running? true
+                       :cosmos/cluster-force 0.45
+                       :cosmos/attractor-force 0.15
+                       :cosmos/collision 0.25
+                       :cosmos/repulsion 1.1
+                       :cosmos/link-spring 1.0
+                       :cosmos/curved-links? true
+                       :cosmos/link-style :solid
+                       :cosmos/point-shape :star
+                       :cosmos/min-cosine 0.74
+                       :cosmos/cluster-filter :c4}}]})

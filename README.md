@@ -1,6 +1,6 @@
 # CLJS × Three.js Discovery Studio
 
-An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring thirteen progressive 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
+An interactive **ClojureScript + React Three Fiber + Three.js (`r170`) + Cosmograph (`cosmos.gl`)** learning studio featuring fourteen progressive 3D and WebGL graph lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
 
 > **Live Demo:** [Live Studio on GitHub Pages](https://davidpham87.github.io/cljs-threejs-discovery/)
 
@@ -45,24 +45,24 @@ This studio was inspired by [`tcoppex/cljs-r3f-projects`](https://github.com/tco
 - **One persistent WebGL stage** instead of tearing down `<Canvas>` contexts between examples.
 - **Zero-allocation 60fps frame loops** via `useRef` + `discovery.r3f` mutators (no `setState` inside `useFrame`, no per-frame `THREE.Color.` or Clojure vector allocations).
 - **Explicit Three.js `r170` host semantics**: `:decay 0` on studio point/spot lights, `THREE/SRGBColorSpace` on procedural textures, and string-key shadow piercing (`"shadow-mapSize-width"`) so Reagent never camelCases nested R3F props.
-- **100% procedural & open-data scenes**: custom `THREE.LatheGeometry`, single-draw-call `[:instancedMesh]` and `1e6` GPU `Points`, Natural Earth TopoJSON borders, Vega-Lite-3D Gapminder marks, and a real `10,097`-node `google/embeddinggemma-2` 3D graph.
+- **100% procedural & open-data scenes**: custom `THREE.LatheGeometry`, single-draw-call `[:instancedMesh]` and `1e6` GPU `Points`, Natural Earth TopoJSON borders, Vega-Lite-3D Gapminder marks, a real `10,097`-node `google/embeddinggemma-2` 3D graph, and a live MIT **`@cosmos.gl/graph` (Cosmograph)** GPU force-directed graph stage.
 
 ### Why Rich Hickey's Principles Elevate CLJS + Three.js
-1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.topojson`, `discovery.vegalite3d`, `discovery.aggregation`, `discovery.aggregation-scale`, `discovery.graph`, `discovery.lessons.data.*`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
+1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.topojson`, `discovery.vegalite3d`, `discovery.aggregation`, `discovery.aggregation-scale`, `discovery.graph`, `discovery.cosmograph-spec`, `discovery.lessons.data.*`) contain **zero** Three.js, React, Reagent, `@cosmos.gl/graph`, or DOM imports. Every scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL mounts.
 2. **The Epochal Time Model:** Discrete user intent (`!db` studio parameters, pause state, tile selection) lives in immutable state transitions; continuous 60–120 fps rendering runs inside `useFrame` over `useRef` handles with zero VDOM churn.
-3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) are confined to the thin boundary in `src/discovery/r3f.cljs`—respecting WebGL object lifecycles without leaking JS mutation into domain logic.
+3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) and `@cosmos.gl/graph` lifecycle calls stay confined to thin boundary modules (`src/discovery/r3f.cljs` and `src/discovery/lessons/scenes/l14_cosmograph.cljs`).
 
 ### George Pólya's 4-Stage Pedagogy
 Every lesson—both in the studio's **Pólya Guide** tab and in the companion `lessons/*.md` notes—follows George Pólya's *How to Solve It* progression:
 
 1. **Understand the Problem** — Unknown, Given, Condition, and an ASCII coordinate/architecture diagram.
-2. **Devise a Plan** — Separating pure EDN data models from the R3F scene graph.
+2. **Devise a Plan** — Separating pure EDN data models from the R3F/WebGL2 scene graph.
 3. **Carry Out the Plan** — Concise syntax-highlighted ClojureScript, EDN, and GLSL code alongside host interop notes.
-4. **Look Back & Extend** — Rich Hickey design reflection, `tcoppex` comparison, interactive **"Show Answer & Live Result"** exercises, and an end-of-lesson **What You Should Know** mastery checklist for every lesson (`01–13`).
+4. **Look Back & Extend** — Rich Hickey design reflection, `tcoppex` comparison, interactive **"Show Answer & Live Result"** exercises, and an end-of-lesson **What You Should Know** mastery checklist for every lesson (`01–14`).
 
 ---
 
-## 13-Lesson Curriculum
+## 14-Lesson Curriculum
 
 | # | Lesson ID | Title | Level | Core Concept & Companion Guide |
 |---|-----------|-------|-------|--------------------------------|
@@ -79,6 +79,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 11 | `:11-dataviz-vega-gapminder` | 3D Data Visualization: Vega-Lite & Gapminder | Extension | Pure CLJS Vega-Lite-3D grammar, log/cbrt scales, 1952–2024 trails, drop-stems & tooltips · [11-dataviz-vega-gapminder.md](lessons/11-dataviz-vega-gapminder.md) |
 | 12 | `:12-unit-aggregation` | Unit Aggregation: Stacked Tokens & Adaptive Facets | Extension | Stacked vs. center-max radial color clusters + `4k`/`1e6` WebGL point-cloud shaders · [12-unit-aggregation.md](lessons/12-unit-aggregation.md) |
 | 13 | `:13-graph-embeddinggemma2` | 3D Graph: EmbeddingGemma 2 (O(10k)) | Extension | `10,097`-node `26,000`-edge `google/embeddinggemma-2` 3D Manifold/PCA/Sphere graph + 1-hop ego picking · [13-graph-embeddinggemma2.md](lessons/13-graph-embeddinggemma2.md) |
+| 14 | `:14-cosmograph-gpu-graph` | Cosmograph & cosmos.gl: GPU Force-Directed Graphs | Extension | MIT `@cosmos.gl/graph` WebGL2 GPU physics, clustering & collision forces + Cosmograph analytics stack · [14-cosmograph-gpu-graph.md](lessons/14-cosmograph-gpu-graph.md) |
 
 ---
 
@@ -109,7 +110,7 @@ npm run release
 
 ```text
 .
-├── package.json                 # Scripts & JS deps (Three r170, R3F, React 18)
+├── package.json                 # Scripts & JS deps (Three r170, R3F, @cosmos.gl/graph)
 ├── shadow-cljs.edn              # :app (:browser) and :test (:node-test) builds
 ├── public/
 │   ├── index.html               # Studio HTML shell
@@ -118,12 +119,12 @@ npm run release
 │       ├── countries-110m.json  # Natural Earth 110m TopoJSON borders & land topology
 │       └── embeddinggemma2_lotte_10k.* # Real google/embeddinggemma-2 10k EG2G graph + meta
 ├── lessons/
-│   ├── 01-minimal-stage.md      # Pólya guides 01–13 (companion Markdown notes)
-│   └── ...                      # ... through 13-graph-embeddinggemma2.md
+│   ├── 01-minimal-stage.md      # Pólya guides 01–14 (companion Markdown notes)
+│   └── ...                      # ... through 14-cosmograph-gpu-graph.md
 ├── src/discovery/
 │   ├── core.cljs                # Root Reagent mount, hash & motion-reduce sync
 │   ├── catalog.cljs             # Core 1–8 lesson registry (joins extensions)
-│   ├── catalog_extensions.cljs  # Extension lesson descriptors (09–13)
+│   ├── catalog_extensions.cljs  # Extension lesson descriptors (09–14)
 │   ├── hiccup.cljs              # Pure kebab-case Hiccup-to-R3F tag normalizer
 │   ├── math.cljs                # Pure math: clamp, lerp, damp, spherical, hsl
 │   ├── state.cljs               # Pure studio state transitions & hash parser
@@ -132,23 +133,24 @@ npm run release
 │   ├── aggregation.cljs         # Pure CLJS unit stacking & radial color dispersion
 │   ├── aggregation_scale.cljs   # Pure CLJS Hamilton buckets for 4k / 1e6 point clouds
 │   ├── graph.cljs               # Pure CLJS 3D graph engine, force layout & EG2G codec
+│   ├── cosmograph_spec.cljs     # Pure CLJS Cosmograph config, 2D space & invariant compiler
 │   ├── syntax.cljs              # Pure CLJS/EDN/GLSL syntax tokenizer
 │   ├── r3f.cljs                 # Thin R3F boundary (use-dispose!, Html, mutators)
 │   ├── ui/
 │   │   ├── code_view.cljs       # Syntax-colored Clojure/EDN/GLSL code viewer
 │   │   ├── sidebar.cljs         # Accessible lesson navigation list + level pills
-│   │   ├── stage.cljs           # Single [r3f/canvas] + camera-sync + Orbit
+│   │   ├── stage.cljs           # Persistent [r3f/canvas] + :cosmos-gl DOM host
 │   │   ├── controls.cljs        # Data-driven parameter controls renderer
 │   │   └── guide_panel.cljs     # ARIA tabs: Pólya Guide + outcomes, Controls, EDN
 │   └── lessons/
 │       ├── guides.cljs          # Core Pólya guide maps (01–08)
-│       ├── guides_extensions.cljs # Extension Pólya guide maps (09–13)
-│       ├── outcomes.cljs        # End-of-lesson mastery outcomes (01–13)
+│       ├── guides_extensions.cljs # Extension Pólya guide maps (09–14)
+│       ├── outcomes.cljs        # End-of-lesson mastery outcomes (01–14)
 │       ├── solutions.cljs       # Core CLJS exercise answers & live presets
 │       ├── solutions_extensions.cljs # Extension exercise solutions (09–12)
-│       ├── solutions_graph.cljs # Exercise solutions for Lesson 13 graph
-│       ├── data/l01..l13.cljs   # Pure CLJS models + l10 shaders + l11-l13 dataviz
-│       └── scenes/l01..l13.cljs # Declarative R3F Hiccup + shader & useFrame scenes
+│       ├── solutions_graph.cljs # Exercise solutions for Lessons 13 & 14
+│       ├── data/l01..l14.cljs   # Pure CLJS models + l10 shaders + l11-l14 dataviz
+│       └── scenes/l01..l14.cljs # Declarative R3F + shaders + @cosmos.gl/graph stage
 └── test/discovery/
     ├── core_test.cljs           # Unit tests for discovery.math & state
     ├── lessons_early_test.cljs  # Unit tests for pure lesson data 01–04
@@ -158,5 +160,6 @@ npm run release
     ├── dataviz_vega_test.cljs   # Property & unit tests for vegalite3d + l11 Gapminder
     ├── unit_aggregation_test.cljs # PBT & scale tests for aggregation + l12 (1e6)
     ├── graph_embeddings_test.cljs # PBT & codec tests for graph + l13 EmbeddingGemma 2
+    ├── cosmograph_test.cljs     # PBT & buffer tests for Lesson 14 Cosmograph
     └── syntax_and_outcomes_test.cljs # Property & unit tests for tokenizer + outcomes
 ```

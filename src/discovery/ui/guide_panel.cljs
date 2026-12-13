@@ -98,7 +98,8 @@
             (:globe/invariant-check spec)
             (:viz/invariant-check spec)
             (:agg/invariant-check spec)
-            (:graph/invariant-check spec)))
+            (:graph/invariant-check spec)
+            (:cosmos/invariant-check spec)))
       (catch :default _ nil))))
 
 (defn- solution-drawer

@@ -6,12 +6,14 @@
             [discovery.lessons.data.l11-dataviz-gapminder :as d11]
             [discovery.lessons.data.l12-unit-aggregation :as d12]
             [discovery.lessons.data.l13-graph-embeddings :as d13]
+            [discovery.lessons.data.l14-cosmograph :as d14]
             [discovery.lessons.guides :as guides]
             [discovery.lessons.scenes.l09-webgl-flex :as s09]
             [discovery.lessons.scenes.l10-textures-shaders :as s10]
             [discovery.lessons.scenes.l11-dataviz-gapminder :as s11]
             [discovery.lessons.scenes.l12-unit-aggregation :as s12]
             [discovery.lessons.scenes.l13-graph-embeddings :as s13]
+            [discovery.lessons.scenes.l14-cosmograph :as s14]
             [discovery.lessons.solutions :as solutions]))
 
 (def extension-lessons
@@ -292,4 +294,81 @@
     :lesson/data-fn d13/scene-spec
     :lesson/scene s13/scene
     :lesson/guide (get guides/guides :13-graph-embeddinggemma2)
-    :lesson/solutions (get solutions/by-lesson :13-graph-embeddinggemma2)}])
+    :lesson/solutions (get solutions/by-lesson :13-graph-embeddinggemma2)}
+
+   {:lesson/id :14-cosmograph-gpu-graph
+    :lesson/number "14"
+    :lesson/title "Cosmograph & cosmos.gl: GPU Force-Directed Graphs"
+    :lesson/level "Extension"
+    :lesson/stage-engine :cosmos-gl
+    :lesson/concept
+    (str "Run live WebGL2 GPU force-directed layout, clustering, and collision "
+         "forces on EmbeddingGemma 2 via Cosmograph's MIT @cosmos.gl/graph "
+         "engine and explore the full DuckDB-WASM analytics library stack.")
+    :lesson/camera {:position [0 0 1] :fov 45}
+    :lesson/target [0 0 0]
+    :lesson/background "#050814"
+    :lesson/aria-description
+    (str "Interactive Cosmograph and @cosmos.gl/graph WebGL2 stage running "
+         "GPU many-body repulsion, clustering, attractor, and spatial-hash "
+         "collision forces over EmbeddingGemma 2 StackExchange embeddings.")
+    :lesson/defaults d14/defaults
+    :lesson/controls
+    [{:control/key :cosmos/dataset :control/label "Dataset Scale"
+      :control/type :choice
+      :control/options [{:value :ego-hubs-500 :label "Top Hubs (500)"}
+                        {:value :embeddinggemma-10k :label "EmbeddingGemma 2 (10k)"}
+                        {:value :synthetic-small :label "Concept Sample (64)"}]}
+     {:control/key :cosmos/seed-layout :control/label "Initial Coordinates"
+      :control/type :choice
+      :control/options [{:value :manifold-xy :label "Manifold XY"}
+                        {:value :pca-2d :label "PCA (PC1/PC2)"}]}
+     {:control/key :cosmos/sim-running? :control/label "GPU Force Simulation"
+      :control/type :toggle}
+     {:control/key :cosmos/cluster-force :control/label "GPU Clustering Force"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
+     {:control/key :cosmos/attractor-force :control/label "Seed Attractor Pull"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
+     {:control/key :cosmos/collision :control/label "GPU Collision Force"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
+     {:control/key :cosmos/repulsion :control/label "Many-Body Repulsion"
+      :control/type :range :control/min 0.2 :control/max 3.0
+      :control/step 0.1 :control/unit ""}
+     {:control/key :cosmos/link-spring :control/label "Link Spring Strength"
+      :control/type :range :control/min 0.2 :control/max 2.5
+      :control/step 0.1 :control/unit ""}
+     {:control/key :cosmos/curved-links? :control/label "Curved Bezier Links"
+      :control/type :toggle}
+     {:control/key :cosmos/link-style :control/label "Link Stroke Style"
+      :control/type :choice
+      :control/options [{:value :solid :label "Solid"}
+                        {:value :dashed :label "Dashed"}
+                        {:value :dotted :label "Dotted"}]}
+     {:control/key :cosmos/point-shape :control/label "Point Glyph Shape"
+      :control/type :choice
+      :control/options [{:value :circle :label "Circle"}
+                        {:value :square :label "Square"}
+                        {:value :diamond :label "Diamond"}
+                        {:value :hexagon :label "Hexagon"}
+                        {:value :star :label "Star"}]}
+     {:control/key :cosmos/min-cosine :control/label "Cosine Edge Cutoff"
+      :control/type :range :control/min 0.58 :control/max 0.92
+      :control/step 0.02 :control/unit ""}
+     {:control/key :cosmos/cluster-filter :control/label "Highlight Topic"
+      :control/type :choice
+      :control/options [{:value :all :label "All 8 Topics"}
+                        {:value :c0 :label "RPG"}
+                        {:value :c1 :label "Home/DIY"}
+                        {:value :c2 :label "English"}
+                        {:value :c3 :label "Sci-Fi/Sci"}
+                        {:value :c4 :label "Stats/ML"}
+                        {:value :c5 :label "Shell/OS"}
+                        {:value :c6 :label "Photo/Music"}
+                        {:value :c7 :label "Servers"}]}]
+    :lesson/data-fn d14/scene-spec
+    :lesson/scene s14/scene
+    :lesson/guide (get guides/guides :14-cosmograph-gpu-graph)
+    :lesson/solutions (get solutions/by-lesson :14-cosmograph-gpu-graph)}])

@@ -6,7 +6,7 @@
                 :asset-path "js"
                 :js-options {:entry-keys ["module" "browser" "main"]}
                 :compiler-options {:infer-externs :auto
-                                   :output-feature-set :es8}
+                                   :output-feature-set :es2020}
                 :modules {:app {:entries [discovery.core]
                                 :init-fn discovery.core/init!}}
                 :devtools {:after-load discovery.core/mount-root}}
