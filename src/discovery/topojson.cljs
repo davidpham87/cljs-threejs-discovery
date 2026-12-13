@@ -1,0 +1,159 @@
+(ns discovery.topojson
+  "Pure ClojureScript TopoJSON v1 decoder and spherical projection helpers.
+   Zero Three.js, React, Reagent, or DOM imports."
+  (:require [discovery.math :as m]))
+
+(def sample-topology
+  "Compact valid TopoJSON topology for instant boot and Node unit testing."
+  {:type "Topology"
+   :transform {:scale [1.0 1.0] :translate [0.0 0.0]}
+   :arcs [[[-100 10] [30 20] [-10 20] [-20 -40]]
+          [[0 10] [0 30]]
+          [[0 40] [-25 0] [0 -30] [25 0]]
+          [[0 10] [35 0] [0 30] [-35 0]]
+          [[177 -16] [-355 0] [0 -2] [355 0] [0 2]]]
+   :objects
+   {:land {:type "GeometryCollection"
+           :geometries [{:type "MultiPolygon" :arcs [[[0]] [[2 3]] [[4]]]}]}
+    :countries
+    {:type "GeometryCollection"
+     :geometries [{:type "Polygon" :id "001" :arcs [[0]]}
+                  {:type "Polygon" :id "002" :arcs [[1 2]]}
+                  {:type "Polygon" :id "003" :arcs [[3 (bit-not 1)]]}
+                  {:type "Polygon" :id "004" :arcs [[4]]}]}}})
+
+(defn decode-arc
+  "Decodes a delta-encoded TopoJSON arc into [[lon lat] ...] degrees."
+  [raw-arc [sx sy] [tx ty]]
+  (let [sx (double (or sx 1.0)) sy (double (or sy 1.0))
+        tx (double (or tx 0.0)) ty (double (or ty 0.0))]
+    (loop [pts (seq raw-arc) ax 0.0 ay 0.0 out (transient [])]
+      (if-let [[dx dy] (first pts)]
+        (let [nx (+ ax (double dx)) ny (+ ay (double dy))]
+          (recur (next pts) nx ny
+                 (conj! out [(+ (* nx sx) tx) (+ (* ny sy) ty)])))
+        (persistent! out)))))
+
+(defn decode-arcs
+  "Decodes all quantized delta-encoded arcs in a TopoJSON topology."
+  [topology]
+  (let [{:keys [scale translate]} (:transform topology)]
+    (mapv #(decode-arc % (or scale [1.0 1.0]) (or translate [0.0 0.0]))
+          (:arcs topology))))
+
+(defn resolve-arc-ref
+  "Resolves an arc index; negative indices use bit-not to reverse the arc."
+  [decoded-arcs idx]
+  (if (neg? idx)
+    (if-let [arc (nth decoded-arcs (bit-not idx) nil)]
+      (into [] (rseq arc))
+      [])
+    (or (nth decoded-arcs idx nil) [])))
+
+(defn stitch-ring
+  "Stitches consecutive arc refs into a ring, dropping seam duplicates."
+  [decoded-arcs arc-indices]
+  (reduce (fn [acc idx]
+            (let [pts (resolve-arc-ref decoded-arcs idx)]
+              (cond (empty? pts) acc
+                    (empty? acc) (into acc pts)
+                    :else        (into acc (subvec pts 1)))))
+          [] arc-indices))
+
+(defn geometry->rings
+  "Extracts stitched coordinate rings from a TopoJSON geometry value."
+  [decoded-arcs geom]
+  (case (:type geom)
+    "Polygon" (mapv #(stitch-ring decoded-arcs %) (:arcs geom))
+    "MultiPolygon"
+    (into [] (comp cat (map #(stitch-ring decoded-arcs %))) (:arcs geom))
+    "GeometryCollection"
+    (into [] (mapcat #(geometry->rings decoded-arcs %)) (:geometries geom))
+    []))
+
+(defn topology->land-rings
+  "Extracts polygon rings from objects.land (falling back to countries)."
+  [topology]
+  (let [decoded (decode-arcs topology)
+        objs (:objects topology)
+        target (or (:land objs) (:countries objs))]
+    (if target (geometry->rings decoded target) [])))
+
+(defn- unwrap-lon
+  [prev lon]
+  (loop [u (double lon)]
+    (let [d (- u prev)]
+      (cond (> d 180.0)  (recur (- u 360.0))
+            (< d -180.0) (recur (+ u 360.0))
+            :else        u))))
+
+(defn unwrap-ring
+  "Unwraps consecutive ring longitudes so adjacent steps span <= 180 deg."
+  [ring]
+  (if (empty? ring)
+    []
+    (loop [pts (next ring) prev (double (ffirst ring))
+           out (transient [(first ring)])]
+      (if-let [[lon lat] (first pts)]
+        (let [u (unwrap-lon prev lon)]
+          (recur (next pts) u (conj! out [u (double lat)])))
+        (persistent! out)))))
+
+(defn- shift-ring
+  [pts dlon]
+  (mapv (fn [[lon lat]] [(+ (double lon) dlon) lat]) pts))
+
+(defn- close-circumpolar
+  [pts]
+  (let [pole-lat (if (neg? (double (second (first pts)))) -90.0 90.0)]
+    (conj pts [(first (peek pts)) pole-lat] [(ffirst pts) pole-lat])))
+
+(defn ring->equirect-subpaths
+  "Splits and wraps a decoded ring into streak-free equirectangular polygons."
+  [ring]
+  (if (empty? ring)
+    []
+    (let [pts (unwrap-ring ring)
+          span (- (double (first (peek pts))) (double (ffirst pts)))]
+      (if (> (js/Math.abs span) 180.0)
+        [(close-circumpolar pts)]
+        (let [lons (map first pts)]
+          (cond-> [pts]
+            (< (apply min lons) -180.0) (conj (shift-ring pts 360.0))
+            (> (apply max lons) 180.0)  (conj (shift-ring pts -360.0))))))))
+
+(defn lon-lat->sphere-xyz
+  "Maps [lon-deg lat-deg] at radius r to Three.js SphereGeometry XYZ."
+  [lon-deg lat-deg r]
+  (let [phi (m/deg->rad (+ (double lon-deg) 180.0))
+        lat (m/deg->rad (double lat-deg))
+        clat (js/Math.cos lat)
+        rad (double r)]
+    [(- (* rad (js/Math.cos phi) clat))
+     (* rad (js/Math.sin lat))
+     (* rad (js/Math.sin phi) clat)]))
+
+(defn- append-arc-segments!
+  [out arc radius]
+  (loop [pts (seq arc) prev nil acc out]
+    (if-let [[lon1 lat1 :as p1] (first pts)]
+      (let [next-acc
+            (if-let [[lon0 lat0] prev]
+              (if (> (js/Math.abs (- (double lon1) (double lon0))) 180.0)
+                acc
+                (let [[x0 y0 z0] (lon-lat->sphere-xyz lon0 lat0 radius)
+                      [x1 y1 z1] (lon-lat->sphere-xyz lon1 lat1 radius)]
+                  (-> acc (conj! x0) (conj! y0) (conj! z0)
+                      (conj! x1) (conj! y1) (conj! z1))))
+              acc)]
+        (recur (next pts) p1 next-acc))
+      acc)))
+
+(defn arcs->segment-coords
+  "Emits flat [x0 y0 z0 x1 y1 z1 ...] segment coords for all decoded arcs,
+   skipping antimeridian jumps (> 180 deg) so chords never cross the globe."
+  [topology radius]
+  (persistent!
+   (reduce (fn [acc arc] (append-arc-segments! acc arc radius))
+           (transient [])
+           (decode-arcs topology))))

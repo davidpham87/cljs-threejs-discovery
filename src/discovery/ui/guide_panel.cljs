@@ -93,7 +93,9 @@
     (try
       (let [spec (data-fn params)]
         (or (:tower/invariant-check spec)
-            (:flex/invariant-check spec)))
+            (:flex/invariant-check spec)
+            (:globe/invariant-check spec)
+            (:viz/invariant-check spec)))
       (catch :default _ nil))))
 
 (defn- solution-drawer

@@ -5,6 +5,7 @@
             ["three" :as THREE]
             [discovery.hiccup :as hiccup]
             [discovery.lessons.data.l09-webgl-flex :as data]
+            [discovery.lessons.scenes.l09-html-in-canvas :as hic-board]
             [discovery.math :as m]
             [discovery.r3f :as r3f]
             [reagent.core :as r]))
@@ -221,23 +222,35 @@
     [:grid-helper {:args [16 16 "#334155" "#1e293b"]
                    :position [0.0 -1.34 0.0]}]]))
 
+(defn- standard-boards
+  [spec mode tilt container]
+  [:<>
+   (when (not= mode :html)
+     (webgl-flex-board {:x (:flex/webgl-x spec)
+                        :tilt-rad tilt
+                        :container container
+                        :boxes (:flex/boxes spec)}))
+   (when (not= mode :webgl)
+     (html-flex-board {:x (:flex/html-x spec)
+                       :tilt-rad tilt
+                       :container container
+                       :html-board (:flex/html-board spec)}))])
+
 (defn scene
-  "R3F scene component for Lesson 9: WebGL Flexbox vs. 3D <Html> Flexbox."
-  [{:keys [params]}]
+  "R3F scene component for Lesson 9: WebGL Flexbox, <Html>, & HTML-in-Canvas."
+  [{:keys [params paused?]}]
   (let [spec (data/scene-spec params)
         mode (:flex/render-mode spec)
         tilt (:flex/tilt-rad spec)
         container (:flex/container spec)]
     [:group
      (stage-lights (:flex/rim-light? spec))
-     (when (not= mode :html)
-       (webgl-flex-board {:x (:flex/webgl-x spec)
-                          :tilt-rad tilt
-                          :container container
-                          :boxes (:flex/boxes spec)}))
-     (when (not= mode :webgl)
-       (html-flex-board {:x (:flex/html-x spec)
-                         :tilt-rad tilt
-                         :container container
-                         :html-board (:flex/html-board spec)}))
+     (if (= mode :html-in-canvas)
+       [:f> hic-board/html-in-canvas-board
+        {:x 0.0 :tilt-rad tilt :container container
+         :html-board (:flex/html-board spec)
+         :svg-str (:flex/hic-svg spec)
+         :ripple-amp (:flex/ripple-amp spec)
+         :paused? paused?}]
+       (standard-boards spec mode tilt container))
      (stage-ground)]))
