@@ -81,3 +81,14 @@ Render real Flexbox layouts inside a 3D Three.js stage three complementary ways�
 1. **Activate Hero 2:1:1 flex-grow split:** Switch `:flex/preset` to `:hero-split` so `Primary 2×`, `Metrics 1×`, and `Feed 1×` distribute free slack proportionally (`2:1:1`) in both WebGL and CSS Flexbox.
 2. **Extruded 3D depth with grazing rim light:** Tilt both boards `28°`, raise `card-depth` to `0.36u` in `:column :space-evenly` mode, and turn on the amber grazing `:point-light` to compare true 3D depth against the flat projected `<Html>` plane.
 3. **Render HTML Flexbox inside a WebGL Shader (`:l09-ex3-html-in-canvas`):** Switch `:flex/render-mode` to `:html-in-canvas` (`:hero-split`, `18°` tilt) to render live CSS Flexbox into a WebGL `ShaderMaterial` (`uMap`, `uTime`, `uRipple`) with normal-Z wave ripple and glass specular sweep.
+
+---
+
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **WebGL Meshes vs. `<Html>` vs. HTML-in-Canvas:** Compare extruded 3D WebGL UI meshes, projected Drei `<Html transform>` DOM panels, and shader-sampled textures.
+- **1D Flexbox Solving & Y-Up Conversion:** Compute `flex-basis`, `flex-grow`/`shrink`, `justify-content`, `align-items`, and CSS-to-Three.js Y-up coordinates purely.
+- **Kebab-Case Hiccup Normalization:** Normalize Clojure kebab-case tags (`:box-geometry`) into R3F camelCase while preserving DOM/Reagent keywords.
+- **Progressive HTML-in-Canvas & Security:** Feature-detect volatile `gl.texElementImage2D()` and fall back safely to untainted SVG `<foreignObject>` + `ShaderMaterial`.

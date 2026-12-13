@@ -93,3 +93,14 @@ Wrap 3D geometry in rich multi-map **PBR textures** painted from real **Natural 
 
 1. **Expose UV Wrapping, Bump Relief & Specular Oceans:** Turn on `:globe/show-uv-grid?`, hide clouds, keep `:globe/map-source :topojson` + `:globe/show-topojson? true`, and raise `:globe/bump-scale` to `0.16` to trace 30-degree meridians/parallels converging seamlessly over real continents while glossy oceans catch specular sunlight.
 2. **GPU Vertex Waves + Solar Fresnel Rim:** Switch to `:vertex-waves` (`wave-amp 0.20`, `fresnel-power 2.0`) to observe GPU vertex displacement working in parallel with expanding 3D TopoJSON border lines, the Fresnel atmosphere shell, and orbital probe ring.
+
+---
+
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Multi-Map PBR Spherical UV Alignment:** Combine sRGB albedo/clouds with linear bump and roughness maps wrapped seamlessly across date-line UVs.
+- **Pure TopoJSON Decoding & Antimeridian Safety:** Decode delta-encoded quantized arcs (`~idx` reversal) and split `>180 deg` jumps so Earth borders align without streaks.
+- **Vertex vs. Fragment GLSL Shaders:** Displace surface normals in vertex shaders (`gl_Position`) and craft Fresnel/noise/toon lighting in fragment shaders.
+- **Uniforms, Varyings & Shader Contracts:** Sync animated `uTime` and `uWaveAmp` uniforms from ClojureScript without redeclaring Three.js built-ins.

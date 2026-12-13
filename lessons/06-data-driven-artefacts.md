@@ -121,6 +121,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Parametric Primitives & Polygon Budgets:** Combine cylinder, box, and torus primitives with tuned radial segments for balanced silhouette quality.
+- **Polar Coordinates & Helical Stacking:** Distribute columns symmetrically around `2*pi` radii and apply progressive per-tier yaw twists.
+- **Data-First World Blueprints:** Represent an entire multi-part 3D sculpture as open namespaced EDN testable in Node before WebGL mounts.
+- **Eager Hiccup Realization & Keying:** Translate pure part maps via a minimal interpreter using `mapv` and `^{:key id}` without lazy-seq bugs.
+
 ---
 
 > **Previous:** [Lesson 05 — Raycasting, Interaction & Damped Motion](05-interaction-and-damping.md) · **Next:** [Lesson 07 — Procedural Geometry & Instanced Rendering](07-procedural-geometry-instancing.md)

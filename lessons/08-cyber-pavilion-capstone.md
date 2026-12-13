@@ -115,6 +115,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Procedural `CanvasTexture` & UV Scrolling:** Draw tile grids onto offscreen `<canvas>` elements with `RepeatWrapping` and animate `texture.offset.y` in `useFrame`.
+- **Linear Workflow & `SRGBColorSpace`:** Tag color `CanvasTexture`s as `THREE/SRGBColorSpace` in Three.js r170 so neon emissive hues stay saturated.
+- **Parametric Generalization:** Derive normalized tunnel depth/scale/emissive curves for any ring count instead of hardcoding fixed counts.
+- **In-Place Emissive Mutation & Dual Spots:** Update material emissive colors cleanly via `r3f/set-emissive-rgb!` alongside opposing colored spotlights.
+
 ---
 
 > **Previous:** [Lesson 07 — Procedural Geometry & Instanced Rendering](07-procedural-geometry-instancing.md) · **Back to Curriculum:** [README](../README.md)

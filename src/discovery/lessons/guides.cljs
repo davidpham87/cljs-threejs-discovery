@@ -2,7 +2,8 @@
   "Pure ClojureScript Pólya pedagogical guides for core lessons (01-08),
    merging extension guides from discovery.lessons.guides-extensions.
    Zero Three.js, React, Reagent, or DOM imports."
-  (:require [discovery.lessons.guides-extensions :as ext-guides]))
+  (:require [discovery.lessons.guides-extensions :as ext-guides]
+            [discovery.lessons.outcomes :as outcomes]))
 
 (def ^:private core-guides
   {:01-minimal-stage
@@ -339,6 +340,13 @@
      {:title "Pulse tunnel aperture"
       :prompt "Use m/smoothstep inside ring-scale to gently widen rings as they pass near the central crystal core."}]}})
 
+(defn- attach-outcomes
+  [guide-map]
+  (into {}
+        (map (fn [[k g]]
+               [k (assoc g :polya/outcomes (get outcomes/by-lesson k []))]))
+        guide-map))
+
 (def guides
-  "Combined Pólya guides across core (01-08) and extension (09+) lessons."
-  (merge core-guides ext-guides/extension-guides))
+  "Combined Pólya guides with outcomes across core (01-08) and extension (09+)."
+  (attach-outcomes (merge core-guides ext-guides/extension-guides)))

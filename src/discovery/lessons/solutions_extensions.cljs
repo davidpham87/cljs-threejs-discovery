@@ -187,4 +187,84 @@
                        :viz/z-encoding :region
                        :viz/show-trails? true
                        :viz/show-stems? true
-                       :viz/region-filter :asia}}]})
+                       :viz/region-filter :asia}}]
+
+   :12-unit-aggregation
+   [{:solution/id :l12-ex1-octagon-grid-sum
+     :solution/lesson-id :12-unit-aggregation
+     :solution/exercise-index 0
+     :solution/title "Octagon Stacks & 3-Dim Sum (Region x Sector x Tier)"
+     :solution/summary
+     (str "Renders 96 weighted MWh observations as stacked Octagons faceted "
+          "across Region columns and Sector rows, with vertical color bands "
+          "sorted by Tier (Core -> Pro -> Enterprise).")
+     :solution/watch-for
+     (str "Each octagon's flat edge aligns along X/Z via yaw pi/8, taller "
+          "Asia & Solar cells stand noticeably higher than Africa & Grid, and "
+          "clicking any slice reveals both unit MWh and stacked cell sum.")
+     :solution/code
+     (str ";; discovery.lessons.data.l12-unit-aggregation/scene-spec\n"
+          "{:agg/shape :octagon\n"
+          " :agg/facet-col :region :agg/facet-row :sector\n"
+          " :agg/color-dim :tier :agg/metric :sum\n"
+          " :agg/layout-mode :grid :agg/sample-size 96}")
+     :solution/params {:agg/shape :octagon
+                       :agg/facet-col :region
+                       :agg/facet-row :sector
+                       :agg/color-dim :tier
+                       :agg/metric :sum
+                       :agg/layout-mode :grid
+                       :agg/sample-size 96
+                       :agg/sort-by-color? true}}
+
+    {:solution/id :l12-ex2-auto-radial-scale
+     :solution/lesson-id :12-unit-aggregation
+     :solution/exercise-index 1
+     :solution/title "Cross the 120 MWh Threshold into Auto Radial Facets"
+     :solution/summary
+     (str "Raising sample size to 168 pushes grand total MWh past the 120.0 "
+          "MWh policy threshold in :auto mode, automatically morphing Square "
+          "stacks into two concentric size-ranked radial rings.")
+     :solution/watch-for
+     (str "The top 6 Region x Sector sums move onto the cyan inner ring while "
+          "the remaining 10 smaller cells spread smoothly around the violet "
+          "outer ring, confirmed by :resolved-layout :radial below.")
+     :solution/code
+     (str ";; discovery.aggregation/resolve-layout-mode\n"
+          "(resolve-layout-mode :auto grand-total cell-count)\n"
+          ";; => :radial when grand-total > 120.0 MWh\n"
+          ";; Inner crown: top 6 sums, Outer ring: remaining 10 cells")
+     :solution/params {:agg/shape :square
+                       :agg/facet-col :region
+                       :agg/facet-row :sector
+                       :agg/color-dim :quarter
+                       :agg/metric :sum
+                       :agg/layout-mode :auto
+                       :agg/sample-size 168
+                       :agg/sort-by-color? true}}
+
+    {:solution/id :l12-ex3-marginal-collapse
+     :solution/lesson-id :12-unit-aggregation
+     :solution/exercise-index 2
+     :solution/title "Marginal Collapse Across Dimensions"
+     :solution/summary
+     (str "Setting Row Facet to :none collapses every row category into one "
+          "combined axis (:all), summing 120 equal-height Disc counts across "
+          "the four Sectors arranged radially and colored by Region.")
+     :solution/watch-for
+     (str "All 120 discs merge cleanly into just four tall sector columns "
+          "bounded under 3.8u while :count-conserved? and :strictly-stacked? "
+          "remain true in the live invariant check.")
+     :solution/code
+     (str ";; Marginal sum collapsing Row dimension with :none\n"
+          "(agg/compile-aggregation (subvec all-observations 0 120)\n"
+          "  {:shape :disc :col-dim :sector :row-dim :none\n"
+          "   :color-dim :region :metric :count :layout-mode :radial})")
+     :solution/params {:agg/shape :disc
+                       :agg/facet-col :sector
+                       :agg/facet-row :none
+                       :agg/color-dim :region
+                       :agg/metric :count
+                       :agg/layout-mode :radial
+                       :agg/sample-size 120
+                       :agg/sort-by-color? true}}]})

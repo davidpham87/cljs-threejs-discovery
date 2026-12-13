@@ -3,7 +3,9 @@
    and bounded EDN inspector with full WAI-ARIA tablist keyboard navigation."
   (:require ["react" :as react]
             [cljs.pprint :as pprint]
+            [clojure.string :as str]
             [clojure.walk :as walk]
+            [discovery.ui.code-view :as code-view]
             [discovery.ui.controls :as controls]))
 
 (def ^:private tabs
@@ -79,11 +81,10 @@
      (when-let [expl (:explanation carry-out)]
        [:p expl])
      (when-let [code (:code carry-out)]
-       [:pre.code-block
-        {:tab-index 0
-         :role "region"
-         :aria-label "ClojureScript implementation snippet"}
-        [:code code]])
+       [code-view/code-pre
+        {:class "code-block"
+         :aria-label "ClojureScript implementation snippet"
+         :text code}])
      (when-let [note (:cljs-note carry-out)]
        [:p note])]))
 
@@ -95,7 +96,8 @@
         (or (:tower/invariant-check spec)
             (:flex/invariant-check spec)
             (:globe/invariant-check spec)
-            (:viz/invariant-check spec)))
+            (:viz/invariant-check spec)
+            (:agg/invariant-check spec)))
       (catch :default _ nil))))
 
 (defn- solution-drawer
@@ -106,17 +108,15 @@
      [:p.solution-watch
       [:strong "Watch in 3D: "]
       (:solution/watch-for sol)]
-     [:pre.code-block
-      {:tab-index 0
-       :role "region"
-       :aria-label (str (:solution/title sol) " solution code")}
-      [:code (:solution/code sol)]]
+     [code-view/code-pre
+      {:class "code-block"
+       :aria-label (str (:solution/title sol) " solution code")
+       :text (:solution/code sol)}]
      (when inv
-       [:pre.edn-inspector
-        {:tab-index 0
-         :role "region"
-         :aria-label "Live slab invariant check"}
-        [:code (safe-pprint-str inv)]])]))
+       [code-view/code-pre
+        {:class "edn-inspector"
+         :aria-label "Live slab invariant check"
+         :text (safe-pprint-str inv)}])]))
 
 (defn- solution-toggle-btn
   [active? panel-id title-id sol on-toggle-solution]
@@ -156,21 +156,43 @@
      (into [:ol.exercise-list]
            (map-indexed #(exercise-item %1 %2 opts) exercises))]))
 
+(defn- outcome-card
+  [{:outcome/keys [skill check]}]
+  ^{:key skill}
+  [:li.outcome-card
+   [:span.outcome-check-icon {:aria-hidden "true"} "✓"]
+   [:div.outcome-body
+    [:strong.outcome-skill skill]
+    [:p.outcome-check check]]])
+
+(defn- outcomes-section
+  [outcomes]
+  (when (seq outcomes)
+    [:section.polya-section.outcomes-section
+     [:h3 "What You Should Know"]
+     [:p.outcomes-lead "By the end of this lesson, you should be able to:"]
+     (into [:ul.outcome-list] (mapv outcome-card outcomes))]))
+
 (defn- guide-content
   [{:keys [lesson] :as opts}]
   (let [guide (:lesson/guide lesson)
-        {:polya/keys [summary concepts understand
-                      plan carry-out look-back exercises]} guide]
+        lvl (:lesson/level lesson)
+        lvl-cls (str "level-pill level-" (str/lower-case (or lvl "")))
+        {:polya/keys [summary concepts understand plan carry-out
+                      look-back exercises outcomes]} guide]
     [:<>
      [:section.polya-section
-      [:h2 (:lesson/title lesson)]
+      [:div.guide-title-row
+       [:h2 (:lesson/title lesson)]
+       (when lvl [:span {:class lvl-cls} lvl])]
       [:p (or summary (:lesson/concept lesson))]]
      (concepts-section concepts)
      (bullet-section "1. Understand the Problem" understand)
      (bullet-section "2. Devise a Plan" plan)
      (carry-out-section carry-out)
      (bullet-section "4. Look Back & Extend" look-back)
-     (exercises-section exercises opts)]))
+     (exercises-section exercises opts)
+     (outcomes-section outcomes)]))
 
 (defn- controls-content
   [{:keys [lesson params on-change-param on-reset]}]
@@ -194,11 +216,10 @@
   [heading aria-label value]
   [:section.polya-section
    [:h3 heading]
-   [:pre.edn-inspector
-    {:tab-index 0
-     :role "region"
-     :aria-label aria-label}
-    [:code (safe-pprint-str value)]]])
+   [code-view/code-pre
+    {:class "edn-inspector"
+     :aria-label aria-label
+     :text (safe-pprint-str value)}]])
 
 (defn- inspector-content
   [{:keys [lesson params]}]

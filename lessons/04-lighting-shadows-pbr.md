@@ -115,6 +115,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **PBR Surface Calibration (Roughness & Metalness):** Control mirror vs. chalk highlights via `:roughness` and dielectric vs. metallic reflectance via `:metalness`.
+- **Environment Reflections (`envMap`):** Supply a studio reflection `CanvasTexture` so smooth metals gleam even in dark studio backdrops.
+- **Spherical Coordinates & Three.js r170 Decay:** Place spot/point lights with `spherical->cartesian` and pass `:decay 0` so physical falloff does not dim studio rigs.
+- **Shadow Maps & Reagent Dash-Piercing:** Enable shadows with string keys (`"shadow-mapSize-width"`, `"shadow-bias"`) and dispose procedural textures deterministically.
+
 ---
 
 > **Previous:** [Lesson 03 — Time & Motion](03-time-and-motion.md) · **Next:** [Lesson 05 — Raycasting, Interaction & Damped Motion](05-interaction-and-damping.md)

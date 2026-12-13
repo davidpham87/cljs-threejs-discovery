@@ -131,4 +131,52 @@
     [{:title "Explore 2024 Global Progress & 3D Trails"
       :prompt "Pause auto-play at year 2024 with :sphere bubbles, :fertility Z-encoding, 3D trails, and drop-stems across :all regions to see every nation's 72-year sweep toward higher income, longer life, and smaller families."}
      {:title "Compare Asia Surge in 3D Bars by Region"
-      :prompt "Set :viz/region-filter to :asia at year 2024 with :viz/mark :bar and :viz/z-encoding :region to compare East, South, and Southeast Asian countries as grounded 3D columns."}]}})
+      :prompt "Set :viz/region-filter to :asia at year 2024 with :viz/mark :bar and :viz/z-encoding :region to compare East, South, and Southeast Asian countries as grounded 3D columns."}]}
+
+   :12-unit-aggregation
+   {:polya/summary
+    "Compile individual observations into stacked equal-footprint shape tokens (:disc, :square, :octagon) across multi-dimensional spatial facets, automatically adapting from a Col x Row Grid to size-ranked concentric Radial rings as aggregate volume grows."
+    :polya/concepts
+    [{:concept/term "Single-Draw-Call InstancedMesh"
+      :concept/analogy "One Stamp, 180 Painted Bricks on the GPU"
+      :concept/detail "Instead of mounting 180 React Mesh nodes, [:instanced-mesh] uploads one shared Geometry (Disc, Square, or Octagon) and updates 180 lightweight transformation matrices inside a Float32Array in one GPU draw call."}
+     {:concept/term "Per-Instance Matrix & Color Attribute"
+      :concept/analogy "Stretching Y-Thickness & Painting Categorical Bands"
+      :concept/detail "Each unit shape has unit height 1.0 and equal ~0.23 u^2 footprint. Matrix scaling sets token thickness h along Y without touching X/Z size, while r3f/set-instance-hex-color! writes an sRGB hex color per observation into instanceColor."}
+     {:concept/term "Prefix-Sum Vertical Stacking"
+      :concept/analogy "Stacking Coin Rolls Bottom-to-Top Without Gaps or Overlap"
+      :concept/detail "Observations inside each spatial cell sort by :agg/color-dim and accumulate vertical heights y-min -> y-max + gap via a pure prefix-sum loop. Every single token retains its identity while its stack visibly builds the cell sum."}
+     {:concept/term "Multi-Dimensional Spatial Sum & Marginal Collapse"
+      :concept/analogy "Cross-Tabulating Any Two Dimensions or Collapsing One"
+      :concept/detail "group-observations bins items by (:agg/facet-col, :agg/facet-row), supporting :none to sum marginally across columns/rows (e.g. summing all quarters & regions into 4 sector towers)."}
+     {:concept/term "Adaptive Grid vs. Size-Ranked Radial Faceting"
+      :concept/analogy "Matrix Table for Small Totals -> Concentric Crown for Scale"
+      :concept/detail "In :auto layout, totals <= 120 MWh stay in an aligned Col x Row grid; once total size crosses 120 MWh (or >= 17 occupied cells), place-radial-cells promotes top-sum stacks onto an inner crown and smaller stacks onto an outer ring."}
+     {:concept/term "GPU Instance Raycasting (event.instanceId)"
+      :concept/analogy "Picking One Individual Coin Out of 180 via Index"
+      :concept/detail "Three.js raycaster writes the hit index into event.instanceId. Invalidating boundingSphere after Grid <-> Radial morphs ensures hovering or clicking any stacked shape pinpoints both the individual unit and its cell aggregate."}]
+    :polya/understand
+    ["Unknown: How can we inspect individual multi-dimensional observations while simultaneously seeing spatial sums across facets, sorting color bands, and smoothly adapting between Grid and Radial layouts in one WebGL draw call?"
+     "Given: Up to 180 deterministic microgrid deployment records (:region, :sector, :quarter, :tier, :obs/units MWh), shape (:disc | :square | :octagon), :agg/facet-col, :agg/facet-row, :agg/color-dim, :agg/metric (:sum | :count), :agg/layout-mode (:auto | :grid | :radial), and :agg/sort-by-color?."
+     "Condition: Sum and count are strictly conserved across every split/merge, tokens in a stack never intersect (y-min(k) > y-max(k-1)), occupied cell pads maintain pairwise separation >= 1.35 * shape-diameter, and Mesh transforms damp via Float32Array at 60fps."]
+    :polya/plan
+    ["Implement pure shape descriptors, group-observations, prefix-sum stack-cell-tokens, Grid/Radial placers, and check-invariants in discovery.aggregation."
+     "Provide 180 multi-dimensional observations, sRGB dimension palettes, and 3 clickable exercise presets in discovery.lessons.data.l12-unit-aggregation."
+     "Render one keyed [:instanced-mesh] with zero-alloc Float32Array damping, Grid/Radial pedestals, concentric polar guide rings, live CanvasTexture HUD/axis legends, and instanceId tooltips in scenes/l12_unit_aggregation.cljs."]
+    :polya/carry-out
+    {:explanation
+     "Pure compilation turns discrete records into stacked token coordinates and invariants, while useFrame smoothly damps each token between Grid and Radial cells."
+     :code
+     "(agg/compile-aggregation obs\n  {:shape :octagon :col-dim :region :row-dim :sector\n   :color-dim :tier :metric :sum :layout-mode :auto})\n;; One draw call renders all tokens with per-instance color:\n[:instanced-mesh {:args [nil nil max-observations]\n                  :on-click #(pin! (j/get % :instanceId))}\n (unit-shape-geometry shape)\n [:mesh-standard-material {:roughness 0.28 :metalness 0.20}]]"
+     :cljs-note
+     "Omit :color on [:mesh-standard-material] when using per-instance instanceColor (white default multiplies cleanly), call (.set scratch hex) for sRGB->linear conversion, and invalidate inst.boundingSphere after morphing so raycasting matches new positions."}
+    :polya/look-back
+    ["Rich Hickey lens: Keeping grouping, prefix-sum stacking, and Grid/Radial spatial placement in pure discovery.aggregation lets property tests verify conservation, height bounds, and non-overlap over randomized specs without mounting WebGL."
+     "Spatial intuition: Unit charts bridge micro and macro—hovering a single coin still reveals MG-42's exact MWh contribution while stack height encodes cell total and Radial mode pulls outliers to the center."]
+    :polya/exercises
+    [{:title "Octagon Stacks & 3-Dim Sum (Region x Sector x Tier)"
+      :prompt "Switch shape to :octagon, grid facets to Region x Sector across 96 observations, and color by :tier to inspect summed MWh totals by tier band."}
+     {:title "Cross the 120 MWh Threshold into Auto Radial Facets"
+      :prompt "Keep :agg/layout-mode on :auto, switch shape to :square, and raise observations to 168 (> 120 MWh) so stacks morph automatically into size-ranked concentric radial rings."}
+     {:title "Marginal Collapse Across Dimensions"
+      :prompt "Set Row Facet to :none (:all), Col Facet to :sector, Color to :region, Metric to :count, and Layout to :radial to collapse 120 units into four marginal sector towers."}]}})
