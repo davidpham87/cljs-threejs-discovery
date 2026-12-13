@@ -48,16 +48,20 @@
   (str "WebGL is unavailable in this browser. Explore the Pólya Guide "
        "and EDN Inspector tabs to study the lesson math and data specs."))
 
+(defn- canvas-props
+  [cosmos?]
+  {:shadows true
+   :frameloop (if cosmos? "never" "always")
+   :dpr [1 2]
+   :camera {:position [3.4 2.6 4.2] :fov 45 :near 0.1 :far 100}
+   :fallback (r/as-element [:p.stage-figcaption webgl-fallback-msg])})
+
 (defn- canvas-stage
-  [{:keys [lesson params paused? view-reset-token]}]
+  [{:keys [lesson params paused? view-reset-token cosmos?]}]
   (let [controls-ref (react/useRef nil)
         lesson-id (:lesson/id lesson)
         scene-comp (:lesson/scene lesson)]
-    [r3f/canvas
-     {:shadows true
-      :dpr [1 2]
-      :camera {:position [3.4 2.6 4.2] :fov 45 :near 0.1 :far 100}
-      :fallback (r/as-element [:p.stage-figcaption webgl-fallback-msg])}
+    [r3f/canvas (canvas-props cosmos?)
      [:color {:attach "background" :args [(:lesson/background lesson)]}]
      [:f> camera-sync
       {:lesson-id lesson-id :camera (:lesson/camera lesson)
@@ -65,19 +69,33 @@
        :view-reset-token view-reset-token :fov-override (:stage/fov params)}]
      [r3f/orbit-controls {:ref controls-ref :makeDefault true
                           :enableDamping true :dampingFactor 0.08}]
-     ^{:key lesson-id}
-     [scene-comp {:params params :paused? paused?}]]))
+     (when (not cosmos?)
+       ^{:key lesson-id}
+       [scene-comp {:params params :paused? paused?}])]))
+
+(defn- stage-badge-text
+  [lesson paused? active-solution]
+  (str (:lesson/number lesson) " · " (:lesson/level lesson)
+       (when paused? " · Paused")
+       (when active-solution
+         (str " · Answer: " (:solution/title active-solution)))))
 
 (defn stage
-  "Renders the single persistent WebGL stage figure, badge, and caption."
-  [{:keys [lesson paused? active-solution] :as props}]
-  [:figure.stage-figure
-   [:div.stage-canvas-wrap
-    [:span.stage-badge
-     (str (:lesson/number lesson) " · " (:lesson/level lesson)
-          (when paused? " · Paused")
-          (when active-solution
-            (str " · Answer: " (:solution/title active-solution))))]
-    [:f> canvas-stage props]]
-   [:figcaption.stage-figcaption
-    (:lesson/aria-description lesson)]])
+  "Renders the WebGL stage figure (persistent R3F or DOM WebGL2 host)."
+  [{:keys [lesson params paused? active-solution view-reset-token] :as props}]
+  (let [cosmos? (= :cosmos-gl (:lesson/stage-engine lesson))
+        scene-comp (:lesson/scene lesson)
+        lid (:lesson/id lesson)]
+    [:figure.stage-figure
+     [:div.stage-canvas-wrap
+      [:span.stage-badge (stage-badge-text lesson paused? active-solution)]
+      [:div.stage-r3f-host
+       {:style {:display (if cosmos? "none" "block")}}
+       [:f> canvas-stage (assoc props :cosmos? cosmos?)]]
+      (when cosmos?
+        ^{:key lid}
+        [:div.stage-cosmos-host
+         [scene-comp {:params params :paused? paused?
+                      :view-reset-token view-reset-token}]])]
+     [:figcaption.stage-figcaption
+      (:lesson/aria-description lesson)]]))

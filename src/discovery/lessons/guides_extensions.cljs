@@ -224,4 +224,45 @@
      {:title "Morph 3D PCA to Normalized Cosine Sphere (Stats & ML)"
       :prompt "Isolate Stats & ML (:c4) on the 3.45u Cosine Sphere to see angular proximity without radial magnitude spread."}
      {:title "Inspect Top-500 Semantic Hubs & 1-Hop Ego Subgraph"
-      :prompt "Switch Dataset View to Top Hubs (500) to inspect high-degree hub topology and its golden 1-hop nearest semantic neighbors."}]}})
+      :prompt "Switch Dataset View to Top Hubs (500) to inspect high-degree hub topology and its golden 1-hop nearest semantic neighbors."}]}
+
+   :14-cosmograph-gpu-graph
+   {:polya/summary
+    "Introduce Cosmograph Library (cosmograph.app/library) via its live MIT-licensed @cosmos.gl/graph WebGL2 GPU force-directed layout engine driving EmbeddingGemma 2 queries with GPU clustering, spatial-hash collision, attractors, and curved Bezier links."
+    :polya/concepts
+    [{:concept/term "Two-Layer Cosmograph Library Stack & Licensing"
+      :concept/analogy "GPU Physics Kernel + In-Browser DuckDB Analytics Suite"
+      :concept/detail "Cosmograph splits cleanly: MIT @cosmos.gl/graph (OpenJS Foundation, live on this stage) runs WebGL2/luma.gl 2D GPU force simulation; @cosmograph/cosmos (CC-BY-NC-4.0) adds 3D spaceDimensions and depth cueing; @cosmograph/cosmograph adds DuckDB-WASM SQL cross-filtering, Parquet/CSV loading, Timeline, Histograms, and Mosaic vgplot."}
+     {:concept/term "GPU Force Passes (Many-Body, Clustering, Collision & Attractors)"
+      :concept/analogy "Ping-Pong Fragment Shaders Stepping Physics on VRAM Textures"
+      :concept/detail "Instead of stalling CPU main threads on O(n^2) JS force loops, cosmos.gl stores [x, y] positions in GPU textures and executes Grid-Pyramid + Monte-Carlo Many-Body repulsion, link springs, topic-ring Clustering Force (setPointClusters), spatial-hash Collision Force, and Seed Attractors purely on the GPU."}
+     {:concept/term "Zero-Copy Float32Array Streams & Explicit Rendering Decoupling"
+      :concept/analogy "Stride-2 Positions + Stride-4 RGBA Buffers Over Object Arrays"
+      :concept/detail "In cosmos.gl v3, constructor init is async and methods queue until Graph.ready resolves. Upload Float32Array buffers via setPointPositions(pos, true), setPointColors(rgba), and setLinks(srcDst), then trigger render(alpha, 0) cleanly without JavaScript object allocation churn."}
+     {:concept/term "Cosmograph vs. Three.js/R3F vs. Sigma.js vs. react-force-graph-3d"
+      :concept/analogy "Choosing Interactive GPU Physics vs. Custom 3D Shaders"
+      :concept/detail "Custom Three.js (Lesson 13) excels at tailored 3D shaders and precomputed Manifold/PCA/Sphere morphs, whereas Cosmograph shines at >50k live GPU force layout, million-edge WebGL throughput, native clustering/collision forces, point dragging, and SQL cross-filtering."}]
+    :polya/understand
+    ["Unknown: How do we embed Cosmograph's live @cosmos.gl/graph WebGL2 GPU force simulation inside a persistent R3F studio while preserving Rich Hickey's pure-data architecture and Closure :advanced safety?"
+     "Given: EmbeddingGemma 2 LoTTE positions (500 hubs or 10,097 nodes), 26,000 cosine edges, 8 Spherical K-Means cluster anchors, force sliders, shapes, link styles, and Cosmograph config keys."
+     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096] stride-2 Float32Array buffers verified in Node; host stage swaps cleanly between R3F (01-13) and DOM WebGL2 (14) without losing WebGL contexts or breaking .destroy cleanup."]
+    :polya/plan
+    ["Compile 2D projections, 8 cluster ring anchors, RGBA buffers, and force configs purely in discovery.cosmograph-spec and discovery.lessons.data.l14-cosmograph (0 host imports)."
+     "Extend stage.cljs to keep [r3f/canvas] mounted behind {:display none} when :lesson/stage-engine is :cosmos-gl, mounting l14_cosmograph.cljs alongside live tooltips & legend."
+     "Use ^js externs and string-keyed JS objects (setConfigPartial, render(alpha, 0)) so Closure :advanced compilation preserves every @cosmos.gl/graph API call."]
+    :polya/carry-out
+    {:explanation
+     "Pure CLJS projects normalized coords into [0, 4096], compiles GraphConfigInterface EDN, and the thin host mounts Graph(el, cfg) with partial runtime updates."
+     :code
+     ";; discovery.lessons.scenes.l14-cosmograph (host boundary)\n(.setPointPositions ^js g (:positions bufs) true)\n(.setPointClusters ^js g (:point-clusters bufs))\n(.setClusterPositions ^js g (:cluster-positions bufs))\n(.render ^js g 1.0 0)"
+     :cljs-note
+     "In @cosmos.gl/graph v3.6.1 (MIT), setPointPositions expects stride-2 Float32Arrays [x0, y0, ...], setConfigPartial preserves event callbacks where setConfig resets them, and passing transitionDuration 0 to render keeps live physics unpaused."}
+    :polya/look-back
+    ["Rich Hickey lens: Keeping @cosmos.gl/graph DOM lifecycle isolated inside scenes/l14_cosmograph.cljs lets all force parameters, topic anchor geometry, and comparison matrices remain pure testable EDN data."]
+    :polya/exercises
+    [{:title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering Force"
+      :prompt "Switch Dataset Scale to EmbeddingGemma 2 (10k) and boost Clustering Force to 0.65 to watch 10,097 real LoTTE questions self-organize around 8 GPU cluster anchors."}
+     {:title "Enable Spatial-Hash Collision, Dashed Curved Links & Hexagons"
+      :prompt "Start from Exact PCA (PC1/PC2), raise GPU Collision Force to 0.85, enable Curved Bezier Links + Dashed strokes, and switch glyphs to Hexagon."}
+     {:title "Highlight Stats & ML Stars Around Seed Attractors"
+      :prompt "Isolate Stats & ML (:c4) with Star glyphs, toggle Seed Attractor Pull (0.15) to keep points anchored near EmbeddingGemma 2 coordinates, and click a node to spotlight its 1-hop neighbors."}]}})

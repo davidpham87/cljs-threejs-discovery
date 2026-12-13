@@ -1,5 +1,5 @@
 (ns discovery.lessons.outcomes
-  "Pure ClojureScript end-of-lesson mastery checklists across all 12 lessons,
+  "Pure ClojureScript end-of-lesson mastery checklists across all 14 lessons,
    stating concrete concepts and skills every student should know at the end.
    Zero Three.js, React, Reagent, or DOM imports.")
 
@@ -133,4 +133,14 @@
     {:outcome/skill "GPU Manifold <-> PCA <-> Sphere Layout Morphing"
      :outcome/check "Interpolate smoothly via mix(aFrom, position, uMorph) in vertex shaders while syncing geometry attributes for exact screen picking."}
     {:outcome/skill "Ego-Network Inspection & Raycaster Tuning"
-     :outcome/check "Tune raycaster.params.Points.threshold and render 1-hop golden neighbor subgraphs to inspect local high-cosine semantic neighborhoods."}]})
+     :outcome/check "Tune raycaster.params.Points.threshold and render 1-hop golden neighbor subgraphs to inspect local high-cosine semantic neighborhoods."}]
+
+   :14-cosmograph-gpu-graph
+   [{:outcome/skill "Cosmograph Architecture & License Layers"
+     :outcome/check "Distinguish MIT @cosmos.gl/graph (2D WebGL2 GPU force engine) from CC-BY-NC-4.0 @cosmograph/cosmos (3D orbit) and @cosmograph/cosmograph (DuckDB-WASM SQL, Parquet, Timeline, Histograms, vgplot)."}
+    {:outcome/skill "GPU Force Simulation & Spatial-Hash Tuning"
+     :outcome/check "Configure GPU many-body repulsion, link springs, topic-ring Clustering Force, Seed Attractors, and Spatial-Hash Collision Force via Float32Array buffers."}
+    {:outcome/skill "Honest WebGL2 Library Lifecycle & Closure Safety"
+     :outcome/check "Manage async Graph(div, cfg) lifecycle with setConfigPartial, transition-safe render(alpha, 0), .destroy() cleanup, and string-keyed ^js interop in :advanced builds."}
+    {:outcome/skill "Data-Viz Graph Engine Selection"
+     :outcome/check "Decide objectively when to choose custom Three.js shaders (Lesson 13) vs. Cosmograph/cosmos.gl (>50k GPU physics, dragging, SQL cross-filtering) vs. Sigma.js or react-force-graph-3d."}]})
