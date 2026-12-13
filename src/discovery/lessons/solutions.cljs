@@ -1,7 +1,8 @@
 (ns discovery.lessons.solutions
   "Pure ClojureScript exercise solutions and live parameter presets across all
    lessons. Zero Three.js, React, Reagent, r3f, or DOM imports."
-  (:require [discovery.lessons.solutions-extensions :as ext-solutions]))
+  (:require [discovery.lessons.solutions-extensions :as ext-solutions]
+            [discovery.lessons.solutions-graph :as graph-solutions]))
 
 (def ^:private core-by-lesson
   "Ordered vector of core exercise solutions keyed by :lesson/id."
@@ -424,7 +425,7 @@
 
 (def by-lesson
   "Combined exercise solutions across core and extension lessons."
-  (merge core-by-lesson ext-solutions/by-lesson))
+  (merge core-by-lesson ext-solutions/by-lesson graph-solutions/by-lesson))
 
 (def by-id
   "Lookup map from :solution/id keyword to full solution map."

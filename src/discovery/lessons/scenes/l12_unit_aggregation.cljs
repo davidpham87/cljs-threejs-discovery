@@ -1,7 +1,6 @@
 (ns discovery.lessons.scenes.l12-unit-aggregation
-  "Lesson 12 R3F scene: Single-draw-call InstancedMesh stacked unit tokens
-   (Disc, Square, Octagon) morphing smoothly between Grid (Col x Row) and
-   size-ranked concentric Radial facets with zero-alloc useFrame updates."
+  "Lesson 12 R3F scene: Single-draw-call InstancedMesh stacked or radially
+   clustered unit tokens plus GPU point-cloud mode for 4,000 & 1,000,000 points."
   (:require ["react" :as react]
             ["three" :as THREE]
             ["@react-three/fiber" :as r3f-lib]
@@ -9,11 +8,12 @@
             [clojure.string :as str]
             [discovery.hiccup :as hiccup]
             [discovery.lessons.data.l12-unit-aggregation :as data]
+            [discovery.lessons.scenes.l12-point-cloud :as l12-pc]
             [discovery.math :as m]
             [discovery.r3f :as r3f]
             [reagent.core :as r]))
 
-(def ^:private stride 4)
+(def ^:private stride 5)
 
 (defn- make-canvas-tex
   [w h]
@@ -39,16 +39,25 @@
         (draw-text! ctx label (+ x 28.0) 136 "#e2e8f0"
                     "600 20px system-ui, sans-serif" "left")))))
 
+(defn- count-label
+  [spec]
+  (case (:agg/scale-tier spec)
+    :mega-1m "1e6 pts"
+    :dense-4k "4,000 pts"
+    (str (count (:agg/tokens spec)) " obs")))
+
 (defn- hud-subtitle
   [spec]
   (let [mode (:agg/resolved-layout spec)
-        mode-s (str (str/upper-case (name mode))
-                    (when (= (:agg/layout-mode spec) :auto)
-                      (if (= mode :radial) " · AUTO (>120)" " · AUTO")))
-        tot (.toFixed (double (:agg/grand-total spec)) 1)
-        unit (if (= (:agg/metric spec) :count) "units" "MWh")]
-    (str mode-s " · " (get-in spec [:agg/shape-spec :shape/label])
-         " · Σ " tot " " unit " (" (count (:agg/tokens spec)) " obs)")))
+        stk (if (= (:agg/stack-mode spec) :radial-cluster) "CLUSTER" "STACK")
+        tot (long (:agg/grand-total spec))
+        tot-s (if (> tot 999)
+                (str (.toLocaleString tot))
+                (.toFixed (double (:agg/grand-total spec)) 1))
+        unit (if (= (:agg/metric spec) :count) "u" "MWh")]
+    (str (str/upper-case (name mode)) " · " stk " · "
+         (get-in spec [:agg/shape-spec :shape/label]) " · Σ "
+         tot-s " " unit " (" (count-label spec) ")")))
 
 (defn- draw-hud-banner!
   [^js canvas ^js tex spec]
@@ -62,18 +71,19 @@
     (draw-text! ctx "UNIT AGGREGATION STUDIO" 320 42 "#38bdf8"
                 "700 24px system-ui, sans-serif" "center")
     (draw-text! ctx (hud-subtitle spec) 320 82 "#f8fafc"
-                "600 22px ui-monospace, monospace" "center")
+                "600 20px ui-monospace, monospace" "center")
     (draw-legend-swatches! ctx (:agg/color-legend spec))
     (j/assoc! tex :needsUpdate true)))
 
 (defn- draw-axis-banner!
-  [^js canvas ^js tex headers title coord-key color flip?]
-  (let [^js ctx (.getContext canvas "2d")]
+  [^js canvas ^js tex headers title color flip? span]
+  (let [^js ctx (.getContext canvas "2d")
+        half (* 0.5 (double span))]
     (.clearRect ctx 0 0 768 96)
     (j/assoc! ctx :textBaseline "middle")
     (doseq [h headers]
-      (let [v (double (get h coord-key 0.0))
-            frac (/ (if flip? (- 2.9 v) (+ 2.9 v)) 5.8)]
+      (let [v (double (or (:header/x h) (:header/z h) 0.0))
+            frac (/ (if flip? (- half v) (+ half v)) span)]
         (draw-text! ctx (:header/label h) (* 768.0 frac) 30 "#e2e8f0"
                     "700 24px ui-monospace, monospace" "center")))
     (draw-text! ctx title 384 72 color
@@ -88,7 +98,8 @@
       (aset targ-buf b (:token/x tok))
       (aset targ-buf (+ b 1) (:token/y tok))
       (aset targ-buf (+ b 2) (:token/z tok))
-      (aset targ-buf (+ b 3) (:token/height tok)))))
+      (aset targ-buf (+ b 3) (:token/height tok))
+      (aset targ-buf (+ b 4) (double (or (:token/footprint-scale tok) 1.0))))))
 
 (defn- copy-buf!
   [^js src ^js dst n]
@@ -99,7 +110,8 @@
   [^js inst ^js dummy-obj ^js curr-buf n yaw active-id]
   (dotimes [i n]
     (let [b (* i stride)
-          sxz (if (= i active-id) 1.18 1.0)]
+          s-fp (aget curr-buf (+ b 4))
+          sxz (* s-fp (if (= i active-id) 1.18 1.0))]
       (r3f/apply-instance! inst i dummy-obj
                            (aget curr-buf b) (aget curr-buf (+ b 1))
                            (aget curr-buf (+ b 2)) 0.0 yaw 0.0
@@ -115,16 +127,14 @@
 
 (defn- damp-tokens!
   [^js curr-buf ^js targ-buf n dt]
-  (let [lam 11.0]
-    (loop [i 0 max-diff 0.0]
-      (if (>= i (* n stride))
-        max-diff
-        (let [cur (aget curr-buf i)
-              tgt (aget targ-buf i)
-              nxt (m/damp cur tgt lam dt)
-              d (js/Math.abs (- tgt nxt))]
-          (aset curr-buf i nxt)
-          (recur (inc i) (max max-diff d)))))))
+  (loop [i 0 max-diff 0.0]
+    (if (>= i (* n stride))
+      max-diff
+      (let [cur (aget curr-buf i) tgt (aget targ-buf i)
+            nxt (m/damp cur tgt 11.0 dt)
+            d (js/Math.abs (- tgt nxt))]
+        (aset curr-buf i nxt)
+        (recur (inc i) (max max-diff d))))))
 
 (defn- unit-shape-geometry
   [shape]
@@ -224,8 +234,7 @@
     (hiccup/normalize-r3f-tree
      ^{:key shape}
      [:instanced-mesh
-      {:ref (:inst-ref refs)
-       :args [nil nil data/max-observations]
+      {:ref (:inst-ref refs) :args [nil nil data/max-observations]
        :cast-shadow true :receive-shadow true :frustum-culled false
        :on-pointer-move #(when-let [id (pick-instance-id n %)] (on-hover id))
        :on-pointer-out (fn [^js e] (.stopPropagation e) (on-out))
@@ -233,26 +242,52 @@
       (unit-shape-geometry shape)
       [:mesh-standard-material {:roughness 0.28 :metalness 0.20}]])))
 
+(defn- cluster-sub-ring
+  [c cluster?]
+  (when (and cluster? (pos? (:cell/count c)))
+    [:mesh {:rotation [(- m/half-pi) 0 0]
+            :position [(:cell/x c) 0.084 (:cell/z c)]}
+     [:ring-geometry {:args [0.395 0.425 32]}]
+     [:mesh-basic-material {:color "#38bdf8" :transparent true
+                            :opacity 0.28 :side THREE/DoubleSide
+                            :depth-write false}]]))
+
+(defn- pad-interaction-props
+  [c gpu? on-hover-cell on-out-cell on-pin-cell]
+  (when (and gpu? (pos? (:cell/count c)))
+    {:on-pointer-move (fn [^js e] (.stopPropagation e) (on-hover-cell c))
+     :on-pointer-out (fn [^js e] (.stopPropagation e) (on-out-cell))
+     :on-click (fn [^js e] (.stopPropagation e) (on-pin-cell c))}))
+
 (defn- grid-pad-mesh
-  [c]
-  (let [occ? (pos? (:cell/count c))]
+  [c cluster? gpu? handlers]
+  (let [occ? (pos? (:cell/count c))
+        w (if cluster? 1.44 1.18)]
     ^{:key (name (:cell/id c))}
-    [:mesh {:position [(:cell/x c) 0.04 (:cell/z c)] :receive-shadow true}
-     [:box-geometry {:args [1.18 0.08 1.18]}]
-     [:mesh-standard-material
-      {:color (if occ? "#162238" "#0c1322")
-       :roughness 0.85 :metalness 0.15
-       :transparent (not occ?) :opacity (if occ? 1.0 0.55)}]]))
+    [:<>
+     [:mesh (merge {:position [(:cell/x c) 0.04 (:cell/z c)] :receive-shadow true}
+                   (pad-interaction-props c gpu? (:on-hover handlers)
+                                          (:on-out handlers) (:on-pin handlers)))
+      [:box-geometry {:args [w 0.08 w]}]
+      [:mesh-standard-material
+       {:color (if occ? "#162238" "#0c1322") :roughness 0.85 :metalness 0.15
+        :transparent (not occ?) :opacity (if occ? 1.0 0.55)}]]
+     (cluster-sub-ring c cluster?)]))
 
 (defn- radial-pad-mesh
-  [c]
-  (let [inner? (zero? (:cell/ring c))]
+  [c cluster? gpu? handlers]
+  (let [inner? (zero? (:cell/ring c))
+        r-top (if cluster? 0.68 0.46)
+        r-bot (if cluster? 0.72 0.50)]
     ^{:key (name (:cell/id c))}
-    [:mesh {:position [(:cell/x c) 0.04 (:cell/z c)] :receive-shadow true}
-     [:cylinder-geometry {:args [0.46 0.50 0.08 24]}]
-     [:mesh-standard-material
-      {:color (if inner? "#1e293b" "#162238")
-       :roughness 0.72 :metalness 0.25}]]))
+    [:<>
+     [:mesh (merge {:position [(:cell/x c) 0.04 (:cell/z c)] :receive-shadow true}
+                   (pad-interaction-props c gpu? (:on-hover handlers)
+                                          (:on-out handlers) (:on-pin handlers)))
+      [:cylinder-geometry {:args [r-top r-bot 0.08 24]}]
+      [:mesh-standard-material
+       {:color (if inner? "#1e293b" "#162238") :roughness 0.72 :metalness 0.25}]]
+     (cluster-sub-ring c cluster?)]))
 
 (defn- radial-ring-mesh
   [{:ring/keys [index radius]}]
@@ -265,64 +300,69 @@
                             :side THREE/DoubleSide :depth-write false}]]))
 
 (defn- facet-pedestals
-  [{:keys [spec]}]
-  (let [radial? (= (:agg/resolved-layout spec) :radial)]
+  [{:keys [spec on-hover-cell on-out-cell on-pin-cell]}]
+  (let [radial? (= (:agg/resolved-layout spec) :radial)
+        cluster? (= (:agg/stack-mode spec) :radial-cluster)
+        gpu? (= (:agg/render-mode spec) :gpu-points)
+        hs {:on-hover on-hover-cell :on-out on-out-cell :on-pin on-pin-cell}]
     (hiccup/normalize-r3f-tree
      [:group
       (if radial?
-        (into [:<>]
-              (concat (keep radial-ring-mesh (:agg/radial-rings spec))
-                      (map radial-pad-mesh (:agg/cells spec))))
-        (into [:<>] (map grid-pad-mesh (:agg/cells spec))))])))
+        (into [:<>] (concat (keep radial-ring-mesh (:agg/radial-rings spec))
+                            (map #(radial-pad-mesh % cluster? gpu? hs)
+                                 (:agg/cells spec))))
+        (into [:<>] (map #(grid-pad-mesh % cluster? gpu? hs)
+                         (:agg/cells spec))))])))
 
 (defn- grid-axis-planes
-  [col-tex row-tex]
-  [:<>
-   [:mesh {:position [0 0.06 3.18] :rotation [-1.15 0 0]}
-    [:plane-geometry {:args [5.8 0.725]}]
-    [:mesh-basic-material
-     {:map col-tex :transparent true :depth-write false}]]
-   [:group {:position [-3.22 0.06 0] :rotation [0 m/half-pi 0]}
-    [:mesh {:rotation [-1.15 0 0]}
-     [:plane-geometry {:args [5.8 0.725]}]
-     [:mesh-basic-material
-      {:map row-tex :transparent true :depth-write false}]]]])
+  [col-tex row-tex span]
+  (let [edge (+ (* 0.5 span) 0.28)]
+    [:<>
+     [:mesh {:position [0 0.06 edge] :rotation [-1.15 0 0]}
+      [:plane-geometry {:args [span 0.725]}]
+      [:mesh-basic-material {:map col-tex :transparent true :depth-write false}]]
+     [:group {:position [(- edge) 0.06 0] :rotation [0 m/half-pi 0]}
+      [:mesh {:rotation [-1.15 0 0]}
+       [:plane-geometry {:args [span 0.725]}]
+       [:mesh-basic-material {:map row-tex :transparent true :depth-write false}]]]]))
 
 (defn- use-hud-textures
   []
   (let [[hc ht] (react/useMemo #(make-canvas-tex 640 176) #js [])
         [cc ct] (react/useMemo #(make-canvas-tex 768 96) #js [])
         [rc rt] (react/useMemo #(make-canvas-tex 768 96) #js [])]
-    (r3f/use-dispose! ht)
-    (r3f/use-dispose! ct)
-    (r3f/use-dispose! rt)
+    (r3f/use-dispose! ht) (r3f/use-dispose! ct) (r3f/use-dispose! rt)
     {:hc hc :ht ht :cc cc :ct ct :rc rc :rt rt}))
 
 (defn- stage-hud-and-headers
   [{:keys [spec]}]
-  (let [{:keys [hc ht cc ct rc rt]} (use-hud-textures)]
+  (let [{:keys [hc ht cc ct rc rt]} (use-hud-textures)
+        cluster? (= (:agg/stack-mode spec) :radial-cluster)
+        span (if cluster? 6.88 5.80)]
     (react/useEffect
      #(do (draw-hud-banner! hc ht spec)
           (draw-axis-banner! cc ct (:agg/col-headers spec)
-                             (:agg/col-label spec) :header/x "#38bdf8" false)
+                             (:agg/col-label spec) "#38bdf8" false span)
           (draw-axis-banner! rc rt (:agg/row-headers spec)
-                             (:agg/row-label spec) :header/z "#f472b6" true)
+                             (:agg/row-label spec) "#f472b6" true span)
           js/undefined)
-     #js [spec])
+     #js [spec span])
     (hiccup/normalize-r3f-tree
      [:<>
       [:mesh {:position [-2.35 3.40 -3.25] :rotation [0.16 0.56 0]}
        [:plane-geometry {:args [4.0 1.10]}]
-       [:mesh-basic-material
-        {:map ht :transparent true :depth-write false}]]
+       [:mesh-basic-material {:map ht :transparent true :depth-write false}]]
       (when (= (:agg/resolved-layout spec) :grid)
-        (grid-axis-planes ct rt))])))
+        (grid-axis-planes ct rt span))])))
 
 (defn- tooltip-body
   [{:token/keys [weight color-val color cell-id cell-total
-                 stack-idx stack-count datum]} spec pinned?]
+                 stack-idx stack-count sub-rank datum]} spec pinned?]
   (let [unit (if (= (:agg/metric spec) :count) "unit" "MWh")
-        facet-s (str/replace (name cell-id) "--" " x ")]
+        facet-s (str/replace (name cell-id) "--" " x ")
+        pos-lbl (if (= (:agg/stack-mode spec) :radial-cluster)
+                  (if (zero? (or sub-rank 0)) "Center (Max)" (str "Radial #" sub-rank))
+                  (str "Slot " (inc stack-idx) " / " stack-count))]
     [:div.viz3d-tooltip {:style {:border-top (str "3px solid " color)}}
      [:div.viz3d-tooltip-header
       [:span.viz3d-tooltip-title (:obs/label datum)]
@@ -333,16 +373,27 @@
       [:dt "Facet"] [:dd facet-s]
       [:dt "Value"] [:dd (str (.toFixed (double weight) 2) " " unit)]
       [:dt "Cell Sum"] [:dd (str (.toFixed (double cell-total) 1) " " unit)]
-      [:dt "Stack Slot"] [:dd (str (inc stack-idx) " / " stack-count)]]]))
+      [:dt "Cluster"] [:dd pos-lbl]]]))
 
-(defn- token-tooltip
-  [{:keys [tok spec pinned?]}]
-  (when tok
-    (let [{:token/keys [x y z height]} tok]
-      [r3f/html {:position [x (+ y (* 0.5 height) 0.45) z] :center true
-                 :z-index-range [20 1] :pointer-events "none"
-                 :style {:pointer-events "none"}}
-       (r/as-element (tooltip-body tok spec pinned?))])))
+(defn- cell-tooltip-body
+  [cell spec pinned?]
+  (let [unit (if (= (:agg/metric spec) :count) "pts" "MWh")
+        facet-s (str/replace (name (:cell/id cell)) "--" " x ")]
+    [:div.viz3d-tooltip {:style {:border-top "3px solid #38bdf8"}}
+     [:div.viz3d-tooltip-header
+      [:span.viz3d-tooltip-title (str "Cell: " facet-s)]
+      [:span.viz3d-tooltip-region {:style {:color "#38bdf8"}}
+       (str (count-label spec) (when pinned? " · pinned"))]]
+     [:dl.viz3d-tooltip-stats
+      [:dt "Mode"] [:dd (name (:agg/stack-mode spec))]
+      [:dt "Points"] [:dd (.toLocaleString (long (:cell/count cell)))]
+      [:dt "Sum"] [:dd (str (.toLocaleString (js/Math.round (:cell/total cell))) " " unit)]]]))
+
+(defn- html-tooltip
+  [pos body]
+  [r3f/html {:position pos :center true :z-index-range [20 1]
+             :pointer-events "none" :style {:pointer-events "none"}}
+   (r/as-element body)])
 
 (defn- stage-lights-and-floor
   []
@@ -353,35 +404,57 @@
                          "shadow-mapSize-width" 1024
                          "shadow-mapSize-height" 1024
                          "shadow-bias" -0.0005}]
-    [:point-light {:position [-5 4.2 3.5] :intensity 1.25 :decay 0
-                   :color "#38bdf8"}]
-    [:point-light {:position [4.5 3.2 -4.5] :intensity 1.15 :decay 0
-                   :color "#a78bfa"}]
-    [:mesh {:rotation [(- m/half-pi) 0 0] :position [0 -0.008 0]
-            :receive-shadow true}
-     [:plane-geometry {:args [8.8 8.8]}]
+    [:point-light {:position [-5 4.2 3.5] :intensity 1.25 :decay 0 :color "#38bdf8"}]
+    [:point-light {:position [4.5 3.2 -4.5] :intensity 1.15 :decay 0 :color "#a78bfa"}]
+    [:mesh {:rotation [(- m/half-pi) 0 0] :position [0 -0.008 0] :receive-shadow true}
+     [:plane-geometry {:args [10.4 10.4]}]
      [:mesh-standard-material {:color "#0b1220" :roughness 0.92}]]
-    [:grid-helper {:args [8.6 16 "#334155" "#1e293b"]
-                   :position [0 -0.002 0]}]]))
+    [:grid-helper {:args [10.2 18 "#334155" "#1e293b"] :position [0 -0.002 0]}]]))
+
+(defn- toggle-pin!
+  [set-pin! key-fn val]
+  (set-pin! #(when-not (= (key-fn %) (key-fn val)) val)))
+
+(defn- rig-tooltips
+  [atok pin acell pc spec]
+  [:<>
+   (when atok
+     [html-tooltip
+      [(:token/x atok)
+       (+ (:token/y atok) (* 0.5 (:token/height atok)) 0.45)
+       (:token/z atok)]
+      (tooltip-body atok spec (some? pin))])
+   (when acell
+     [html-tooltip [(:cell/x acell) 1.65 (:cell/z acell)]
+      (cell-tooltip-body acell spec (some? pc))])])
+
+(defn- rig-field
+  [spec paused? aid set-hov! set-pin!]
+  (if (= (:agg/render-mode spec) :gpu-points)
+    [l12-pc/point-cloud-field {:spec spec :paused? paused?}]
+    [:f> unit-token-instanced-field
+     {:spec spec :paused? paused? :active-id aid
+      :on-hover set-hov! :on-out #(set-hov! nil)
+      :on-pin (fn [id] (set-pin! #(if (= % id) nil id)))}]))
 
 (defn- aggregation-rig
   [{:keys [spec paused?]}]
   (let [[hov set-hov!] (react/useState nil)
         [pin set-pin!] (react/useState nil)
+        [hc set-hc!] (react/useState nil)
+        [pc set-pc!] (react/useState nil)
+        gpu? (= (:agg/render-mode spec) :gpu-points)
         tokens (:agg/tokens spec)
-        active-id (let [cand (or pin hov)]
-                    (when (and (number? cand) (< cand (count tokens))) cand))
-        active-tok (when (some? active-id) (nth tokens active-id nil))]
+        aid (let [c (or pin hov)]
+              (when (and (not gpu?) (number? c) (< c (count tokens))) c))]
     [:group
-     [:f> facet-pedestals {:spec spec}]
+     [:f> facet-pedestals
+      {:spec spec :on-hover-cell set-hc! :on-out-cell #(set-hc! nil)
+       :on-pin-cell #(toggle-pin! set-pc! :cell/id %)}]
      [:f> stage-hud-and-headers {:spec spec}]
-     [:f> unit-token-instanced-field
-      {:spec spec :paused? paused? :active-id active-id
-       :on-hover set-hov!
-       :on-out #(set-hov! nil)
-       :on-pin (fn [id] (set-pin! #(if (= % id) nil id)))}]
-     (when active-tok
-       [token-tooltip {:tok active-tok :spec spec :pinned? (some? pin)}])]))
+     (rig-field spec paused? aid set-hov! set-pin!)
+     [rig-tooltips (when (some? aid) (nth tokens aid nil))
+      pin (when gpu? (or pc hc)) pc spec]]))
 
 (defn scene
   "R3F scene component for Lesson 12: Unit Aggregation & Adaptive Facets."

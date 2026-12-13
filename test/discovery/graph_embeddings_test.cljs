@@ -1,0 +1,109 @@
+(ns discovery.graph-embeddings-test
+  "Unit & property tests for discovery.graph (EG2G codec, sphere projection,
+   cosine filter, ego subgraphs, force layout) and Lesson 13 scene specs."
+  (:require [cljs.test :refer [deftest is testing]]
+            [discovery.catalog :as catalog]
+            [discovery.graph :as graph]
+            [discovery.lessons.data.l13-graph-embeddings :as d13]
+            [discovery.lessons.solutions :as solutions]
+            [discovery.state :as state]))
+
+(defn- approx=
+  ([a b] (approx= a b 1e-3))
+  ([a b eps] (<= (js/Math.abs (- (double a) (double b))) eps)))
+
+(defn- next-rng
+  [s]
+  (let [n (mod (+ (* 1664525 s) 1013904223) 4294967296)]
+    [n (/ n 4294967296.0)]))
+
+(defn- gen-random-graph
+  [seed idx]
+  (let [n (+ 6 (* 3 (mod idx 7)))
+        [s1 u1] (next-rng seed)
+        [coords s2] (loop [i 0 s s1 out []]
+                      (if (>= i n)
+                        [out s]
+                        (let [[sa x] (next-rng s) [sb y] (next-rng sa)
+                              [sc z] (next-rng sb)]
+                          (recur (inc i) sc
+                                 (conj out [(- (* 7.0 x) 3.5)
+                                            (- (* 7.0 y) 3.5)
+                                            (- (* 7.0 z) 3.5)])))))
+        edges (vec (for [i (range (dec n))]
+                     [i (inc i) (+ 0.25 (* 0.7 (mod (+ u1 (* 0.13 i)) 1.0)))]))
+        clu (mapv #(mod % 8) (range n))
+        deg (mapv #(mod (* 31 %) 255) (range n))]
+    [s2 {:manifold-xyz coords :pca-xyz coords :clusters clu
+         :degrees deg :edges edges :n-clusters 8 :coord-scale 4.0}]))
+
+(deftest eg2g-binary-roundtrip-pbt-test
+  (testing "24 randomized graphs round-trip through EG2G encode/decode"
+    (loop [seed 4242 i 0]
+      (when (< i 24)
+        (let [[next-s g] (gen-random-graph seed i)
+              buf (graph/encode-eg2g-buffer g)
+              dec (graph/decode-eg2g-buffer buf)
+              m-xyz (:manifold-xyz dec)]
+          (is (some? dec))
+          (is (= (count (:manifold-xyz g)) (:n-nodes dec)))
+          (is (= (count (:edges g)) (:n-edges dec)))
+          (dotimes [k (count (:manifold-xyz g))]
+            (let [[ox oy oz] (nth (:manifold-xyz g) k) b (* 3 k)]
+              (is (approx= ox (aget m-xyz b) 5e-4))
+              (is (approx= oy (aget m-xyz (+ b 1)) 5e-4))
+              (is (approx= oz (aget m-xyz (+ b 2)) 5e-4))))
+          (is (= (:clusters g) (vec (array-seq (:clusters dec)))))
+          (is (nil? (graph/decode-eg2g-header (js/ArrayBuffer. 8))))
+          (recur next-s (inc i)))))))
+
+(deftest sphere-projection-cosine-filter-and-ego-test
+  (testing "project-to-sphere preserves exact target norm including origin"
+    (let [pts [[0.0 0.0 0.0] [3.0 -4.0 1.2] [-0.2 0.5 0.9]]
+          sph (graph/project-to-sphere pts 3.45)]
+      (doseq [[x y z] sph]
+        (is (approx= 3.45 (js/Math.sqrt (+ (* x x) (* y y) (* z z))) 1e-6)))))
+  (testing "filter-edges is monotonic in min-cosine and respects cluster"
+    (let [edges [[0 1 0.90] [1 2 0.72] [2 3 0.65] [0 3 0.85]]
+          clu [0 0 1 0]
+          e-lo (graph/filter-edges edges 0.60 clu -1)
+          e-hi (graph/filter-edges edges 0.80 clu -1)
+          e-c0 (graph/filter-edges edges 0.60 clu 0)]
+      (is (>= (count e-lo) (count e-hi)))
+      (is (= #{[0 1 0.90] [0 3 0.85]} (set e-hi)))
+      (is (= #{[0 1 0.90] [0 3 0.85]} (set e-c0)))))
+  (testing "adjacency-index and ego-subgraph preserve symmetry"
+    (let [edges [[0 1 0.88] [1 2 0.75] [0 2 0.62]]
+          adj (graph/adjacency-index 3 edges)
+          ego0 (set (map :id (:ego/neighbors (graph/ego-subgraph adj 0))))
+          ego1 (set (map :id (:ego/neighbors (graph/ego-subgraph adj 1))))]
+      (is (contains? ego0 1))
+      (is (contains? ego1 0)))))
+
+(deftest force-layout-and-l13-scene-spec-test
+  (testing "synthetic force layout stays finite and normalized"
+    (doseq [lay [:manifold :pca :sphere]
+            ds [:embeddinggemma-10k :ego-hubs-500 :synthetic-small]]
+      (let [sp (d13/scene-spec {:graph/layout lay :graph/dataset ds})
+            inv (:graph/invariant-check sp)]
+        (is (= lay (:layout inv)))
+        (is (true? (:coords-finite? inv)))
+        (is (true? (:sphere-normalized? inv)))
+        (is (true? (:edges-valid? inv)))
+        (is (true? (:cosines-bounded? inv))))))
+  (testing "catalog entry, hash routing, and all 3 solutions validate cleanly"
+    (is (contains? catalog/valid-ids :13-graph-embeddinggemma2))
+    (is (= :13-graph-embeddinggemma2
+           (state/parse-lesson-hash "#13-graph-embeddinggemma2" catalog/valid-ids)))
+    (is (= :13-graph-embeddinggemma2
+           (state/parse-lesson-hash "#13_graph_embeddinggemma2" catalog/valid-ids)))
+    (is (= 3 (count (get solutions/by-lesson :13-graph-embeddinggemma2))))
+    (doseq [sid [:l13-ex1-manifold-clusters
+                 :l13-ex2-pca-vs-sphere
+                 :l13-ex3-ego-hubs-topology]]
+      (let [sp (d13/scene-spec {:lesson/solution sid})
+            inv (:graph/invariant-check sp)]
+        (is (every? true? (vals (select-keys inv [:coords-finite?
+                                                  :sphere-normalized?
+                                                  :edges-valid?
+                                                  :cosines-bounded?]))))))))

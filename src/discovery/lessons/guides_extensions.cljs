@@ -135,48 +135,93 @@
 
    :12-unit-aggregation
    {:polya/summary
-    "Compile individual observations into stacked equal-footprint shape tokens (:disc, :square, :octagon) across multi-dimensional spatial facets, automatically adapting from a Col x Row Grid to size-ranked concentric Radial rings as aggregate volume grows."
+    "Compile discrete observations into stacked equal-footprint shapes (:disc, :square, :octagon) or unstacked radial color clusters inside each cell—scaling cleanly from 180 InstancedMesh coins up to 4,000 and 1,000,000 (1e6) GPU shader points."
     :polya/concepts
-    [{:concept/term "Single-Draw-Call InstancedMesh"
-      :concept/analogy "One Stamp, 180 Painted Bricks on the GPU"
-      :concept/detail "Instead of mounting 180 React Mesh nodes, [:instanced-mesh] uploads one shared Geometry (Disc, Square, or Octagon) and updates 180 lightweight transformation matrices inside a Float32Array in one GPU draw call."}
-     {:concept/term "Per-Instance Matrix & Color Attribute"
-      :concept/analogy "Stretching Y-Thickness & Painting Categorical Bands"
-      :concept/detail "Each unit shape has unit height 1.0 and equal ~0.23 u^2 footprint. Matrix scaling sets token thickness h along Y without touching X/Z size, while r3f/set-instance-hex-color! writes an sRGB hex color per observation into instanceColor."}
-     {:concept/term "Prefix-Sum Vertical Stacking"
-      :concept/analogy "Stacking Coin Rolls Bottom-to-Top Without Gaps or Overlap"
-      :concept/detail "Observations inside each spatial cell sort by :agg/color-dim and accumulate vertical heights y-min -> y-max + gap via a pure prefix-sum loop. Every single token retains its identity while its stack visibly builds the cell sum."}
-     {:concept/term "Multi-Dimensional Spatial Sum & Marginal Collapse"
-      :concept/analogy "Cross-Tabulating Any Two Dimensions or Collapsing One"
-      :concept/detail "group-observations bins items by (:agg/facet-col, :agg/facet-row), supporting :none to sum marginally across columns/rows (e.g. summing all quarters & regions into 4 sector towers)."}
+    [{:concept/term "Single-Draw-Call InstancedMesh vs. 1e6 GPU Points"
+      :concept/analogy "From 180 Sculpted Coins to One Million Shader Fireflies"
+      :concept/detail "Up to 180 individual items render as full lit 3D meshes via [:instanced-mesh]; at 4,000 and 1,000,000 (1e6) points, static plastic-sequence BufferAttributes pair with 64 uSegBox[64] uniforms in a custom SDF ShaderMaterial so all 1M points morph at 60fps in 1 draw call."}
+     {:concept/term "Unstacked Radial Color Dispersion (Center = Max)"
+      :concept/analogy "Keeping Colors Separate Inside Every Cell Crown"
+      :concept/detail "In :radial-cluster mode, colors never mix in one vertical column: the largest color stack stands at the exact cell center [cx cz] while sibling colors orbit cleanly around it, maintaining :center-is-max? and :same-color-stacks?."}
+     {:concept/term "Hamilton Apportionment for High-Scale Conservation"
+      :concept/analogy "Zero Floating-Point Leak at 4,000 and 1,000,000 Points"
+      :concept/detail "discovery.aggregation-scale distributes exact integer counts across 192 joint categorical buckets using largest-remainder apportionment so sum(counts) === 4,000 or 1,000,000 identically without allocating 1M EDN maps."}
+     {:concept/term "Prefix-Sum Vertical Stacking & Marginal Collapse"
+      :concept/analogy "Cross-Tabulating Any Two Dimensions or Collapsing via :none"
+      :concept/detail "Observations sort stably and accumulate y-min -> y-max + gap along +Y, while setting Column or Row facet to :none sums marginally into fewer, height-bounded towers."}
      {:concept/term "Adaptive Grid vs. Size-Ranked Radial Faceting"
-      :concept/analogy "Matrix Table for Small Totals -> Concentric Crown for Scale"
-      :concept/detail "In :auto layout, totals <= 120 MWh stay in an aligned Col x Row grid; once total size crosses 120 MWh (or >= 17 occupied cells), place-radial-cells promotes top-sum stacks onto an inner crown and smaller stacks onto an outer ring."}
-     {:concept/term "GPU Instance Raycasting (event.instanceId)"
-      :concept/analogy "Picking One Individual Coin Out of 180 via Index"
-      :concept/detail "Three.js raycaster writes the hit index into event.instanceId. Invalidating boundingSphere after Grid <-> Radial morphs ensures hovering or clicking any stacked shape pinpoints both the individual unit and its cell aggregate."}]
+      :concept/analogy "Matrix Table -> Concentric Size-Ranked Rings Past Threshold"
+      :concept/detail "In :auto layout, totals <= 120 MWh stay on an aligned Col x Row grid; past threshold (including 4k and 1e6 tiers), top cell sums claim the inner crown and remaining facets spread around outer rings."}]
     :polya/understand
-    ["Unknown: How can we inspect individual multi-dimensional observations while simultaneously seeing spatial sums across facets, sorting color bands, and smoothly adapting between Grid and Radial layouts in one WebGL draw call?"
-     "Given: Up to 180 deterministic microgrid deployment records (:region, :sector, :quarter, :tier, :obs/units MWh), shape (:disc | :square | :octagon), :agg/facet-col, :agg/facet-row, :agg/color-dim, :agg/metric (:sum | :count), :agg/layout-mode (:auto | :grid | :radial), and :agg/sort-by-color?."
-     "Condition: Sum and count are strictly conserved across every split/merge, tokens in a stack never intersect (y-min(k) > y-max(k-1)), occupied cell pads maintain pairwise separation >= 1.35 * shape-diameter, and Mesh transforms damp via Float32Array at 60fps."]
+    ["Unknown: How can we support both mixed stacks and unstacked center-max radial color clusters inside each cell, and scale seamlessly from 180 coins to 4,000 and 1,000,000 (1e6) WebGL observations?"
+     "Given: :agg/shape, :agg/stack-mode (:stacked | :radial-cluster), :agg/scale-tier (:unit-180 | :dense-4k | :mega-1m), Col/Row/Color dims, :agg/metric, and :agg/layout-mode."
+     "Condition: Exact count/sum conservation at 180, 4,000, and 1,000,000 points; :center-is-max? and :same-color-stacks? in :radial-cluster; uniform buffer vectors <= 72 so every WebGL shader compiles cleanly."]
     :polya/plan
-    ["Implement pure shape descriptors, group-observations, prefix-sum stack-cell-tokens, Grid/Radial placers, and check-invariants in discovery.aggregation."
-     "Provide 180 multi-dimensional observations, sRGB dimension palettes, and 3 clickable exercise presets in discovery.lessons.data.l12-unit-aggregation."
-     "Render one keyed [:instanced-mesh] with zero-alloc Float32Array damping, Grid/Radial pedestals, concentric polar guide rings, live CanvasTexture HUD/axis legends, and instanceId tooltips in scenes/l12_unit_aggregation.cljs."]
+    ["Extend discovery.aggregation with :radial-cluster sub-stack offsets and invariants, and build discovery.aggregation-scale using Hamilton-apportioned <= 64 segment descriptors."
+     "Render 180 coins with stride-5 InstancedMesh (damping footprint scale 1.0 <-> 0.50) and render 4,000 / 1,000,000 points via custom GLSL SDF ShaderMaterial in l12_point_cloud.cljs."]
     :polya/carry-out
     {:explanation
-     "Pure compilation turns discrete records into stacked token coordinates and invariants, while useFrame smoothly damps each token between Grid and Radial cells."
+     "Pure compilation selects either exact unit tokens or <= 64 GPU segment boxes; the vertex shader positions every point using only 64 damped uSegBox uniforms."
      :code
-     "(agg/compile-aggregation obs\n  {:shape :octagon :col-dim :region :row-dim :sector\n   :color-dim :tier :metric :sum :layout-mode :auto})\n;; One draw call renders all tokens with per-instance color:\n[:instanced-mesh {:args [nil nil max-observations]\n                  :on-click #(pin! (j/get % :instanceId))}\n (unit-shape-geometry shape)\n [:mesh-standard-material {:roughness 0.28 :metalness 0.20}]]"
+     ";; Shader places 1,000,000 points using static offsets + 64 damped boxes:\nvec4 box = uSegBox[int(clamp(floor(aSegCol.x + 0.5), 0.0, 63.0))];\nvec3 worldPos = vec3(box.x + ox, box.y + position.x * box.w, box.z + oz);"
      :cljs-note
-     "Omit :color on [:mesh-standard-material] when using per-instance instanceColor (white default multiplies cleanly), call (.set scratch hex) for sRGB->linear conversion, and invalidate inst.boundingSphere after morphing so raycasting matches new positions."}
+     "Keep custom vertex uniforms compact (uSegBox[64] + uPalette[4] + scalars = 72 vectors < 128 WebGL limit), pass normalized=false on Uint8 BufferAttribute so segment IDs reach GLSL unscaled, and update pedestal hitboxes for 4k/1e6 tooltips."}
     :polya/look-back
-    ["Rich Hickey lens: Keeping grouping, prefix-sum stacking, and Grid/Radial spatial placement in pure discovery.aggregation lets property tests verify conservation, height bounds, and non-overlap over randomized specs without mounting WebGL."
-     "Spatial intuition: Unit charts bridge micro and macro—hovering a single coin still reveals MG-42's exact MWh contribution while stack height encodes cell total and Radial mode pulls outliers to the center."]
+    ["Rich Hickey lens: Splitting pure statistical segment compilation (aggregation-scale) from BufferAttribute/GLSL mechanics lets Node tests verify 1,000,000-point conservation and center-max invariants in < 1 ms."]
     :polya/exercises
     [{:title "Octagon Stacks & 3-Dim Sum (Region x Sector x Tier)"
-      :prompt "Switch shape to :octagon, grid facets to Region x Sector across 96 observations, and color by :tier to inspect summed MWh totals by tier band."}
+      :prompt "Switch shape to :octagon across Region x Sector (96 obs) colored by :tier."}
      {:title "Cross the 120 MWh Threshold into Auto Radial Facets"
-      :prompt "Keep :agg/layout-mode on :auto, switch shape to :square, and raise observations to 168 (> 120 MWh) so stacks morph automatically into size-ranked concentric radial rings."}
+      :prompt "Raise sample size to 168 with Squares in :auto layout to watch size-ranked concentric radial rings form."}
      {:title "Marginal Collapse Across Dimensions"
-      :prompt "Set Row Facet to :none (:all), Col Facet to :sector, Color to :region, Metric to :count, and Layout to :radial to collapse 120 units into four marginal sector towers."}]}})
+      :prompt "Collapse Row Facet to :none across Sectors colored by :region (120 obs) in Radial mode."}
+     {:title "Unstacked Radial Color Dispersion (Center = Max)"
+      :prompt "Switch Group/Stack Mode to :radial-cluster so the largest color tower stands at cell center with other colors radially next to it."}
+     {:title "4,000 Observations as Radial Octagon Clusters"
+      :prompt "Select :dense-4k (4,000 pts) with Octagon + :radial-cluster in Radial layout to inspect high-density facets."}
+     {:title "1,000,000 (1e6) Observations in 1 WebGL Points Draw Call"
+      :prompt "Activate :mega-1m (1,000,000 pts) in :radial-cluster to render one million SDF-clipped unit points at 60fps."}]}
+
+   :13-graph-embeddinggemma2
+   {:polya/summary
+    "Visualize a real 10,097-node, 26,000-edge k-NN cosine similarity graph built from google/embeddinggemma-2 (768-d) embeddings across interactive 3D Semantic Manifold, Exact 3D PCA, and normalized Cosine Sphere projections."
+    :polya/concepts
+    [{:concept/term "Graph as Data + Quantized EG2G Binary Stream"
+      :concept/analogy "Typed Matrices Over Bloated JSON Node Maps"
+      :concept/detail "Instead of parsing 10,097 nested CLJS maps on boot, a 291 KB little-endian DataView stream packs quantized Manifold + PCA int16 coordinates, Spherical K-Means topic IDs, and 26,000 k-NN cosine edges ready for GPU upload."}
+     {:concept/term "2-Draw-Call WebGL Graph (Points + LineSegments)"
+      :concept/analogy "Constellations Drawn with Two GPU Pens"
+      :concept/detail "All 10,097 nodes draw inside a single THREE.Points pass with circular anti-aliased SDF shaders, and all 26,000 undirected edges draw inside a single THREE.LineSegments pass filtered on the GPU by uMinCos and uActiveCluster."}
+     {:concept/term "EmbeddingGemma 2 (768-d Hypersphere) -> 3D Projections"
+      :concept/analogy "Preserving Local Neighbors vs. Linear Variance"
+      :concept/detail "google/embeddinggemma-2 encodes LoTTE StackExchange questions onto L2-normalized 768-d unit vectors. Spectral + UMAP Manifold preserves 27.0% of 10-NN neighborhoods vs. 4.1% for linear 3D PCA (7.8% variance)."}
+     {:concept/term "Zero-Upload GPU Morphing & Raycast Synchronization"
+      :concept/analogy "Animating uMorph = 0 -> 1 While Keeping Three.js Picking Exact"
+      :concept/detail "Vertex shaders interpolate mix(aFrom, position, uMorph) cleanly across layouts while Three.js Points raycasting reads target position after computeBoundingSphere and threshold tuning (0.18)."}
+     {:concept/term "1-Hop Ego Subgraph Overlay"
+      :concept/analogy "Shining a Flashlight on One Question's Semantic Neighbors"
+      :concept/detail "Hovering or pinning any point reads e.index, slices up to 12 top cosine neighbors from pre-indexed adjacency, and draws golden 1-hop ego edges plus the question text in .viz3d-tooltip."}]
+    :polya/understand
+    ["Unknown: How can we render and interact with an O(10k) real neural embedding graph in 3D at 60fps—morphing cleanly across Manifold, PCA, and Sphere layouts with instant edge threshold & cluster filtering?"
+     "Given: Real google/embeddinggemma-2 embeddings for 10,097 LoTTE StackExchange forum questions (768-d), 8 Spherical K-Means topics, and 26,000 undirected k-NN edges + cosine weights in binary EG2G + metadata JSON."
+     "Condition: Binary decode via DataView with pure graph invariants verified in Node, GPU vertex morphing via mix(aFrom, position, uMorph), raycast picking aligned via computeBoundingSphere, and full GPU disposal."]
+    :polya/plan
+    ["Implement pure 3D normalization, sphere projection, cosine filtering, adjacency indexing, ego subgraphs, force layout, and DataView codec in discovery.graph."
+     "Export real EG2G binary + metadata from astr010/lotte-pooled-dev-embeddinggemma2 (MIT) and provide synthetic 64-node force-layout fallback in l13_graph_embeddings.cljs."
+     "Render 10,097 nodes + 26,000 edges in 2 primary WebGL draw calls via l13_graph_shaders.cljs, plus 1-hop ego lines and CanvasTexture HUD."]
+    :polya/carry-out
+    {:explanation
+     "Both Nodes and Edges carry aFrom and target position attributes; switching layouts updates target coordinates once and damps scalar uniform uMorph cleanly at 60fps."
+     :code
+     ";; discovery.lessons.scenes.l13-graph-shaders (Node & Edge vertex blend):\nvec3 p = mix(aFrom, position, uMorph);\n// Edge discard by minimum cosine similarity on GPU:\nif (cosW < uMinCos) { vAlpha = 0.0; }"
+     :cljs-note
+     "Always pass little-endian true to DataView (.getInt16 dv off true), recomputeBoundingSphere when position updates so Three.js Points raycaster tracks morphed nodes, and dispose all geometries/shaders via r3f/use-dispose!."}
+    :polya/look-back
+    ["Rich Hickey lens: Keeping pure graph math (cosine filters, sphere projection, ego subgraphs, EG2G codec) strictly separated from ShaderMaterial buffers lets Node property tests validate topology and codecs deterministically without WebGL."]
+    :polya/exercises
+    [{:title "Explore 10,097 Real EmbeddingGemma 2 Clusters in 3D"
+      :prompt "Inspect the 8 StackExchange semantic galaxies on the 3D Manifold with cosine threshold 0.76 and hover nodes to read real questions."}
+     {:title "Morph 3D PCA to Normalized Cosine Sphere (Stats & ML)"
+      :prompt "Isolate Stats & ML (:c4) on the 3.45u Cosine Sphere to see angular proximity without radial magnitude spread."}
+     {:title "Inspect Top-500 Semantic Hubs & 1-Hop Ego Subgraph"
+      :prompt "Switch Dataset View to Top Hubs (500) to inspect high-degree hub topology and its golden 1-hop nearest semantic neighbors."}]}})
