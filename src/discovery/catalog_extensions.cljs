@@ -1,0 +1,168 @@
+(ns discovery.catalog-extensions
+  "Extension lesson descriptors (09+) kept in a separate namespace so every
+   catalog file stays well under the 500-line AST limit."
+  (:require [discovery.lessons.data.l09-webgl-flex :as d09]
+            [discovery.lessons.data.l10-textures-shaders :as d10]
+            [discovery.lessons.data.l11-dataviz-gapminder :as d11]
+            [discovery.lessons.guides :as guides]
+            [discovery.lessons.scenes.l09-webgl-flex :as s09]
+            [discovery.lessons.scenes.l10-textures-shaders :as s10]
+            [discovery.lessons.scenes.l11-dataviz-gapminder :as s11]
+            [discovery.lessons.solutions :as solutions]))
+
+(def extension-lessons
+  "Ordered vector of extension lesson maps appended to catalog/lessons."
+  [{:lesson/id :09-webgl-flex-html
+    :lesson/number "09"
+    :lesson/title "WebGL Flexbox & 3D HTML Layout"
+    :lesson/level "Extension"
+    :lesson/concept
+    (str "Compare pure WebGL Flexbox meshes, projected 3D DOM Flexbox "
+         "(<Html transform>), and HTML-in-Canvas WebGL shader textures.")
+    :lesson/camera {:position [0 1.4 9.6] :fov 48}
+    :lesson/target [0 0.15 0]
+    :lesson/background "#080d18"
+    :lesson/aria-description
+    (str "Interactive 3D stage comparing extruded pure WebGL Flexbox, "
+         "projected HTML CSS Flexbox, and HTML-in-Canvas WebGL shader cards.")
+    :lesson/defaults d09/defaults
+    :lesson/controls
+    [{:control/key :flex/render-mode :control/label "Render Mode"
+      :control/type :choice
+      :control/options [{:value :compare :label "Compare Both"}
+                        {:value :webgl :label "WebGL Only"}
+                        {:value :html :label "3D <Html> Only"}
+                        {:value :html-in-canvas :label "HTML-in-Canvas"}]}
+     {:control/key :flex/preset :control/label "Card Preset"
+      :control/type :choice
+      :control/options [{:value :balanced :label "Balanced (Slack)"}
+                        {:value :hero-split :label "Hero 2:1:1"}]}
+     {:control/key :flex/direction :control/label "flex-direction"
+      :control/type :choice
+      :control/options [{:value :row :label "Row"}
+                        {:value :column :label "Column"}]}
+     {:control/key :flex/justify :control/label "justify-content"
+      :control/type :choice
+      :control/options [{:value :flex-start :label "Start"}
+                        {:value :center :label "Center"}
+                        {:value :space-between :label "Between"}
+                        {:value :space-around :label "Around"}
+                        {:value :space-evenly :label "Evenly"}]}
+     {:control/key :flex/align :control/label "align-items"
+      :control/type :choice
+      :control/options [{:value :stretch :label "Stretch"}
+                        {:value :flex-start :label "Start"}
+                        {:value :center :label "Center"}
+                        {:value :flex-end :label "End"}]}
+     {:control/key :flex/gap :control/label "Flex Gap" :control/type :range
+      :control/min 0.04 :control/max 0.40 :control/step 0.04 :control/unit " u"}
+     {:control/key :flex/card-depth :control/label "WebGL Extrusion Depth"
+      :control/type :range :control/min 0.04 :control/max 0.42
+      :control/step 0.02 :control/unit " u"}
+     {:control/key :flex/tilt-deg :control/label "Board Tilt Angle"
+      :control/type :range :control/min -35 :control/max 35
+      :control/step 1 :control/unit "°"}]
+    :lesson/data-fn d09/scene-spec
+    :lesson/scene s09/scene
+    :lesson/guide (get guides/guides :09-webgl-flex-html)
+    :lesson/solutions (get solutions/by-lesson :09-webgl-flex-html)}
+
+   {:lesson/id :10-textures-shaders-globe
+    :lesson/number "10"
+    :lesson/title "Textures, Shaders & The Living Globe"
+    :lesson/level "Extension"
+    :lesson/concept
+    (str "Natural Earth TopoJSON borders & continents, multi-map PBR UV "
+         "textures (Albedo, Bump, Roughness, Clouds), and custom GLSL shaders.")
+    :lesson/camera {:position [0 0.85 5.1] :fov 44}
+    :lesson/target [0 0 0]
+    :lesson/background "#040814"
+    :lesson/aria-description
+    (str "Interactive 3D Globe rendering Natural Earth TopoJSON continents and "
+         "borders over multi-map PBR textures and four custom GLSL shaders.")
+    :lesson/defaults d10/defaults
+    :lesson/controls
+    [{:control/key :globe/shader-mode :control/label "Surface Shader / Mode"
+      :control/type :choice
+      :control/options [{:value :textured-pbr :label "Textured Globe"}
+                        {:value :vertex-waves :label "Vertex Waves"}
+                        {:value :fresnel-holo :label "Fresnel Hologram"}
+                        {:value :procedural-noise :label "3D Noise Heatmap"}
+                        {:value :toon-cel :label "Toon / Cel"}]}
+     {:control/key :globe/map-source :control/label "Globe Map Source"
+      :control/type :choice
+      :control/options [{:value :topojson :label "Earth (TopoJSON)"}
+                        {:value :procedural :label "Procedural"}]}
+     {:control/key :globe/show-topojson? :control/label "TopoJSON Borders"
+      :control/type :toggle}
+     {:control/key :globe/show-atmosphere? :control/label "Atmosphere Shader"
+      :control/type :toggle}
+     {:control/key :globe/show-clouds? :control/label "Cloud Texture Layer"
+      :control/type :toggle}
+     {:control/key :globe/show-uv-grid? :control/label "UV Lat/Lon Grid"
+      :control/type :toggle}
+     {:control/key :globe/bump-scale :control/label "Mountain Bump"
+      :control/type :range
+      :control/min 0.0 :control/max 0.18 :control/step 0.02}
+     {:control/key :globe/wave-amp :control/label "Wave Displacement"
+      :control/type :range
+      :control/min 0.0 :control/max 0.26 :control/step 0.02}
+     {:control/key :globe/fresnel-power :control/label "Fresnel Rim Power"
+      :control/type :range :control/min 1.2 :control/max 5.0 :control/step 0.2}
+     {:control/key :globe/spin-speed :control/label "Spin Speed"
+      :control/type :range :control/min 0.0 :control/max 1.5
+      :control/step 0.1 :control/unit "×"}]
+    :lesson/data-fn d10/scene-spec
+    :lesson/scene s10/scene
+    :lesson/guide (get guides/guides :10-textures-shaders-globe)
+    :lesson/solutions (get solutions/by-lesson :10-textures-shaders-globe)}
+
+   {:lesson/id :11-dataviz-vega-gapminder
+    :lesson/number "11"
+    :lesson/title "3D Data Visualization: Vega-Lite & Gapminder"
+    :lesson/level "Extension"
+    :lesson/concept
+    (str "Pure ClojureScript Vega-Lite-3D grammar compiling 1952–2024 "
+         "Gapminder metrics into 3D marks, log/cbrt scales, trails & tooltips.")
+    :lesson/camera {:position [5.2 3.2 7.2] :fov 45}
+    :lesson/target [0 -0.1 0]
+    :lesson/background "#060b16"
+    :lesson/aria-description
+    (str "Interactive 3D Vega-Lite Gapminder timeline plotting 24 countries "
+         "from 1952 to 2024 across log GDP, life expectancy, fertility/region, "
+         "and population with trails, drop-stems, and hover country tooltips.")
+    :lesson/defaults d11/defaults
+    :lesson/controls
+    [{:control/key :viz/year :control/label "Timeline Year"
+      :control/type :range :control/min 1952 :control/max 2024 :control/step 1}
+     {:control/key :viz/auto-play? :control/label "Auto-Play Timeline"
+      :control/type :toggle}
+     {:control/key :viz/play-speed :control/label "Playback Speed"
+      :control/type :range :control/min 0.2 :control/max 3.0
+      :control/step 0.2 :control/unit "×"}
+     {:control/key :viz/mark :control/label "3D Mark Type"
+      :control/type :choice
+      :control/options [{:value :sphere :label "Bubbles"}
+                        {:value :bar :label "3D Bars"}
+                        {:value :pin :label "Lollipops"}]}
+     {:control/key :viz/z-encoding :control/label "Z-Axis Encoding"
+      :control/type :choice
+      :control/options [{:value :fertility :label "Fertility (Z)"}
+                        {:value :region :label "Region Lanes"}
+                        {:value :flat-2d :label "Flat 2D"}]}
+     {:control/key :viz/show-trails? :control/label "3D Country Trails"
+      :control/type :toggle}
+     {:control/key :viz/show-stems? :control/label "Depth Drop-Stems"
+      :control/type :toggle}
+     {:control/key :viz/region-filter :control/label "Region Filter"
+      :control/type :choice
+      :control/options [{:value :all :label "All"}
+                        {:value :europe :label "Europe"}
+                        {:value :americas :label "Americas"}
+                        {:value :asia :label "Asia"}
+                        {:value :africa :label "Africa"}
+                        {:value :oceania :label "Oceania"}]}]
+    :lesson/data-fn d11/scene-spec
+    :lesson/scene s11/scene
+    :lesson/guide (get guides/guides :11-dataviz-vega-gapminder)
+    :lesson/solutions (get solutions/by-lesson :11-dataviz-vega-gapminder)}])

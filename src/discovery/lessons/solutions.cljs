@@ -1,9 +1,10 @@
 (ns discovery.lessons.solutions
-  "Pure ClojureScript exercise solutions and live parameter presets for all 8
-   discovery lessons. Zero Three.js, React, Reagent, r3f, or DOM imports.")
+  "Pure ClojureScript exercise solutions and live parameter presets across all
+   lessons. Zero Three.js, React, Reagent, r3f, or DOM imports."
+  (:require [discovery.lessons.solutions-extensions :as ext-solutions]))
 
-(def by-lesson
-  "Ordered vector of exercise solutions keyed by :lesson/id."
+(def ^:private core-by-lesson
+  "Ordered vector of core exercise solutions keyed by :lesson/id."
   {:01-minimal-stage
    [{:solution/id :l01-ex1-dodecahedron
      :solution/lesson-id :01-minimal-stage
@@ -419,52 +420,11 @@
           "                 0.0)]\n"
           "     (m/clamp (+ base flare) 0.35 1.55))))")
      :solution/params {:pavilion/ring-count 14
-                       :pavilion/speed 1.1}}]
+                       :pavilion/speed 1.1}}]})
 
-   :09-webgl-flex-html
-   [{:solution/id :l09-ex1-hero-flex-grow
-     :solution/lesson-id :09-webgl-flex-html
-     :solution/exercise-index 0
-     :solution/title "Activate Hero 2:1:1 flex-grow split"
-     :solution/summary
-     (str "Switching to :hero-split sets flex-grow 2:1:1 across both the pure "
-          "CLJS flexbox solver and CSS Flexbox, dividing all free main-axis "
-          "space proportionally while preserving container bounds.")
-     :solution/watch-for
-     (str "Primary 2× widens to capture half the free slack across both the "
-          "WebGL meshes and live HTML buttons with zero overflow.")
-     :solution/code
-     (str ";; discovery.lessons.data.l09-webgl-flex/resolve-main-sizes\n"
-          "(mapv (fn [b g] (+ b (* free (/ g total-grow)))) bases grows)\n"
-          ";; CSS equivalent emitted in html-board-spec:\n"
-          "{:flex \"2 1 50px\"} {:flex \"1 1 50px\"} {:flex \"1 1 50px\"}")
-     :solution/params {:flex/render-mode :compare
-                       :flex/preset :hero-split
-                       :flex/direction :row
-                       :flex/align :stretch}}
-
-    {:solution/id :l09-ex2-extruded-lighting
-     :solution/lesson-id :09-webgl-flex-html
-     :solution/exercise-index 1
-     :solution/title "Extruded 3D depth with grazing rim light"
-     :solution/summary
-     (str "Tilting at 28°, raising depth to 0.36u, and adding a grazing rim "
-          ":point-light reveals why pure WebGL meshes participate in 3D shadows "
-          "and parallax depth while CSS <Html> remains a flat projected plane.")
-     :solution/watch-for
-     (str "WebGL cards extrude sharply in column :space-evenly with amber rim "
-          "highlights and shadows next to the flat projected HTML board.")
-     :solution/code
-     (str ";; discovery.lessons.scenes.l09-webgl-flex\n"
-          "(hiccup/normalize-r3f-tree\n"
-          " [:point-light {:position [-4.4 2.2 2.4] :intensity 2.4\n"
-          "                :decay 0 :color \"#f59e0b\"}])")
-     :solution/params {:flex/render-mode :compare
-                       :flex/preset :balanced
-                       :flex/direction :column
-                       :flex/justify :space-evenly
-                       :flex/card-depth 0.36
-                       :flex/tilt-deg 28}}]})
+(def by-lesson
+  "Combined exercise solutions across core and extension lessons."
+  (merge core-by-lesson ext-solutions/by-lesson))
 
 (def by-id
   "Lookup map from :solution/id keyword to full solution map."

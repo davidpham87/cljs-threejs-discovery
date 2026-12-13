@@ -1,8 +1,10 @@
 (ns discovery.lessons.guides
-  "Pure ClojureScript Pólya pedagogical guides for all 8 discovery lessons.
-   Zero Three.js, React, Reagent, or DOM imports.")
+  "Pure ClojureScript Pólya pedagogical guides for core lessons (01-08),
+   merging extension guides from discovery.lessons.guides-extensions.
+   Zero Three.js, React, Reagent, or DOM imports."
+  (:require [discovery.lessons.guides-extensions :as ext-guides]))
 
-(def guides
+(def ^:private core-guides
   {:01-minimal-stage
    {:polya/summary
     "Translate declarative Reagent Hiccup into a lit Three.js scene graph inside a persistent WebGL stage, using right-handed Y-up coordinates, adjustable camera FOV, and explicit Three.js r170 lighting modes."
@@ -335,44 +337,8 @@
     [{:title "Create a fourth palette"
       :prompt "Add a :bioluminescent palette map in data/l08_cyber_pavilion.cljs with primary/secondary RGB triples and spotlight hex colors."}
      {:title "Pulse tunnel aperture"
-      :prompt "Use m/smoothstep inside ring-scale to gently widen rings as they pass near the central crystal core."}]}
+      :prompt "Use m/smoothstep inside ring-scale to gently widen rings as they pass near the central crystal core."}]}})
 
-   :09-webgl-flex-html
-   {:polya/summary
-    "Render Flexbox UI layouts in 3D space two ways: pure ClojureScript Flexbox math extruded into WebGL meshes, and live DOM CSS Flexbox projected in 3D via @react-three/drei <Html transform>, written with kebab-case R3F tags."
-    :polya/concepts
-    [{:concept/term "WebGL Meshes vs. Projected DOM (<Html>)"
-      :concept/analogy "Sculpted Signs vs. Holographic Browser Glass"
-      :concept/detail "WebGL draws triangles inside <canvas> with real depth, shadows, and CanvasTextures; <Html transform> projects a real HTML/CSS Flexbox container over the canvas with CSS matrix3d() transforms."}
-     {:concept/term "CSS Flexbox (Main & Cross Axis)"
-      :concept/analogy "Tracks & Slack Distribution in 2D"
-      :concept/detail "flex-direction sets the main axis (row horizontal, column vertical). flex-basis, flex-grow, and flex-shrink resolve sizes first, then justify-content and align-items distribute remaining slack."}
-     {:concept/term "Coordinate Flip (Y-Down CSS -> Y-Up Three.js)"
-      :concept/analogy "Flipping the Screen Origin to Center Stage"
-      :concept/detail "CSS places [0, 0] at top-left (+Y down), whereas Three.js centers [0, 0, 0] (+Y up). Pure box-3d-coords translates every card box cleanly into centered 3D space."}
-     {:concept/term "Kebab-Case Hiccup Parser (discovery.hiccup)"
-      :concept/analogy "Pure Compiler Pass Before R3F Renders"
-      :concept/detail "R3F expects camelCase tags like :boxGeometry, while Clojure prefers kebab-case. A tiny recursive pure function normalizes :box-geometry to :boxGeometry while keeping HTML/Reagent tags untouched."}]
-    :polya/understand
-    ["Unknown: How can we lay out interactive UI cards using Flexbox in Three.js—both directly in WebGL and with live HTML/CSS—while keeping scene data 100% pure EDN?"
-     "Given: Container dimensions (3.4 x 2.6u = 340 x 260px at distanceFactor 4), :flex/direction, :flex/justify, :flex/align, :flex/gap, :flex/card-depth, and :flex/preset."
-     "Condition: Both boards share identical geometry-to-pixel ratios, boxes never overflow or overlap, all Three.js scene tags use kebab-case parsed by discovery.hiccup, and CanvasTextures dispose on unmount."]
-    :polya/plan
-    ["Solve CSS Flexbox 1D sizing, overflow shrinking, justify-content, align-items, and Y-up conversion in pure ClojureScript (discovery.lessons.data.l09-webgl-flex)."
-     "Write R3F scenes in idiomatic kebab-case (:box-geometry, :mesh-standard-material) and normalize via hiccup/normalize-r3f-tree."
-     "Render extruded WebGL boxes with CanvasTextures alongside a pixel-matched [r3f/html {:transform true :distance-factor 4}] live interactive CSS Flexbox board."]
-    :polya/carry-out
-    {:explanation
-     "One pure data specification drives both the extruded 3D WebGL geometry and the projected HTML CSS Flexbox container side by side."
-     :code
-     "(hiccup/normalize-r3f-tree\n [:group {:position [x 0.20 0.0]}\n  [:mesh {:cast-shadow true :receive-shadow true}\n   [:box-geometry {:args [width height depth]}]\n   [:mesh-standard-material {:color color :roughness 0.34}]]\n  [r3f/html {:transform true :distance-factor 4 :z-index-range [20 1]}\n   (r/as-element [:f> html-flex-panel {:board html-board}])]])"
-     :cljs-note
-     "Always pass :distance-factor 4 on 3D <Html transform> so 100px = 1.0 world unit (4/400), never set :occlude \"blending\" (which disables OrbitControls pointer events on the canvas), and wrap scene Hiccup in hiccup/normalize-r3f-tree."}
-    :polya/look-back
-    ["Rich Hickey lens: Flex layout math is a pure value-to-value function completely independent of React or Three.js; you can verify every invariant in Node before mounting a single WebGL quad."
-     "Browser trade-offs: @react-three/drei <Html> gives real HTML/CSS Flexbox across every browser today, @react-three/uikit runs Yoga Flexbox directly inside WebGL meshes, and Chromium 157+'s experimental <canvas layoutsubtree> + texElementImage2D uploads live DOM nodes natively to WebGL."]
-    :polya/exercises
-    [{:title "Activate Hero 2:1:1 flex-grow split"
-      :prompt "Switch :flex/preset to :hero-split so cards expand proportionally (grow 2:1:1) to consume remaining main-axis space across both WebGL and HTML boards."}
-     {:title "Extruded 3D depth with grazing rim light"
-      :prompt "Tilt both boards to 28°, thicken cards to 0.36u in :column :space-evenly mode, and add a warm amber rim light that catches true 3D extrusions."}]}})
+(def guides
+  "Combined Pólya guides across core (01-08) and extension (09+) lessons."
+  (merge core-guides ext-guides/extension-guides))

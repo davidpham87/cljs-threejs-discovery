@@ -1,6 +1,6 @@
 # CLJS × Three.js Discovery Studio
 
-An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring nine progressive, 100% procedural 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
+An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring eleven progressive 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
 
 > **Live Demo:** [Live Studio on GitHub Pages](https://davidpham87.github.io/cljs-threejs-discovery/)
 
@@ -45,10 +45,10 @@ This studio was inspired by [`tcoppex/cljs-r3f-projects`](https://github.com/tco
 - **One persistent WebGL stage** instead of tearing down `<Canvas>` contexts between examples.
 - **Zero-allocation 60fps frame loops** via `useRef` + `discovery.r3f` mutators (no `setState` inside `useFrame`, no per-frame `THREE.Color.` or Clojure vector allocations).
 - **Explicit Three.js `r170` host semantics**: `:decay 0` on studio point/spot lights, `THREE/SRGBColorSpace` on procedural textures, and string-key shadow piercing (`"shadow-mapSize-width"`) so Reagent never camelCases nested R3F props.
-- **100% procedural scenes**: custom `THREE.LatheGeometry`, single-draw-call `[:instancedMesh]`, and offscreen `<canvas>` textures—zero external `.glb` or `.png` downloads.
+- **100% procedural & open-data scenes**: custom `THREE.LatheGeometry`, single-draw-call `[:instancedMesh]`, offscreen `<canvas>` textures, quantized Natural Earth TopoJSON borders, and Vega-Lite-3D Gapminder marks.
 
 ### Why Rich Hickey's Principles Elevate CLJS + Three.js
-1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.lessons.data.*`, `discovery.lessons.guides`, `discovery.lessons.solutions`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
+1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.topojson`, `discovery.vegalite3d`, `discovery.lessons.data.*`, `discovery.lessons.guides*`, `discovery.lessons.solutions*`) contain **zero** Three.js, React, Reagent, or DOM imports. Every 3D scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL ever mounts.
 2. **The Epochal Time Model:** Discrete user intent (`!db` studio parameters, pause state, tile selection) lives in immutable state transitions; continuous 60–120 fps rendering runs inside `useFrame` over `useRef` handles with zero VDOM churn.
 3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) are confined to the thin boundary in `src/discovery/r3f.cljs`—respecting WebGL object lifecycles without leaking JS mutation into domain logic.
 
@@ -62,7 +62,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 
 ---
 
-## 9-Lesson Curriculum
+## 11-Lesson Curriculum
 
 | # | Lesson ID | Title | Level | Core Concept & Companion Guide |
 |---|-----------|-------|-------|--------------------------------|
@@ -75,6 +75,8 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 07 | `:07-procedural-instancing` | Procedural Geometry & Instanced Rendering | Advanced | `THREE.LatheGeometry`, 1-draw-call `[:instancedMesh]`, `.dispose()` · [07-procedural-geometry-instancing.md](lessons/07-procedural-geometry-instancing.md) |
 | 08 | `:08-cyber-pavilion` | Capstone: The Neon Cyber-Pavilion | Capstone | `car-show` homage: generalized tunnel, scrolling `CanvasTexture`, dual spots · [08-cyber-pavilion-capstone.md](lessons/08-cyber-pavilion-capstone.md) |
 | 09 | `:09-webgl-flex-html` | WebGL Flexbox & 3D HTML Layout | Extension | Pure CLJS Flexbox meshes vs. 3D `<Html>` CSS Flexbox + kebab Hiccup parser · [09-webgl-flex-and-html.md](lessons/09-webgl-flex-and-html.md) |
+| 10 | `:10-textures-shaders-globe` | Textures, Shaders & The Living Globe | Extension | TopoJSON Earth borders & continents, multi-map PBR UV textures + 4 custom GLSL shaders · [10-textures-shaders-globe.md](lessons/10-textures-shaders-globe.md) |
+| 11 | `:11-dataviz-vega-gapminder` | 3D Data Visualization: Vega-Lite & Gapminder | Extension | Pure CLJS Vega-Lite-3D grammar, log/cbrt scales, 1952–2024 trails, drop-stems & tooltips · [11-dataviz-vega-gapminder.md](lessons/11-dataviz-vega-gapminder.md) |
 
 ---
 
@@ -109,16 +111,21 @@ npm run release
 ├── shadow-cljs.edn              # :app (:browser) and :test (:node-test) builds
 ├── public/
 │   ├── index.html               # Studio HTML shell
-│   └── css/styles.css           # Light/dark CSS Grid layout & controls
+│   ├── css/styles.css           # Light/dark CSS Grid layout, controls & .viz3d-tooltip
+│   └── data/
+│       └── countries-110m.json  # Natural Earth 110m TopoJSON borders & land topology
 ├── lessons/
-│   ├── 01-minimal-stage.md      # Pólya guides 01–09 (companion Markdown notes)
-│   └── ...                      # ... through 09-webgl-flex-and-html.md
+│   ├── 01-minimal-stage.md      # Pólya guides 01–11 (companion Markdown notes)
+│   └── ...                      # ... through 11-dataviz-vega-gapminder.md
 ├── src/discovery/
 │   ├── core.cljs                # Root Reagent mount, hash & motion-reduce sync
-│   ├── catalog.cljs             # 9-lesson registry (specs, controls, cameras)
+│   ├── catalog.cljs             # Core 1–8 lesson registry (joins extensions)
+│   ├── catalog_extensions.cljs  # Extension lesson descriptors (09–11)
 │   ├── hiccup.cljs              # Pure kebab-case Hiccup-to-R3F tag normalizer
 │   ├── math.cljs                # Pure math: clamp, lerp, damp, spherical, hsl
 │   ├── state.cljs               # Pure studio state transitions & hash parser
+│   ├── topojson.cljs            # Pure CLJS TopoJSON delta-arc & sphere XYZ decoder
+│   ├── vegalite3d.cljs          # Pure CLJS Vega-Lite-3D grammar & scale compiler
 │   ├── r3f.cljs                 # Thin R3F boundary (use-dispose!, Html, mutators)
 │   ├── ui/
 │   │   ├── sidebar.cljs         # Accessible lesson navigation list
@@ -126,13 +133,17 @@ npm run release
 │   │   ├── controls.cljs        # Data-driven parameter controls renderer
 │   │   └── guide_panel.cljs     # ARIA tabs: Pólya Guide, Controls, EDN
 │   └── lessons/
-│       ├── guides.cljs          # Pure EDN Pólya guide maps for studio UI
-│       ├── solutions.cljs       # Pure CLJS exercise answers & live presets
-│       ├── data/l01..l09.cljs   # Pure CLJS geometry/kinematics/flex models
-│       └── scenes/l01..l09.cljs # Declarative R3F Hiccup + useFrame scenes
+│       ├── guides.cljs          # Core Pólya guide maps (01–08)
+│       ├── guides_extensions.cljs # Extension Pólya guide maps (09–11)
+│       ├── solutions.cljs       # Core CLJS exercise answers & live presets
+│       ├── solutions_extensions.cljs # Extension exercise solutions (09–11)
+│       ├── data/l01..l11.cljs   # Pure CLJS models + l10 GLSL shaders + l11 Gapminder
+│       └── scenes/l01..l11.cljs # Declarative R3F Hiccup + useFrame scenes
 └── test/discovery/
     ├── core_test.cljs           # Unit tests for discovery.math & state
     ├── lessons_early_test.cljs  # Unit tests for pure lesson data 01–04
     ├── lessons_advanced_test.cljs # Unit tests for pure lesson data 05–08
-    └── hiccup_and_flex_test.cljs  # Property & unit tests for hiccup + l09
+    ├── hiccup_and_flex_test.cljs  # Property & unit tests for hiccup + l09
+    ├── textures_shaders_test.cljs # Property & unit tests for TopoJSON + l10 globe
+    └── dataviz_vega_test.cljs   # Property & unit tests for vegalite3d + l11 Gapminder
 ```

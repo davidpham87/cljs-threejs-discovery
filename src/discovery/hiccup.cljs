@@ -8,7 +8,8 @@
   #{"-geometry" "-material" "-light" "-helper" "-mesh" "-camera"})
 
 (def ^:private r3f-extra-tags
-  #{:instanced-mesh :orbit-controls})
+  #{:instanced-mesh :orbit-controls
+    :line-segments :buffer-geometry :line-basic-material})
 
 (defn kebab->camel-str
   "Converts a kebab-case string into camelCase

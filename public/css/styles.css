@@ -924,6 +924,83 @@
     line-height: 1.15;
   }
 
+  .viz3d-tooltip {
+    box-sizing: border-box;
+    min-inline-size: 11.5rem;
+    max-inline-size: 17rem;
+    padding-block: 0.55rem;
+    padding-inline: 0.7rem;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: var(--radius-md);
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
+    box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.16),
+      0 14px 28px rgba(2, 6, 23, 0.58);
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    pointer-events: none;
+    user-select: none;
+    overflow: clip;
+  }
+
+  .viz3d-tooltip-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-block-end: 0.35rem;
+    padding-block-end: 0.3rem;
+    border-block-end: 1px solid rgba(148, 163, 184, 0.25);
+  }
+
+  .viz3d-tooltip-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+
+  .viz3d-tooltip-region {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #93c5fd;
+  }
+
+  .viz3d-tooltip-stats {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.18rem 0.65rem;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .viz3d-tooltip-stats dt,
+  .viz3d-tooltip-label {
+    margin: 0;
+    color: #cbd5e1;
+  }
+
+  .viz3d-tooltip-stats dd,
+  .viz3d-tooltip-value {
+    margin: 0;
+    text-align: end;
+    font-weight: 600;
+    color: #f8fafc;
+  }
+
+  .viz3d-tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.65rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+
   @media (forced-colors: active) {
     .solution-toggle-btn,
     .flex3d-card {
@@ -945,11 +1022,27 @@
     }
 
     .solution-drawer,
-    .flex3d-board {
+    .flex3d-board,
+    .viz3d-tooltip {
       background-color: Canvas;
+      background-image: none;
       color: CanvasText;
       border-color: CanvasText;
+      box-shadow: none;
       border-inline-start-color: Highlight;
+    }
+
+    .viz3d-tooltip-header {
+      border-block-end-color: CanvasText;
+    }
+
+    .viz3d-tooltip-title,
+    .viz3d-tooltip-region,
+    .viz3d-tooltip-stats dt,
+    .viz3d-tooltip-stats dd,
+    .viz3d-tooltip-label,
+    .viz3d-tooltip-value {
+      color: CanvasText;
     }
   }
 
