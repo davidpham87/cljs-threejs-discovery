@@ -115,6 +115,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Epochal Time Model (State vs. Render Loop):** Separate discrete React atom changes from continuous `60-120 fps` GPU transforms inside `useFrame`.
+- **Delta Time & Tab-Switch Clamping:** Scale velocities by clamped `(min delta 0.05)` so motion stays identical on 60 Hz and 144 Hz monitors.
+- **Zero-Allocation Frame Loops:** Mutate existing Euler handles via `useRef` and `r3f/set-rotation!` with zero per-frame vector or map allocations.
+- **Monotonic Pause & Resume:** Accumulate `elapsed-ref` cleanly so pausing freezes phase without timeline jumps upon resuming.
+
 ---
 
 > **Previous:** [Lesson 02 — Transforms & Scene Graph Hierarchy](02-transforms-and-hierarchy.md) · **Next:** [Lesson 04 — Light, Shadow & PBR Materials](04-lighting-shadows-pbr.md)

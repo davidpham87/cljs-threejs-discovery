@@ -125,6 +125,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **The 3D Rendering Pipeline:** Explain how Scene, Camera, Light, Mesh (Geometry + Material), and WebGL Renderer combine to paint each frame.
+- **Right-Handed Y-Up Coordinates:** Locate objects along `+X` (right), `+Y` (up), and `+Z` (toward the viewer) around origin `[0 0 0]`.
+- **Camera FOV & Projection Matrix:** Predict narrow telephoto (`25 deg`) vs. wide-angle (`85 deg`) lens distortion and sync `cam.fov` without resetting `OrbitControls`.
+- **Data-Driven Hiccup in One Persistent Canvas:** Keep WebGL context alive across parameter changes while driving geometries and light modes from pure EDN.
+
 ---
 
 > **Next:** [Lesson 02 — Transforms & Scene Graph Hierarchy](02-transforms-and-hierarchy.md)

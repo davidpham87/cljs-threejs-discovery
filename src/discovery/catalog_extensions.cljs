@@ -4,10 +4,12 @@
   (:require [discovery.lessons.data.l09-webgl-flex :as d09]
             [discovery.lessons.data.l10-textures-shaders :as d10]
             [discovery.lessons.data.l11-dataviz-gapminder :as d11]
+            [discovery.lessons.data.l12-unit-aggregation :as d12]
             [discovery.lessons.guides :as guides]
             [discovery.lessons.scenes.l09-webgl-flex :as s09]
             [discovery.lessons.scenes.l10-textures-shaders :as s10]
             [discovery.lessons.scenes.l11-dataviz-gapminder :as s11]
+            [discovery.lessons.scenes.l12-unit-aggregation :as s12]
             [discovery.lessons.solutions :as solutions]))
 
 (def extension-lessons
@@ -165,4 +167,65 @@
     :lesson/data-fn d11/scene-spec
     :lesson/scene s11/scene
     :lesson/guide (get guides/guides :11-dataviz-vega-gapminder)
-    :lesson/solutions (get solutions/by-lesson :11-dataviz-vega-gapminder)}])
+    :lesson/solutions (get solutions/by-lesson :11-dataviz-vega-gapminder)}
+
+   {:lesson/id :12-unit-aggregation
+    :lesson/number "12"
+    :lesson/title "Unit Aggregation: Stacked Tokens & Adaptive Facets"
+    :lesson/level "Extension"
+    :lesson/concept
+    (str "Stack equal-footprint unit tokens (Disc, Square, Octagon) into "
+         "multi-dimensional spatial sums that adapt from Grid to size-ranked "
+         "concentric Radial facets.")
+    :lesson/camera {:position [6.6 6.2 8.7] :fov 44}
+    :lesson/target [0 0.85 0]
+    :lesson/background "#060b16"
+    :lesson/aria-description
+    (str "Interactive 3D unit aggregation stage stacking up to 180 Disc, "
+         "Square, or Octagon observations into spatial sums faceted across "
+         "Grid columns/rows or size-ranked concentric Radial rings.")
+    :lesson/defaults d12/defaults
+    :lesson/controls
+    [{:control/key :agg/shape :control/label "Observation Shape"
+      :control/type :choice
+      :control/options [{:value :disc :label "Disc"}
+                        {:value :square :label "Square"}
+                        {:value :octagon :label "Octagon"}]}
+     {:control/key :agg/layout-mode :control/label "Facet Layout"
+      :control/type :choice
+      :control/options [{:value :auto :label "Auto (By Size)"}
+                        {:value :grid :label "Grid (Col×Row)"}
+                        {:value :radial :label "Radial (By Size)"}]}
+     {:control/key :agg/sample-size :control/label "Total Observations"
+      :control/type :range :control/min 24 :control/max 180
+      :control/step 12 :control/unit " obs"}
+     {:control/key :agg/metric :control/label "Stack Height Metric"
+      :control/type :choice
+      :control/options [{:value :sum :label "Weighted Sum (MWh)"}
+                        {:value :count :label "Count (1s)"}]}
+     {:control/key :agg/facet-col :control/label "Column Facet (X)"
+      :control/type :choice
+      :control/options [{:value :region :label "Region"}
+                        {:value :sector :label "Sector"}
+                        {:value :quarter :label "Quarter"}
+                        {:value :tier :label "Tier"}
+                        {:value :none :label "None"}]}
+     {:control/key :agg/facet-row :control/label "Row Facet (Z)"
+      :control/type :choice
+      :control/options [{:value :quarter :label "Quarter"}
+                        {:value :sector :label "Sector"}
+                        {:value :region :label "Region"}
+                        {:value :tier :label "Tier"}
+                        {:value :none :label "None"}]}
+     {:control/key :agg/color-dim :control/label "Token Color Dimension"
+      :control/type :choice
+      :control/options [{:value :sector :label "Sector"}
+                        {:value :region :label "Region"}
+                        {:value :quarter :label "Quarter"}
+                        {:value :tier :label "Tier"}]}
+     {:control/key :agg/sort-by-color? :control/label "Sort Stacks by Color"
+      :control/type :toggle}]
+    :lesson/data-fn d12/scene-spec
+    :lesson/scene s12/scene
+    :lesson/guide (get guides/guides :12-unit-aggregation)
+    :lesson/solutions (get solutions/by-lesson :12-unit-aggregation)}])

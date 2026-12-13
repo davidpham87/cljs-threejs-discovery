@@ -122,6 +122,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Custom `BufferGeometry` & Vertex Normals:** Revolve 2D `[r y]` profiles into `THREE.LatheGeometry`, recompute vertex normals, and enable `THREE/DoubleSide`.
+- **Single-Draw-Call `InstancedMesh`:** Render up to 320 animated shards in 1 GPU draw call using typed `Float32Array` seeds and scratch `Object3D`/`Color`.
+- **Deterministic GPU VRAM Cleanup:** Pair procedural geometries and textures with `r3f/use-dispose!` so GPU buffers never leak across swaps.
+- **Keying Fixed-Capacity Instance Buffers:** Re-mount `[:instancedMesh]` cleanly with `^{:key count}` when total buffer capacity increases.
+
 ---
 
 > **Previous:** [Lesson 06 — Data-Driven 3D Artefacts](06-data-driven-artefacts.md) · **Next:** [Lesson 08 — Capstone: The Neon Cyber-Pavilion](08-cyber-pavilion-capstone.md)

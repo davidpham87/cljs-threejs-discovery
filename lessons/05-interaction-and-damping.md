@@ -120,6 +120,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Screen-to-3D Pointer Raycasting:** Explain how Three.js casts a camera ray through 2D mouse pixels to detect clicked and hovered meshes.
+- **Occlusion Control via `.stopPropagation`:** Halt raycast bubbling at the frontmost intersected mesh so occluded meshes behind it do not trigger.
+- **Exponential Frame-Rate Damping (`m/damp`):** Smoothly converge positions and scales with `lerp(cur, target, 1 - exp(-lambda * dt))` without spring libraries.
+- **Ref-Safe Component Composition:** Keep animated transforms off Hiccup props on the inner mesh so React state toggles never snap animated tiles back.
+
 ---
 
 > **Previous:** [Lesson 04 — Light, Shadow & PBR Materials](04-lighting-shadows-pbr.md) · **Next:** [Lesson 06 — Data-Driven 3D Artefacts](06-data-driven-artefacts.md)

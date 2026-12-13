@@ -116,6 +116,15 @@
 
      </details>
 
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Translation, Rotation & Scale in Radians:** Convert degree sliders once via `deg->rad` and apply Euler angles following Three.js right-hand rotation conventions.
+- **Nested `[:group]` Transform Hierarchies:** Compose parent/child `[:group]` nodes so planetary orbit, radial offset, axial tilt, and moons propagate cleanly.
+- **Local Origin Pivots vs. World Motion:** Create orbital motion by offsetting a mesh inside a rotating parent group instead of computing world trig manually.
+- **PointLight vs. Emissive Self-Glow:** Distinguish lights that illuminate neighbors (`:pointLight`) from material `:emissive` surfaces like the Sun.
+
 ---
 
 > **Previous:** [Lesson 01 — The Minimal Stage](01-minimal-stage.md) · **Next:** [Lesson 03 — Time & Motion](03-time-and-motion.md)

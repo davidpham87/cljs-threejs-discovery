@@ -146,3 +146,14 @@ zero-allocation `60 FPS` WebGL updates.
    `:asia` at year `2024` with `:viz/mark :bar` and `:viz/z-encoding :region` to
    compare East, South, and Southeast Asia as grounded 3D columns along the
    Asia lane.
+
+---
+
+## 5. What You Should Know (End-of-Lesson Checklist)
+
+By the end of this lesson, you should be able to:
+
+- **Declarative Vega-Lite-3D Grammar:** Compile open EDN data, encodings, and mark types (`:sphere`, `:bar`, `:pin`) independently of Three.js scene wiring.
+- **Logarithmic & Volume-Preserving Scales:** Use base-10 log scales for exponential GDP spans and cube-root (`cbrt`) scales so 3D sphere volume tracks population.
+- **Resolving 3D Depth Ambiguity:** Anchor floating 3D points with grounded drop-stems, 3D trails, and non-blocking `.viz3d-tooltip` overlays.
+- **Zero-Alloc Timeline Interpolation:** Precompute `Float32Array` keyframe tables and advance multi-decade Gapminder sweeps at 60fps without React churn.

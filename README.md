@@ -1,6 +1,6 @@
 # CLJS × Three.js Discovery Studio
 
-An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring eleven progressive 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
+An interactive **ClojureScript + React Three Fiber + Three.js (`r170`)** learning studio featuring twelve progressive 3D lessons—combining **George Pólya's problem-solving framework** with **Rich Hickey's value-oriented design philosophy**.
 
 > **Live Demo:** [Live Studio on GitHub Pages](https://davidpham87.github.io/cljs-threejs-discovery/)
 
@@ -57,12 +57,12 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 
 1. **Understand the Problem** — Unknown, Given, Condition, and an ASCII coordinate/architecture diagram.
 2. **Devise a Plan** — Separating pure EDN data models from the R3F scene graph.
-3. **Carry Out the Plan** — Concise annotated ClojureScript code and host interop notes.
-4. **Look Back & Extend** — Rich Hickey design reflection, `tcoppex` comparison, and hands-on exercises. Every exercise features an interactive **"Show Answer & Live Result"** button inside the studio's **Pólya Guide** tab to reveal the answer and render its live 3D solution immediately.
+3. **Carry Out the Plan** — Concise syntax-highlighted ClojureScript, EDN, and GLSL code alongside host interop notes.
+4. **Look Back & Extend** — Rich Hickey design reflection, `tcoppex` comparison, interactive **"Show Answer & Live Result"** exercises, and an end-of-lesson **What You Should Know** mastery checklist for every lesson (`01–12`).
 
 ---
 
-## 11-Lesson Curriculum
+## 12-Lesson Curriculum
 
 | # | Lesson ID | Title | Level | Core Concept & Companion Guide |
 |---|-----------|-------|-------|--------------------------------|
@@ -77,6 +77,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 09 | `:09-webgl-flex-html` | WebGL Flexbox & 3D HTML Layout | Extension | Pure CLJS Flexbox meshes vs. 3D `<Html>` CSS Flexbox + kebab Hiccup parser · [09-webgl-flex-and-html.md](lessons/09-webgl-flex-and-html.md) |
 | 10 | `:10-textures-shaders-globe` | Textures, Shaders & The Living Globe | Extension | TopoJSON Earth borders & continents, multi-map PBR UV textures + 4 custom GLSL shaders · [10-textures-shaders-globe.md](lessons/10-textures-shaders-globe.md) |
 | 11 | `:11-dataviz-vega-gapminder` | 3D Data Visualization: Vega-Lite & Gapminder | Extension | Pure CLJS Vega-Lite-3D grammar, log/cbrt scales, 1952–2024 trails, drop-stems & tooltips · [11-dataviz-vega-gapminder.md](lessons/11-dataviz-vega-gapminder.md) |
+| 12 | `:12-unit-aggregation` | Unit Aggregation: Stacked Tokens & Adaptive Facets | Extension | Stacked equal-footprint shapes (Disc, Square, Octagon), spatial sums & Grid/Radial adaptive facets · [12-unit-aggregation.md](lessons/12-unit-aggregation.md) |
 
 ---
 
@@ -115,35 +116,41 @@ npm run release
 │   └── data/
 │       └── countries-110m.json  # Natural Earth 110m TopoJSON borders & land topology
 ├── lessons/
-│   ├── 01-minimal-stage.md      # Pólya guides 01–11 (companion Markdown notes)
-│   └── ...                      # ... through 11-dataviz-vega-gapminder.md
+│   ├── 01-minimal-stage.md      # Pólya guides 01–12 (companion Markdown notes)
+│   └── ...                      # ... through 12-unit-aggregation.md
 ├── src/discovery/
 │   ├── core.cljs                # Root Reagent mount, hash & motion-reduce sync
 │   ├── catalog.cljs             # Core 1–8 lesson registry (joins extensions)
-│   ├── catalog_extensions.cljs  # Extension lesson descriptors (09–11)
+│   ├── catalog_extensions.cljs  # Extension lesson descriptors (09–12)
 │   ├── hiccup.cljs              # Pure kebab-case Hiccup-to-R3F tag normalizer
 │   ├── math.cljs                # Pure math: clamp, lerp, damp, spherical, hsl
 │   ├── state.cljs               # Pure studio state transitions & hash parser
 │   ├── topojson.cljs            # Pure CLJS TopoJSON delta-arc & sphere XYZ decoder
 │   ├── vegalite3d.cljs          # Pure CLJS Vega-Lite-3D grammar & scale compiler
+│   ├── aggregation.cljs         # Pure CLJS stacked unit aggregation & radial faceter
+│   ├── syntax.cljs              # Pure CLJS/EDN/GLSL syntax tokenizer
 │   ├── r3f.cljs                 # Thin R3F boundary (use-dispose!, Html, mutators)
 │   ├── ui/
-│   │   ├── sidebar.cljs         # Accessible lesson navigation list
+│   │   ├── code_view.cljs       # Syntax-colored Clojure/EDN/GLSL code viewer
+│   │   ├── sidebar.cljs         # Accessible lesson navigation list + level pills
 │   │   ├── stage.cljs           # Single [r3f/canvas] + camera-sync + Orbit
 │   │   ├── controls.cljs        # Data-driven parameter controls renderer
-│   │   └── guide_panel.cljs     # ARIA tabs: Pólya Guide, Controls, EDN
+│   │   └── guide_panel.cljs     # ARIA tabs: Pólya Guide + outcomes, Controls, EDN
 │   └── lessons/
 │       ├── guides.cljs          # Core Pólya guide maps (01–08)
-│       ├── guides_extensions.cljs # Extension Pólya guide maps (09–11)
+│       ├── guides_extensions.cljs # Extension Pólya guide maps (09–12)
+│       ├── outcomes.cljs        # End-of-lesson mastery outcomes (01–12)
 │       ├── solutions.cljs       # Core CLJS exercise answers & live presets
-│       ├── solutions_extensions.cljs # Extension exercise solutions (09–11)
-│       ├── data/l01..l11.cljs   # Pure CLJS models + l10 GLSL shaders + l11 Gapminder
-│       └── scenes/l01..l11.cljs # Declarative R3F Hiccup + useFrame scenes
+│       ├── solutions_extensions.cljs # Extension exercise solutions (09–12)
+│       ├── data/l01..l12.cljs   # Pure CLJS models + l10 shaders + l11-l12 dataviz
+│       └── scenes/l01..l12.cljs # Declarative R3F Hiccup + useFrame scenes
 └── test/discovery/
     ├── core_test.cljs           # Unit tests for discovery.math & state
     ├── lessons_early_test.cljs  # Unit tests for pure lesson data 01–04
     ├── lessons_advanced_test.cljs # Unit tests for pure lesson data 05–08
     ├── hiccup_and_flex_test.cljs  # Property & unit tests for hiccup + l09
     ├── textures_shaders_test.cljs # Property & unit tests for TopoJSON + l10 globe
-    └── dataviz_vega_test.cljs   # Property & unit tests for vegalite3d + l11 Gapminder
+    ├── dataviz_vega_test.cljs   # Property & unit tests for vegalite3d + l11 Gapminder
+    ├── unit_aggregation_test.cljs # Property & unit tests for aggregation + l12
+    └── syntax_and_outcomes_test.cljs # Property & unit tests for tokenizer + outcomes
 ```

@@ -76,6 +76,13 @@
     (.setRGB ^js scratch-color r g b)
     (.setColorAt ^js inst-mesh idx scratch-color)))
 
+(defn set-instance-hex-color!
+  "Updates inst-mesh color at idx from a CSS hex string using scratch-color."
+  [inst-mesh idx scratch-color hex]
+  (when (and inst-mesh scratch-color hex)
+    (.set ^js scratch-color hex)
+    (.setColorAt ^js inst-mesh idx scratch-color)))
+
 (defn mark-instance-colors-dirty!
   "Flags inst-mesh.instanceColor for GPU upload."
   [inst-mesh]
