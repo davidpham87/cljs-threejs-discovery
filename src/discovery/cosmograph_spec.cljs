@@ -34,12 +34,12 @@
     :layer/role "DuckDB-WASM SQL cross-filtering, Parquet, Timeline & vgplot"}])
 
 (def library-comparison
-  "Feature comparison from cosmograph.app/library/ plus studio L13 engine."
+  "Feature comparison from cosmograph.app/library/ plus studio L14 engine."
   [{:engine "Cosmograph (@cosmograph/cosmograph)" :gpu-sim-50k true :render-1m true
     :dim-3d true :cluster-force true :collision-force true :duckdb-sql true}
-   {:engine "@cosmos.gl/graph (MIT, Lesson 14)" :gpu-sim-50k true :render-1m true
+   {:engine "@cosmos.gl/graph (MIT, Lesson 15)" :gpu-sim-50k true :render-1m true
     :dim-3d false :cluster-force true :collision-force true :duckdb-sql false}
-   {:engine "Three.js + Shader (Lesson 13)" :gpu-sim-50k false :render-1m true
+   {:engine "Three.js + Shader (Lesson 14)" :gpu-sim-50k false :render-1m true
     :dim-3d true :cluster-force false :collision-force false :duckdb-sql false}
    {:engine "Sigma.js (WebGL)" :gpu-sim-50k false :render-1m true
     :dim-3d false :cluster-force false :collision-force false :duckdb-sql false}

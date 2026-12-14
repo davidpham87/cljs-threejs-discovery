@@ -97,6 +97,7 @@
             (:flex/invariant-check spec)
             (:globe/invariant-check spec)
             (:viz/invariant-check spec)
+            (:stat/invariant-check spec)
             (:agg/invariant-check spec)
             (:graph/invariant-check spec)
             (:cosmos/invariant-check spec)))

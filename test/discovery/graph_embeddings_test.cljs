@@ -91,13 +91,18 @@
         (is (true? (:sphere-normalized? inv)))
         (is (true? (:edges-valid? inv)))
         (is (true? (:cosines-bounded? inv))))))
-  (testing "catalog entry, hash routing, and all 3 solutions validate cleanly"
-    (is (contains? catalog/valid-ids :13-graph-embeddinggemma2))
-    (is (= :13-graph-embeddinggemma2
-           (state/parse-lesson-hash "#13-graph-embeddinggemma2" catalog/valid-ids)))
-    (is (= :13-graph-embeddinggemma2
-           (state/parse-lesson-hash "#13_graph_embeddinggemma2" catalog/valid-ids)))
-    (is (= 3 (count (get solutions/by-lesson :13-graph-embeddinggemma2))))
+  (testing "catalog entry, hash routing, legacy alias, and 3 solutions pass"
+    (is (contains? catalog/valid-ids :14-graph-embeddinggemma2))
+    (is (= :14-graph-embeddinggemma2
+           (state/parse-lesson-hash "#14-graph-embeddinggemma2" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= :14-graph-embeddinggemma2
+           (state/parse-lesson-hash "#13-graph-embeddinggemma2" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= :14-graph-embeddinggemma2
+           (state/parse-lesson-hash "#14_graph_embeddinggemma2" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= 3 (count (get solutions/by-lesson :14-graph-embeddinggemma2))))
     (doseq [sid [:l13-ex1-manifold-clusters
                  :l13-ex2-pca-vs-sphere
                  :l13-ex3-ego-hubs-topology]]

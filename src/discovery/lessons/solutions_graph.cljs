@@ -2,10 +2,10 @@
   "Clickable exercise solutions for Lessons 13 and 14 (Graph & Cosmograph).")
 
 (def by-lesson
-  "Map from :13-graph-embeddinggemma2 to clickable exercise solutions."
-  {:13-graph-embeddinggemma2
+  "Map from :14-graph-embeddinggemma2 to clickable exercise solutions."
+  {:14-graph-embeddinggemma2
    [{:solution/id :l13-ex1-manifold-clusters
-     :solution/lesson-id :13-graph-embeddinggemma2
+     :solution/lesson-id :14-graph-embeddinggemma2
      :solution/exercise-index 0
      :solution/title "Explore 10,097 Real EmbeddingGemma 2 Clusters in 3D"
      :solution/summary
@@ -31,7 +31,7 @@
                        :graph/auto-orbit? true}}
 
     {:solution/id :l13-ex2-pca-vs-sphere
-     :solution/lesson-id :13-graph-embeddinggemma2
+     :solution/lesson-id :14-graph-embeddinggemma2
      :solution/exercise-index 1
      :solution/title "Morph 3D PCA to Normalized Cosine Sphere (Stats & ML)"
      :solution/summary
@@ -55,7 +55,7 @@
                        :graph/auto-orbit? false}}
 
     {:solution/id :l13-ex3-ego-hubs-topology
-     :solution/lesson-id :13-graph-embeddinggemma2
+     :solution/lesson-id :14-graph-embeddinggemma2
      :solution/exercise-index 2
      :solution/title "Inspect Top-500 Semantic Hubs & 1-Hop Ego Subgraph"
      :solution/summary
@@ -79,9 +79,9 @@
                        :graph/point-size 1.35
                        :graph/auto-orbit? false}}]
 
-   :14-cosmograph-gpu-graph
+   :15-cosmograph-gpu-graph
    [{:solution/id :l14-ex1-gpu-clustering-10k
-     :solution/lesson-id :14-cosmograph-gpu-graph
+     :solution/lesson-id :15-cosmograph-gpu-graph
      :solution/exercise-index 0
      :solution/title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering Force"
      :solution/summary
@@ -112,7 +112,7 @@
                        :cosmos/cluster-filter :all}}
 
     {:solution/id :l14-ex2-collision-curved
-     :solution/lesson-id :14-cosmograph-gpu-graph
+     :solution/lesson-id :15-cosmograph-gpu-graph
      :solution/exercise-index 1
      :solution/title "Enable Spatial-Hash Collision, Dashed Curved Links & Hexagons"
      :solution/summary
@@ -141,7 +141,7 @@
                        :cosmos/cluster-filter :all}}
 
     {:solution/id :l14-ex3-stats-ml-ego-focus
-     :solution/lesson-id :14-cosmograph-gpu-graph
+     :solution/lesson-id :15-cosmograph-gpu-graph
      :solution/exercise-index 2
      :solution/title "Highlight Stats & ML Stars Around Seed Attractors"
      :solution/summary

@@ -130,10 +130,52 @@
     :polya/exercises
     [{:title "Explore 2024 Global Progress & 3D Trails"
       :prompt "Pause auto-play at year 2024 with :sphere bubbles, :fertility Z-encoding, 3D trails, and drop-stems across :all regions to see every nation's 72-year sweep toward higher income, longer life, and smaller families."}
-     {:title "Compare Asia Surge in 3D Bars by Region"
-      :prompt "Set :viz/region-filter to :asia at year 2024 with :viz/mark :bar and :viz/z-encoding :region to compare East, South, and Southeast Asian countries as grounded 3D columns."}]}
+      {:title "Compare Asia Surge in 3D Bars by Region"
+       :prompt "Set :viz/region-filter to :asia at year 2024 with :viz/mark :bar and :viz/z-encoding :region to compare East, South, and Southeast Asian countries as grounded 3D columns."}]}
 
-   :12-unit-aggregation
+   :12-stat-distributions
+   {:polya/summary
+    "Visualize and compare up to five statistical distributions simultaneously in 3D using extruded Gaussian KDE density ridges, density-normalized InstancedMesh histograms, procedural 3D Tukey 1.5*IQR box-and-whisker plots, and layered rainclouds."
+    :polya/concepts
+    [{:concept/term "Gaussian KDE & Silverman's Rule-of-Thumb"
+      :concept/analogy "Replacing Jagged Buckets with a Smooth Sum of Bells"
+      :concept/detail "Each sample drops a smooth Gaussian bell of width h (0.9 * min(SD, IQR/1.34) * n^(-0.2)). Lower bandwidth reveals subtle bimodal humps; higher bandwidth smooths noise—all converted to beveled Three.js ExtrudeGeometry ridges."}
+     {:concept/term "Density-Normalized 3D Histograms"
+      :concept/analogy "Comparing Groups Fairly Regardless of Bin Count"
+      :concept/detail "Instead of raw bar counts that shrink as bins narrow, divide each bucket by (n * binWidth) so total bar area equals 1.0 under every setting, matching KDE height along the shared Y axis in 1 damped InstancedMesh."}
+     {:concept/term "3D Tukey Box Plot Anatomy (IQR, Fences & Outliers)"
+      :concept/analogy "Quartiles Inside a Glass Block + Mean Diamond + Outlier Pearls"
+      :concept/detail "Hyndman-Fan type-7 quartiles form a translucent Q1–Q3 box split by a bright Median divider, flanked by 1.5*IQR fences, a golden Mean octahedron (tracking skewness), and crimson outlier spheres beyond whiskers."}
+     {:concept/term "Rainclouds (Fixing Boxplot Blindness)"
+      :concept/analogy "A Smooth Cloud Rising Above Its Box-and-Whisker Shadow"
+      :concept/detail "Identical IQRs and medians can hide twin peaks or skewed holes. Pairing the translucent KDE ridge behind its compact front Tukey boxplot + raw floor rug lets you spot both summary quantiles and true shape at a glance."}]
+    :polya/understand
+    ["Unknown: How can we compute accurate order statistics, KDE curves, and density histograms purely in ClojureScript, then render comparable multi-distribution 3D plots in Three.js without React allocation churn?"
+     "Given: Five deterministic sample groups across ML Inference Latency (ms), Alpine Elevation Temps (°C), and Checkout Session Value ($) with configurable plot type, bandwidth, bin count, rug dots, and lane layout."
+     "Condition: Shared X domain [-3.2..+3.2] and shared peak Y density across all visible groups, exact conservation/quartile invariants in discovery.distributions, string-key ExtrudeGeometry options, and full GPU disposal."]
+    :polya/plan
+    ["Implement pure Gaussian KDE, Hyndman-Fan quantiles, Tukey outlier fences, equal-width density histograms, and invariant checkers in discovery.distributions."
+     "Compile extruded Three.js Shapes + CanvasTexture shared axes in stat_geom.cljs and animate histogram/boxplot/rug/raincloud layers in stat_distributions.cljs."]
+    :polya/carry-out
+    {:explanation
+     "Pure statistical compilation normalizes KDE curves and histogram densities to a shared Y ceiling while the scene swaps smoothly across ridges, instanced bars, Tukey boxes, and composite rainclouds."
+     :code
+     ";; discovery.lessons.scenes.stat-geom (ExtrudeGeometry string keys):\n(THREE/ExtrudeGeometry. shape\n  #js {\"depth\" depth \"bevelEnabled\" true\n       \"bevelThickness\" 0.014 \"bevelSize\" 0.012})"
+     :cljs-note
+     "Always pass string keys (#js {\"depth\" ...}) to THREE/ExtrudeGeometry under Closure :advanced, dispose extruded BufferGeometries and CanvasTextures cleanly via use-dispose!, and damp histogram instances with Float32Arrays in useFrame."}
+    :polya/look-back
+    ["Rich Hickey lens: Separating statistical inference (quantiles, KDE, histogram conservation, IQR fences) from Three.js mesh geometry lets Node property tests validate math over thousands of distributions without WebGL."]
+    :polya/exercises
+    [{:title "Reveal Bimodal & Skewed KDE Ridges with Sharp Bandwidth"
+      :prompt "Set KDE Bandwidth Scale to 0.75 across ML Latency to resolve the double peaks in Bimodal Cache alongside right-skewed Batch Queue."}
+     {:title "Compare 24-Bin Density Histograms on Alpine Temperatures"
+      :prompt "Switch Plot Type to Histogram (24 bins) on Alpine Elevation Temps to verify mirrored skew and uniform unit-area Y scaling."}
+     {:title "Inspect 3D Tukey Box Plots, Whiskers & Outliers"
+      :prompt "Inspect Checkout Session Value ($) in Box Plot mode to observe golden Mean diamonds pulling ahead of white Median bars under positive skew."}
+     {:title "Combine Density + Box Plot + Rug into a 3D Raincloud"
+      :prompt "Activate Raincloud mode on ML Latency and hover Bimodal Cache to see why boxplots alone miss twin modes revealed by the KDE cloud."}]}
+
+   :13-unit-aggregation
    {:polya/summary
     "Compile discrete observations into stacked equal-footprint shapes (:disc, :square, :octagon) or unstacked radial color clusters inside each cell—scaling cleanly from 180 InstancedMesh coins up to 4,000 and 1,000,000 (1e6) GPU shader points."
     :polya/concepts
@@ -182,7 +224,7 @@
      {:title "1,000,000 (1e6) Observations in 1 WebGL Points Draw Call"
       :prompt "Activate :mega-1m (1,000,000 pts) in :radial-cluster to render one million SDF-clipped unit points at 60fps."}]}
 
-   :13-graph-embeddinggemma2
+   :14-graph-embeddinggemma2
    {:polya/summary
     "Visualize a real 10,097-node, 26,000-edge k-NN cosine similarity graph built from google/embeddinggemma-2 (768-d) embeddings across interactive 3D Semantic Manifold, Exact 3D PCA, and normalized Cosine Sphere projections."
     :polya/concepts
@@ -226,7 +268,7 @@
      {:title "Inspect Top-500 Semantic Hubs & 1-Hop Ego Subgraph"
       :prompt "Switch Dataset View to Top Hubs (500) to inspect high-degree hub topology and its golden 1-hop nearest semantic neighbors."}]}
 
-   :14-cosmograph-gpu-graph
+   :15-cosmograph-gpu-graph
    {:polya/summary
     "Introduce Cosmograph Library (cosmograph.app/library) via its live MIT-licensed @cosmos.gl/graph WebGL2 GPU force-directed layout engine driving EmbeddingGemma 2 queries with GPU clustering, spatial-hash collision, attractors, and curved Bezier links."
     :polya/concepts
@@ -241,11 +283,11 @@
       :concept/detail "In cosmos.gl v3, constructor init is async and methods queue until Graph.ready resolves. Upload Float32Array buffers via setPointPositions(pos, true), setPointColors(rgba), and setLinks(srcDst), then trigger render(alpha, 0) cleanly without JavaScript object allocation churn."}
      {:concept/term "Cosmograph vs. Three.js/R3F vs. Sigma.js vs. react-force-graph-3d"
       :concept/analogy "Choosing Interactive GPU Physics vs. Custom 3D Shaders"
-      :concept/detail "Custom Three.js (Lesson 13) excels at tailored 3D shaders and precomputed Manifold/PCA/Sphere morphs, whereas Cosmograph shines at >50k live GPU force layout, million-edge WebGL throughput, native clustering/collision forces, point dragging, and SQL cross-filtering."}]
+      :concept/detail "Custom Three.js (Lesson 14) excels at tailored 3D shaders and precomputed Manifold/PCA/Sphere morphs, whereas Cosmograph shines at >50k live GPU force layout, million-edge WebGL throughput, native clustering/collision forces, point dragging, and SQL cross-filtering."}]
     :polya/understand
     ["Unknown: How do we embed Cosmograph's live @cosmos.gl/graph WebGL2 GPU force simulation inside a persistent R3F studio while preserving Rich Hickey's pure-data architecture and Closure :advanced safety?"
      "Given: EmbeddingGemma 2 LoTTE positions (500 hubs or 10,097 nodes), 26,000 cosine edges, 8 Spherical K-Means cluster anchors, force sliders, shapes, link styles, and Cosmograph config keys."
-     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096] stride-2 Float32Array buffers verified in Node; host stage swaps cleanly between R3F (01-13) and DOM WebGL2 (14) without losing WebGL contexts or breaking .destroy cleanup."]
+     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096] stride-2 Float32Array buffers verified in Node; host stage swaps cleanly between R3F (01-14) and DOM WebGL2 (15) without losing WebGL contexts or breaking .destroy cleanup."]
     :polya/plan
     ["Compile 2D projections, 8 cluster ring anchors, RGBA buffers, and force configs purely in discovery.cosmograph-spec and discovery.lessons.data.l14-cosmograph (0 host imports)."
      "Extend stage.cljs to keep [r3f/canvas] mounted behind {:display none} when :lesson/stage-engine is :cosmos-gl, mounting l14_cosmograph.cljs alongside live tooltips & legend."

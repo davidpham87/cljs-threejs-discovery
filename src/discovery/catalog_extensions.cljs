@@ -1,7 +1,8 @@
 (ns discovery.catalog-extensions
   "Extension lesson descriptors (09+) kept in a separate namespace so every
    catalog file stays well under the 500-line AST limit."
-  (:require [discovery.lessons.data.l09-webgl-flex :as d09]
+  (:require [discovery.catalog-stat :as cat-stat]
+            [discovery.lessons.data.l09-webgl-flex :as d09]
             [discovery.lessons.data.l10-textures-shaders :as d10]
             [discovery.lessons.data.l11-dataviz-gapminder :as d11]
             [discovery.lessons.data.l12-unit-aggregation :as d12]
@@ -173,8 +174,10 @@
     :lesson/guide (get guides/guides :11-dataviz-vega-gapminder)
     :lesson/solutions (get solutions/by-lesson :11-dataviz-vega-gapminder)}
 
-   {:lesson/id :12-unit-aggregation
-    :lesson/number "12"
+   cat-stat/lesson
+
+   {:lesson/id :13-unit-aggregation
+    :lesson/number "13"
     :lesson/title "Unit Aggregation: Stacked Tokens & Adaptive Facets"
     :lesson/level "Extension"
     :lesson/concept
@@ -240,11 +243,11 @@
       :control/type :toggle}]
     :lesson/data-fn d12/scene-spec
     :lesson/scene s12/scene
-    :lesson/guide (get guides/guides :12-unit-aggregation)
-    :lesson/solutions (get solutions/by-lesson :12-unit-aggregation)}
+    :lesson/guide (get guides/guides :13-unit-aggregation)
+    :lesson/solutions (get solutions/by-lesson :13-unit-aggregation)}
 
-   {:lesson/id :13-graph-embeddinggemma2
-    :lesson/number "13"
+   {:lesson/id :14-graph-embeddinggemma2
+    :lesson/number "14"
     :lesson/title "3D Graph: EmbeddingGemma 2 (O(10k))"
     :lesson/level "Extension"
     :lesson/concept
@@ -293,11 +296,11 @@
       :control/type :toggle}]
     :lesson/data-fn d13/scene-spec
     :lesson/scene s13/scene
-    :lesson/guide (get guides/guides :13-graph-embeddinggemma2)
-    :lesson/solutions (get solutions/by-lesson :13-graph-embeddinggemma2)}
+    :lesson/guide (get guides/guides :14-graph-embeddinggemma2)
+    :lesson/solutions (get solutions/by-lesson :14-graph-embeddinggemma2)}
 
-   {:lesson/id :14-cosmograph-gpu-graph
-    :lesson/number "14"
+   {:lesson/id :15-cosmograph-gpu-graph
+    :lesson/number "15"
     :lesson/title "Cosmograph & cosmos.gl: GPU Force-Directed Graphs"
     :lesson/level "Extension"
     :lesson/stage-engine :cosmos-gl
@@ -370,5 +373,5 @@
                         {:value :c7 :label "Servers"}]}]
     :lesson/data-fn d14/scene-spec
     :lesson/scene s14/scene
-    :lesson/guide (get guides/guides :14-cosmograph-gpu-graph)
-    :lesson/solutions (get solutions/by-lesson :14-cosmograph-gpu-graph)}])
+    :lesson/guide (get guides/guides :15-cosmograph-gpu-graph)
+    :lesson/solutions (get solutions/by-lesson :15-cosmograph-gpu-graph)}])

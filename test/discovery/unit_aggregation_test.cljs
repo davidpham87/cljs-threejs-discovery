@@ -172,14 +172,19 @@
         (is (true? (:non-overlapping-cells? inv)))
         (is (true? (:finite-bounded? inv)))))))
 
-(deftest lesson-12-catalog-and-solutions-test
-  (testing "catalog entry, hash normalization, and all 6 clickable solutions"
-    (is (contains? catalog/valid-ids :12-unit-aggregation))
-    (is (= :12-unit-aggregation
-           (state/parse-lesson-hash "#12-unit-aggregation" catalog/valid-ids)))
-    (is (= :12-unit-aggregation
-           (state/parse-lesson-hash "#12_unit_aggregation" catalog/valid-ids)))
-    (is (= 6 (count (get solutions/by-lesson :12-unit-aggregation)))))
+(deftest lesson-13-catalog-and-solutions-test
+  (testing "catalog entry, hash normalization, aliases, and all 6 solutions"
+    (is (contains? catalog/valid-ids :13-unit-aggregation))
+    (is (= :13-unit-aggregation
+           (state/parse-lesson-hash "#13-unit-aggregation" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= :13-unit-aggregation
+           (state/parse-lesson-hash "#12-unit-aggregation" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= :13-unit-aggregation
+           (state/parse-lesson-hash "#13_unit_aggregation" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= 6 (count (get solutions/by-lesson :13-unit-aggregation)))))
   (testing "all 6 solution presets resolve expected layouts, scale, and invariants"
     (let [ex1 (d12/scene-spec {:lesson/solution :l12-ex1-octagon-grid-sum})
           ex2 (d12/scene-spec {:lesson/solution :l12-ex2-auto-radial-scale})

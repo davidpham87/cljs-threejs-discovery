@@ -1,4 +1,4 @@
-# Lesson 14 — Cosmograph & `cosmos.gl`: GPU Force-Directed Graphs
+# Lesson 15 — Cosmograph & `cosmos.gl`: GPU Force-Directed Graphs
 
 Introduce **[Cosmograph Library](https://cosmograph.app/library/)** and embed its
 open-source, MIT-licensed GPU force-layout kernel **`@cosmos.gl/graph`** (`3.6.1`)
@@ -33,9 +33,9 @@ LoTTE StackExchange k-NN graph.
 
 | Engine | >50k GPU Sim | 1M+ Render | 3D Mode | Cluster & Collision Forces | DuckDB SQL / Charts | License |
 |---|---|---|---|---|---|---|
-| `@cosmos.gl/graph` (Lesson 14) | Yes | Yes | 2D | Yes | No | MIT |
+| `@cosmos.gl/graph` (Lesson 15) | Yes | Yes | 2D | Yes | No | MIT |
 | `@cosmograph/cosmograph` | Yes | Yes | 2D + 3D | Yes | Yes (Parquet/Timeline) | CC-BY-NC-4.0 |
-| Custom Three.js Shaders (Lesson 13) | Static / Precomputed | Yes | 3D | Custom | No | MIT |
+| Custom Three.js Shaders (Lesson 14) | Static / Precomputed | Yes | 3D | Custom | No | MIT |
 | Sigma.js (WebGL) | No | Yes | 2D | No | No | MIT |
 | `react-force-graph-3d` | No | No | 3D | Collision only | No | MIT |
 
@@ -68,13 +68,13 @@ LoTTE StackExchange k-NN graph.
 
 - **Unknown:** How do we embed Cosmograph's live GPU force-directed WebGL2
   engine inside our persistent React Three Fiber studio without breaking WebGL
-  contexts on R3F lessons (`01–13`), leaking DOM listeners, or letting Closure
+  contexts on R3F lessons (`01–14`), leaking DOM listeners, or letting Closure
   `:advanced` minification rename `@cosmos.gl/graph` API calls?
 - **Given:** Real `EmbeddingGemma 2` `10,097`-node / `26,000`-edge topology,
   8 topic anchors, physics force sliders, shapes/links styles, and pure CLJS
   data modules.
 - **Condition:** Coordinates map cleanly into `[0, 4096]`, force parameters stay
-  bounded, `[r3f/canvas]` stays hidden rather than destroyed during Lesson 14,
+  bounded, `[r3f/canvas]` stays hidden rather than destroyed during Lesson 15,
   and all `:advanced` builds pass with zero warnings.
 
 ## 2. Devise a Plan
@@ -135,4 +135,4 @@ By the end of this lesson, you should be able to:
 - **Cosmograph Architecture & License Layers:** Distinguish MIT `@cosmos.gl/graph` (2D WebGL2 GPU force engine) from CC-BY-NC-4.0 `@cosmograph/cosmos` (3D orbit) and `@cosmograph/cosmograph` (DuckDB-WASM SQL, Parquet, Timeline, Histograms, `vgplot`).
 - **GPU Force Simulation & Spatial-Hash Tuning:** Configure GPU many-body repulsion, link springs, topic-ring Clustering Force, Seed Attractors, and Spatial-Hash Collision Force via `Float32Array` buffers.
 - **Honest WebGL2 Library Lifecycle & Closure Safety:** Manage async `Graph(div, cfg)` lifecycle with `setConfigPartial`, transition-safe `render(alpha, 0)`, `.destroy()` cleanup, and string-keyed `^js` interop in `:advanced` builds.
-- **Data-Viz Graph Engine Selection:** Decide objectively when to choose custom Three.js shaders (Lesson 13) vs. Cosmograph/`cosmos.gl` (>50k GPU physics, dragging, SQL cross-filtering) vs. `Sigma.js` or `react-force-graph-3d`.
+- **Data-Viz Graph Engine Selection:** Decide objectively when to choose custom Three.js shaders (Lesson 14) vs. Cosmograph/`cosmos.gl` (>50k GPU physics, dragging, SQL cross-filtering) vs. `Sigma.js` or `react-force-graph-3d`.

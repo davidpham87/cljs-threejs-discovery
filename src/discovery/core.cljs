@@ -25,7 +25,9 @@
 (defn- current-hash-lesson
   []
   (when (exists? js/window)
-    (state/parse-lesson-hash (.. js/window -location -hash) catalog/valid-ids)))
+    (state/parse-lesson-hash (.. js/window -location -hash)
+                             catalog/valid-ids
+                             catalog/legacy-hash-aliases)))
 
 (defn- make-initial-state
   []
