@@ -123,7 +123,9 @@
     {:outcome/skill "Tukey 1.5xIQR Box Plots & Rainclouds"
      :outcome/check "Assemble Hyndman-Fan Q1/Median/Q3 boxes, 1.5*IQR whiskers, Mean diamonds, and outlier spheres paired with KDE clouds to catch multimodality."}
     {:outcome/skill "Multi-Distribution Comparison in Z-Lanes"
-     :outcome/check "Separate up to 5 statistical groups cleanly along front-to-back Z ridgeline lanes paired with floor rug ticks and exact invariant checks."}]
+     :outcome/check "Separate up to 5 statistical groups cleanly along front-to-back Z ridgeline lanes paired with floor rug ticks and exact invariant checks."}
+    {:outcome/skill "Small-Multiple 3D Facets & 60 FPS Morphing"
+     :outcome/check "Partition disjoint 1x2 and 2x2 pedestal trays under one shared density scale and morph ridges, histograms, Tukey boxes, and sorted rug points across epoch keyframes."}]
 
    :13-unit-aggregation
    [{:outcome/skill "Equal-Footprint Marks & Unstacked Radial Dispersion"

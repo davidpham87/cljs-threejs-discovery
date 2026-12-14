@@ -24,14 +24,17 @@
 (defn- plot-subtitle
   [spec]
   (let [pt (:stat/plot-type spec)
-        lay (if (= :overlaid (:stat/layout-mode spec)) "TIGHT" "RIDGELINE")
+        lay (if (= :overlaid (:stat/layout-mode spec)) "TIGHT" "RIDGE")
+        fm (case (:stat/facet-mode spec) :cols "1×2" :grid "2×2" "1×1")
+        ep (.toFixed (double (or (:stat/epoch spec) 0.0)) 2)
+        tag (if (:stat/animate-transition? spec) "LIVE" (str "t=" ep))
         meta (case pt
-               :density (str "DENSITY KDE · "
-                             (.toFixed (:stat/bandwidth-scale spec) 2) "× BW")
-               :histogram (str "HISTOGRAM · " (:stat/bin-count spec) " BINS")
-               :boxplot "TUKEY BOX PLOT · 1.5×IQR"
-               "RAINCLOUD · KDE + BOX + RUG")]
-    (str meta " · " lay " · " (count (:dist/groups spec)) " GROUPS")))
+               :density (str "KDE · "
+                             (.toFixed (:stat/bandwidth-scale spec) 2) "×")
+               :histogram (str "HIST · " (:stat/bin-count spec) "B")
+               :boxplot "TUKEY 1.5×IQR"
+               "RAINCLOUD")]
+    (str meta " · " lay " · " fm " · " tag)))
 
 (defn- draw-legend-swatches!
   [^js ctx groups]
@@ -48,7 +51,9 @@
 (defn draw-hud-banner!
   "Repaints the Lesson 12 backdrop HUD texture with dataset, mode, and legend."
   [^js canvas ^js tex spec]
-  (let [^js ctx (.getContext canvas "2d")]
+  (let [^js ctx (.getContext canvas "2d")
+        ng (or (:stat/group-count spec) 5)
+        legend-groups (vec (take ng (:dist/groups spec)))]
     (.clearRect ctx 0 0 768 184)
     (j/assoc! ctx :fillStyle "rgba(15, 23, 42, 0.86)")
     (.fillRect ctx 12 10 744 164)
@@ -59,7 +64,7 @@
                 384 44 "#38bdf8" "700 26px system-ui, sans-serif" "center")
     (draw-text! ctx (plot-subtitle spec) 384 86 "#f8fafc"
                 "600 22px ui-monospace, monospace" "center")
-    (draw-legend-swatches! ctx (:dist/groups spec))
+    (draw-legend-swatches! ctx legend-groups)
     (j/assoc! tex :needsUpdate true)))
 
 (defn draw-x-axis-tex
@@ -146,3 +151,19 @@
        (doseq [^js res resources]
          (when res (.dispose res)))))
    #js [resources]))
+
+(defn draw-facet-header-tex
+  "Draws a crisp sRGB facet tray badge CanvasTexture (384x72)."
+  [label accent]
+  (let [[canvas ^js tex] (make-canvas-tex 384 72)
+        ^js ctx (.getContext canvas "2d")]
+    (.clearRect ctx 0 0 384 72)
+    (j/assoc! ctx :fillStyle "rgba(15, 23, 42, 0.92)")
+    (.fillRect ctx 4 6 376 60)
+    (j/assoc! ctx :strokeStyle (or accent "#38bdf8") :lineWidth 3)
+    (.strokeRect ctx 5 7 374 58)
+    (j/assoc! ctx :textBaseline "middle")
+    (draw-text! ctx (str/upper-case (or label "FACET")) 192 37 "#f8fafc"
+                "700 26px system-ui, sans-serif" "center")
+    (j/assoc! tex :needsUpdate true)
+    tex))
