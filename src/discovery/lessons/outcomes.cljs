@@ -1,5 +1,5 @@
 (ns discovery.lessons.outcomes
-  "Pure ClojureScript end-of-lesson mastery checklists across all 14 lessons,
+  "Pure ClojureScript end-of-lesson mastery checklists across all 15 lessons,
    stating concrete concepts and skills every student should know at the end.
    Zero Three.js, React, Reagent, or DOM imports.")
 
@@ -115,7 +115,17 @@
     {:outcome/skill "Zero-Alloc Timeline Interpolation"
      :outcome/check "Precompute Float32Array keyframe tables and advance multi-decade Gapminder sweeps at 60fps without React churn."}]
 
-    :12-unit-aggregation
+   :12-stat-distributions
+   [{:outcome/skill "Gaussian KDE & Silverman Bandwidth"
+     :outcome/check "Compute Silverman rule-of-thumb bandwidths and evaluate extruded 3D kernel density ridges that stay non-negative and integrate near 1.0."}
+    {:outcome/skill "Density-Normalized 3D Histograms"
+     :outcome/check "Partition continuous intervals into equal-width bins weighted by count / (n * binWidth) across shared Y scales rendered in 1 InstancedMesh call."}
+    {:outcome/skill "Tukey 1.5xIQR Box Plots & Rainclouds"
+     :outcome/check "Assemble Hyndman-Fan Q1/Median/Q3 boxes, 1.5*IQR whiskers, Mean diamonds, and outlier spheres paired with KDE clouds to catch multimodality."}
+    {:outcome/skill "Multi-Distribution Comparison in Z-Lanes"
+     :outcome/check "Separate up to 5 statistical groups cleanly along front-to-back Z ridgeline lanes paired with floor rug ticks and exact invariant checks."}]
+
+   :13-unit-aggregation
    [{:outcome/skill "Equal-Footprint Marks & Unstacked Radial Dispersion"
      :outcome/check "Render Disc, Square, and Octagon marks via keyed [:instanced-mesh] and switch cleanly between mixed stacks and center-max radial color clusters."}
     {:outcome/skill "Prefix-Sum Stacking & Conservation Invariants"
@@ -125,7 +135,7 @@
     {:outcome/skill "Adaptive Grid/Radial Layouts & Instance Picking"
      :outcome/check "Morph smoothly from Grid to size-ranked Radial rings past threshold and inspect tokens/cells accurately via event.instanceId or pedestal picking."}]
 
-   :13-graph-embeddinggemma2
+   :14-graph-embeddinggemma2
    [{:outcome/skill "Graph Topology as Immutable Data & Compact Binary"
      :outcome/check "Decode dense 768-d EmbeddingGemma 2 k-NN graphs from little-endian DataView buffers alongside normalized manifold, PCA, and sphere coords."}
     {:outcome/skill "2-Draw-Call 3D Graphs (Points + LineSegments)"
@@ -135,7 +145,7 @@
     {:outcome/skill "Ego-Network Inspection & Raycaster Tuning"
      :outcome/check "Tune raycaster.params.Points.threshold and render 1-hop golden neighbor subgraphs to inspect local high-cosine semantic neighborhoods."}]
 
-   :14-cosmograph-gpu-graph
+   :15-cosmograph-gpu-graph
    [{:outcome/skill "Cosmograph Architecture & License Layers"
      :outcome/check "Distinguish MIT @cosmos.gl/graph (2D WebGL2 GPU force engine) from CC-BY-NC-4.0 @cosmograph/cosmos (3D orbit) and @cosmograph/cosmograph (DuckDB-WASM SQL, Parquet, Timeline, Histograms, vgplot)."}
     {:outcome/skill "GPU Force Simulation & Spatial-Hash Tuning"
@@ -143,4 +153,4 @@
     {:outcome/skill "Honest WebGL2 Library Lifecycle & Closure Safety"
      :outcome/check "Manage async Graph(div, cfg) lifecycle with setConfigPartial, transition-safe render(alpha, 0), .destroy() cleanup, and string-keyed ^js interop in :advanced builds."}
     {:outcome/skill "Data-Viz Graph Engine Selection"
-     :outcome/check "Decide objectively when to choose custom Three.js shaders (Lesson 13) vs. Cosmograph/cosmos.gl (>50k GPU physics, dragging, SQL cross-filtering) vs. Sigma.js or react-force-graph-3d."}]})
+     :outcome/check "Decide objectively when to choose custom Three.js shaders (Lesson 14) vs. Cosmograph/cosmos.gl (>50k GPU physics, dragging, SQL cross-filtering) vs. Sigma.js or react-force-graph-3d."}]})

@@ -1,4 +1,4 @@
-# Lesson 13 — 3D Graph: EmbeddingGemma 2 (`O(10k)`)
+# Lesson 14 — 3D Graph: EmbeddingGemma 2 (`O(10k)`)
 
 Render a real **10,097-node, 26,000-edge cosine k-NN graph** computed from
 **`google/embeddinggemma-2`** (`768-d`) query vectors in **2 primary WebGL draw

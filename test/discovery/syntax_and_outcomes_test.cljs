@@ -81,9 +81,11 @@
         (is (= code (apply str (map :tok/text toks))))
         (is (has-colored-token? toks))))))
 
-(deftest all-fourteen-lessons-outcomes-test
-  (testing "every lesson 01-14 has >= 4 structured non-empty outcomes"
-    (is (= 14 (count catalog/lessons)))
+(deftest all-fifteen-lessons-outcomes-test
+  (testing "every lesson 01-15 has >= 4 structured non-empty outcomes"
+    (is (= 15 (count catalog/lessons)))
+    (is (= (mapv #(str (when (< % 10) "0") %) (range 1 16))
+           (mapv :lesson/number catalog/lessons)))
     (is (= catalog/valid-ids (set (keys outcomes/by-lesson))))
     (doseq [lesson catalog/lessons
             :let [lid (:lesson/id lesson)

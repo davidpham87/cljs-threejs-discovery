@@ -377,3 +377,9 @@
 (def valid-ids
   "Set of valid :lesson/id keywords."
   (into #{} (map :lesson/id) lessons))
+
+(def legacy-hash-aliases
+  "Preserves old URL bookmarks after inserting Lesson 12 Statistical Distributions."
+  {:12-unit-aggregation :13-unit-aggregation
+   :13-graph-embeddinggemma2 :14-graph-embeddinggemma2
+   :14-cosmograph-gpu-graph :15-cosmograph-gpu-graph})

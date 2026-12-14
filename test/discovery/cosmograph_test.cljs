@@ -86,13 +86,17 @@
       (is (= n (alength (:sizes bufs))))
       (is (= (* 2 (:n-kept bufs)) (alength (:links bufs))))
       (is (= 16 (alength (:cluster-positions bufs))))))
-  (testing "Lesson 14 registration, hash parsing, and all 3 solutions pass invariants"
-    (is (contains? catalog/valid-ids :14-cosmograph-gpu-graph))
+  (testing "Lesson 15 registration, hash routing, alias, and 3 solutions pass"
+    (is (contains? catalog/valid-ids :15-cosmograph-gpu-graph))
     (is (= :cosmos-gl (:lesson/stage-engine
-                       (get catalog/by-id :14-cosmograph-gpu-graph))))
-    (is (= :14-cosmograph-gpu-graph
-           (state/parse-lesson-hash "#14-cosmograph-gpu-graph" catalog/valid-ids)))
-    (is (= 3 (count (get solutions/by-lesson :14-cosmograph-gpu-graph))))
+                       (get catalog/by-id :15-cosmograph-gpu-graph))))
+    (is (= :15-cosmograph-gpu-graph
+           (state/parse-lesson-hash "#15-cosmograph-gpu-graph" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= :15-cosmograph-gpu-graph
+           (state/parse-lesson-hash "#14-cosmograph-gpu-graph" catalog/valid-ids
+                                    catalog/legacy-hash-aliases)))
+    (is (= 3 (count (get solutions/by-lesson :15-cosmograph-gpu-graph))))
     (doseq [sid [:l14-ex1-gpu-clustering-10k
                  :l14-ex2-collision-curved
                  :l14-ex3-stats-ml-ego-focus]]

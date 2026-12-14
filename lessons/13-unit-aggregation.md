@@ -1,4 +1,4 @@
-# Lesson 12 — Unit Aggregation: Stacked Tokens & Adaptive Facets
+# Lesson 13 — Unit Aggregation: Stacked Tokens & Adaptive Facets
 
 Design composable **3D unit-aggregation components** in ClojureScript & Three.js
 where every individual observation is rendered as an equal-footprint shape

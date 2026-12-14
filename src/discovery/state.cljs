@@ -119,11 +119,15 @@
 
 (defn parse-lesson-hash
   "Parses a URL hash string into a canonical kebab-case lesson ID keyword
-   present in valid-ids, or returns nil when invalid or absent."
-  [hash-str valid-ids]
-  (when (and (string? hash-str) (seq valid-ids))
-    (let [kebab (slug->kebab-str hash-str)]
-      (when (seq kebab)
-        (let [k (keyword kebab)]
-          (when (contains? (set valid-ids) k)
-            k))))))
+   present in valid-ids (supporting optional legacy-aliases), or returns nil."
+  ([hash-str valid-ids]
+   (parse-lesson-hash hash-str valid-ids nil))
+  ([hash-str valid-ids legacy-aliases]
+   (when (and (string? hash-str) (seq valid-ids))
+     (let [kebab (slug->kebab-str hash-str)]
+       (when (seq kebab)
+         (let [vset (set valid-ids)
+               k (keyword kebab)]
+           (cond
+             (contains? vset k) k
+             (contains? vset (get legacy-aliases k)) (get legacy-aliases k))))))))

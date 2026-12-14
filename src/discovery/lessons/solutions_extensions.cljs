@@ -189,9 +189,9 @@
                        :viz/show-stems? true
                        :viz/region-filter :asia}}]
 
-   :12-unit-aggregation
+   :13-unit-aggregation
    [{:solution/id :l12-ex1-octagon-grid-sum
-     :solution/lesson-id :12-unit-aggregation
+     :solution/lesson-id :13-unit-aggregation
      :solution/exercise-index 0
      :solution/title "Octagon Stacks & 3-Dim Sum (Region x Sector x Tier)"
      :solution/summary
@@ -218,7 +218,7 @@
                        :agg/sort-by-color? true}}
 
     {:solution/id :l12-ex2-auto-radial-scale
-     :solution/lesson-id :12-unit-aggregation
+     :solution/lesson-id :13-unit-aggregation
      :solution/exercise-index 1
      :solution/title "Cross the 120 MWh Threshold into Auto Radial Facets"
      :solution/summary
@@ -244,7 +244,7 @@
                        :agg/sort-by-color? true}}
 
     {:solution/id :l12-ex3-marginal-collapse
-     :solution/lesson-id :12-unit-aggregation
+     :solution/lesson-id :13-unit-aggregation
      :solution/exercise-index 2
      :solution/title "Marginal Collapse Across Dimensions"
      :solution/summary
@@ -272,7 +272,7 @@
                        :agg/sort-by-color? true}}
 
     {:solution/id :l12-ex4-radial-color-cluster
-     :solution/lesson-id :12-unit-aggregation
+     :solution/lesson-id :13-unit-aggregation
      :solution/exercise-index 3
      :solution/title "Unstacked Radial Color Dispersion (Center = Max)"
      :solution/summary
@@ -300,7 +300,7 @@
                        :agg/sort-by-color? true}}
 
     {:solution/id :l12-ex5-dense-4k-radial
-     :solution/lesson-id :12-unit-aggregation
+     :solution/lesson-id :13-unit-aggregation
      :solution/exercise-index 4
      :solution/title "4,000 Observations as Radial Octagon Clusters"
      :solution/summary
@@ -326,7 +326,7 @@
                        :agg/sort-by-color? true}}
 
     {:solution/id :l12-ex6-mega-1m-webgl
-     :solution/lesson-id :12-unit-aggregation
+     :solution/lesson-id :13-unit-aggregation
      :solution/exercise-index 5
      :solution/title "1,000,000 (1e6) Observations in 1 WebGL Points Draw Call"
      :solution/summary
