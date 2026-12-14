@@ -13,10 +13,10 @@
    :lesson/level "Extension"
    :lesson/concept
    (str "Compare multiple probability distributions in 3D using Gaussian KDE "
-        "density ridges, density-normalized instanced histograms, Tukey 1.5*IQR "
-        "box plots, and layered raincloud views.")
-   :lesson/camera {:position [5.0 4.4 7.6] :fov 44}
-   :lesson/target [0.0 0.45 0.0]
+        "density ridges, density-normalized instanced histograms, Tukey "
+        "1.5*IQR box plots, and layered raincloud views.")
+   :lesson/camera {:position [5.75 5.20 9.15] :fov 45}
+   :lesson/target [-0.15 0.15 0.05]
    :lesson/background "#060b16"
    :lesson/aria-description
    (str "Interactive 3D statistical distribution gallery comparing up to five "
@@ -30,11 +30,24 @@
                        {:value :histogram :label "Histogram"}
                        {:value :boxplot :label "Box Plot"}
                        {:value :raincloud :label "Raincloud"}]}
-    {:control/key :stat/dataset :control/label "Dataset"
-     :control/type :choice
-     :control/options [{:value :api-latency :label "ML Latency (ms)"}
-                       {:value :climate-temps :label "Alpine Temps (°C)"}
-                       {:value :ab-conversion :label "Checkout ($)"}]}
+     {:control/key :stat/dataset :control/label "Dataset"
+      :control/type :choice
+      :control/options [{:value :api-latency :label "ML Latency (ms)"}
+                        {:value :climate-temps :label "Alpine Temps (°C)"}
+                        {:value :ab-conversion :label "Checkout ($)"}]}
+     {:control/key :stat/facet-mode :control/label "Facet Small Multiples"
+      :control/type :choice
+      :control/options [{:value :none :label "Single Panel"}
+                        {:value :cols :label "2 Columns (1×2)"}
+                        {:value :grid :label "2×2 Facet Grid"}]}
+     {:control/key :stat/animate-transition? :control/label "Animate Transition"
+      :control/type :toggle}
+     {:control/key :stat/epoch :control/label "Transition Epoch (t)"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit " t"}
+     {:control/key :stat/transition-speed :control/label "Transition Speed"
+      :control/type :range :control/min 0.2 :control/max 2.5
+      :control/step 0.1 :control/unit "×"}
     {:control/key :stat/group-count :control/label "Distributions Shown"
      :control/type :range :control/min 2 :control/max 5
      :control/step 1 :control/unit " grp"}

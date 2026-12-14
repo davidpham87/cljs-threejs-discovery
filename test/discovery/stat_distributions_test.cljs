@@ -22,7 +22,8 @@
                   [94.0 98.5])]
     [{:group/id :g1 :group/label "G1" :group/color "#38bdf8" :group/samples nrm}
      {:group/id :g2 :group/label "G2" :group/color "#f59e0b" :group/samples bim}
-     {:group/id :g3 :group/label "G3" :group/color "#f472b6" :group/samples skw}]))
+     {:group/id :g3 :group/label "G3" :group/color "#f472b6"
+      :group/samples skw}]))
 
 (deftest statistical-invariants-pbt-test
   (testing "25 randomized sample suites satisfy all statistical & binning rules"
@@ -73,18 +74,20 @@
     (is (= :12-stat-distributions
            (state/parse-lesson-hash "#12_stat_distributions" catalog/valid-ids
                                     catalog/legacy-hash-aliases)))
-    (is (= 4 (count (get solutions/by-lesson :12-stat-distributions)))))
-  (testing "all 4 clickable Lesson 12 solutions produce valid specs"
-    (doseq [[sid expected-pt expected-ds]
-            [[:stat-ex1-bimodal-kde :density :api-latency]
-             [:stat-ex2-grouped-histograms :histogram :climate-temps]
-             [:stat-ex3-tukey-boxplots :boxplot :ab-conversion]
-             [:stat-ex4-raincloud-composite :raincloud :api-latency]]]
+    (is (= 6 (count (get solutions/by-lesson :12-stat-distributions)))))
+  (testing "all 6 clickable Lesson 12 solutions produce valid specs"
+    (doseq [[sid expected-pt expected-ds expected-nf]
+            [[:stat-ex1-bimodal-kde :density :api-latency 1]
+             [:stat-ex2-grouped-histograms :histogram :climate-temps 1]
+             [:stat-ex3-tukey-boxplots :boxplot :ab-conversion 1]
+             [:stat-ex4-raincloud-composite :raincloud :api-latency 1]
+             [:stat-ex5-faceted-grid :density :api-latency 4]
+             [:stat-ex6-animated-transitions :raincloud :climate-temps 2]]]
       (let [sp (d12/scene-spec {:lesson/solution sid})
             inv (:stat/invariant-check sp)]
         (is (= expected-pt (:stat/plot-type sp)))
         (is (= expected-ds (:stat/dataset sp)))
-        (is (= 5 (:n-groups inv)))
+        (is (= expected-nf (:n-facets inv)))
         (is (every? true? (vals (select-keys inv [:quartile-order?
                                                   :histogram-conserves-count?
                                                   :histogram-area-unity?
@@ -92,4 +95,42 @@
                                                   :kde-integrates-near-unity?
                                                   :outliers-outside-fences?
                                                   :lanes-separated?
-                                                  :bandwidth-positive?]))))))))
+                                                  :bandwidth-positive?
+                                                  :facets-non-overlapping?
+                                                  :shared-y-scale?
+                                                  :transition-order-preserved?
+                                                  ]))))))))
+
+(defn- assert-facet-invariants!
+  [sp expected-facets expected-slots]
+  (let [inv (:stat/invariant-check sp)]
+    (is (= expected-facets (count (:stat/facets sp))))
+    (is (= expected-slots (count (:dist/groups sp))))
+    (is (= 3 (count (:stat/keyframes sp))))
+    (is (true? (:facets-non-overlapping? inv)))
+    (is (true? (:shared-y-scale? inv)))
+    (is (true? (:transition-order-preserved? inv)))
+    (is (true? (:lanes-separated? inv)))
+    (is (true? (:histogram-conserves-count? inv)))))
+
+(deftest faceted-and-transition-pbt-test
+  (testing "facets (:none, :cols, :grid) & epochs preserve invariants"
+    (doseq [fm [:none :cols :grid]
+            ep [0.0 0.25 0.5 0.78 1.0]
+            ds [:api-latency :climate-temps :ab-conversion]]
+      (let [nf (case fm :cols 2 :grid 4 1)
+            sp (d12/scene-spec {:stat/dataset ds :stat/facet-mode fm
+                                :stat/epoch ep :stat/group-count 4
+                                :stat/layout-mode :ridgeline
+                                :stat/plot-type :raincloud})]
+        (assert-facet-invariants! sp nf (* nf 4)))))
+  (testing "interpolating epoch shifts distributions smoothly & monotonically"
+    (let [s0 (d12/scene-spec
+              {:stat/dataset :climate-temps :stat/facet-mode :cols
+               :stat/epoch 0.0 :stat/group-count 3})
+          s1 (d12/scene-spec
+              {:stat/dataset :climate-temps :stat/facet-mode :cols
+               :stat/epoch 1.0 :stat/group-count 3})
+          m0 (get-in s0 [:dist/groups 0 :group/summary :stat/median])
+          m1 (get-in s1 [:dist/groups 0 :group/summary :stat/median])]
+      (is (> (js/Math.abs (- m1 m0)) 0.5)))))

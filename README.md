@@ -77,7 +77,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 09 | `:09-webgl-flex-html` | WebGL Flexbox & 3D HTML Layout | Extension | Pure CLJS Flexbox meshes vs. 3D `<Html>` CSS Flexbox + kebab Hiccup parser · [09-webgl-flex-and-html.md](lessons/09-webgl-flex-and-html.md) |
 | 10 | `:10-textures-shaders-globe` | Textures, Shaders & The Living Globe | Extension | TopoJSON Earth borders & continents, multi-map PBR UV textures + 4 custom GLSL shaders · [10-textures-shaders-globe.md](lessons/10-textures-shaders-globe.md) |
 | 11 | `:11-dataviz-vega-gapminder` | 3D Data Visualization: Vega-Lite & Gapminder | Extension | Pure CLJS Vega-Lite-3D grammar, log/cbrt scales, 1952–2024 trails, drop-stems & tooltips · [11-dataviz-vega-gapminder.md](lessons/11-dataviz-vega-gapminder.md) |
-| 12 | `:12-stat-distributions` | Statistical Distributions: Density, Histogram & Box Plots | Extension | Gaussian KDE ridges, density-normalized histograms, Tukey `1.5*IQR` boxplots, outliers & rainclouds · [12-stat-distributions.md](lessons/12-stat-distributions.md) |
+| 12 | `:12-stat-distributions` | Statistical Distributions: Density, Histogram & Box Plots | Extension | Gaussian KDE ridges, histograms, Tukey `1.5*IQR` boxplots, `1x2`/`2x2` facets & 60fps transitions · [12-stat-distributions.md](lessons/12-stat-distributions.md) |
 | 13 | `:13-unit-aggregation` | Unit Aggregation: Stacked Tokens & Adaptive Facets | Extension | Stacked vs. center-max radial color clusters + `4k`/`1e6` WebGL point-cloud shaders · [13-unit-aggregation.md](lessons/13-unit-aggregation.md) |
 | 14 | `:14-graph-embeddinggemma2` | 3D Graph: EmbeddingGemma 2 (O(10k)) | Extension | `10,097`-node `26,000`-edge `google/embeddinggemma-2` 3D Manifold/PCA/Sphere graph + 1-hop ego picking · [14-graph-embeddinggemma2.md](lessons/14-graph-embeddinggemma2.md) |
 | 15 | `:15-cosmograph-gpu-graph` | Cosmograph & cosmos.gl: GPU Force-Directed Graphs | Extension | MIT `@cosmos.gl/graph` WebGL2 GPU physics, clustering & collision forces + Cosmograph analytics stack · [15-cosmograph-gpu-graph.md](lessons/15-cosmograph-gpu-graph.md) |
@@ -133,6 +133,7 @@ npm run release
 │   ├── topojson.cljs            # Pure CLJS TopoJSON delta-arc & sphere XYZ decoder
 │   ├── vegalite3d.cljs          # Pure CLJS Vega-Lite-3D grammar & scale compiler
 │   ├── distributions.cljs       # Pure CLJS KDE, quantile, Tukey boxplot & hist compiler
+│   ├── distributions_facet.cljs # Pure CLJS 1x2/2x2 small-multiple & epoch compiler
 │   ├── aggregation.cljs         # Pure CLJS unit stacking & radial color dispersion
 │   ├── aggregation_scale.cljs   # Pure CLJS Hamilton buckets for 4k / 1e6 point clouds
 │   ├── graph.cljs               # Pure CLJS 3D graph engine, force layout & EG2G codec

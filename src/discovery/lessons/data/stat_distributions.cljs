@@ -2,6 +2,7 @@
   "Pure ClojureScript datasets, defaults, clickable exercise presets, and
    compiled 3D distribution specs for Lesson 12. Zero host imports."
   (:require [discovery.distributions :as dist]
+            [discovery.distributions-facet :as facet]
             [discovery.math :as m]))
 
 (def ^:private group-palette
@@ -84,6 +85,10 @@
   "Initial Lesson 12 parameter map."
   {:stat/plot-type :density
    :stat/dataset :api-latency
+   :stat/facet-mode :none
+   :stat/animate-transition? false
+   :stat/epoch 0.0
+   :stat/transition-speed 1.0
    :stat/group-count 5
    :stat/bandwidth-scale 1.0
    :stat/bin-count 20
@@ -94,71 +99,84 @@
 (def solution-overrides
   "Clickable exercise preset overrides keyed by :solution/id."
   {:stat-ex1-bimodal-kde
-   {:stat/plot-type :density
-    :stat/dataset :api-latency
-    :stat/group-count 5
-    :stat/bandwidth-scale 0.75
-    :stat/layout-mode :ridgeline
-    :stat/show-rug? true
-    :stat/show-markers? true}
+   {:stat/plot-type :density :stat/dataset :api-latency :stat/facet-mode :none
+    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
+    :stat/bandwidth-scale 0.75 :stat/layout-mode :ridgeline
+    :stat/show-rug? true :stat/show-markers? true}
    :stat-ex2-grouped-histograms
-   {:stat/plot-type :histogram
-    :stat/dataset :climate-temps
-    :stat/group-count 5
-    :stat/bin-count 24
-    :stat/layout-mode :ridgeline
-    :stat/show-rug? false
-    :stat/show-markers? true}
+   {:stat/plot-type :histogram :stat/dataset :climate-temps
+    :stat/facet-mode :none :stat/animate-transition? false :stat/epoch 0.0
+    :stat/group-count 5 :stat/bin-count 24 :stat/layout-mode :ridgeline
+    :stat/show-rug? false :stat/show-markers? true}
    :stat-ex3-tukey-boxplots
-   {:stat/plot-type :boxplot
-    :stat/dataset :ab-conversion
-    :stat/group-count 5
-    :stat/layout-mode :ridgeline
-    :stat/show-rug? true
-    :stat/show-markers? true}
+   {:stat/plot-type :boxplot :stat/dataset :ab-conversion :stat/facet-mode :none
+    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
+    :stat/layout-mode :ridgeline :stat/show-rug? true :stat/show-markers? true}
    :stat-ex4-raincloud-composite
-   {:stat/plot-type :raincloud
-    :stat/dataset :api-latency
-    :stat/group-count 5
-    :stat/bandwidth-scale 0.85
-    :stat/layout-mode :ridgeline
-    :stat/show-rug? true
-    :stat/show-markers? true}})
+   {:stat/plot-type :raincloud :stat/dataset :api-latency :stat/facet-mode :none
+    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
+    :stat/bandwidth-scale 0.85 :stat/layout-mode :ridgeline
+    :stat/show-rug? true :stat/show-markers? true}
+   :stat-ex5-faceted-grid
+   {:stat/plot-type :density :stat/dataset :api-latency :stat/facet-mode :grid
+    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
+    :stat/bandwidth-scale 0.85 :stat/layout-mode :ridgeline
+    :stat/show-rug? true :stat/show-markers? true}
+   :stat-ex6-animated-transitions
+   {:stat/plot-type :raincloud :stat/dataset :climate-temps
+    :stat/facet-mode :cols :stat/animate-transition? true :stat/epoch 0.0
+    :stat/transition-speed 1.2 :stat/group-count 4
+    :stat/bandwidth-scale 0.90 :stat/layout-mode :ridgeline
+    :stat/show-rug? true :stat/show-markers? true}})
+
+(defn- valid-or [allowed v fallback]
+  (if (contains? allowed v) v fallback))
+
+(defn- sanitize-nums
+  [m]
+  (let [ep (double (or (:stat/epoch m) 0.0))
+        sp (double (or (:stat/transition-speed m) 1.0))
+        bw (double (or (:stat/bandwidth-scale m) 1.0))]
+    (assoc m
+           :stat/epoch (m/clamp ep 0.0 1.0)
+           :stat/transition-speed (m/clamp sp 0.2 2.5)
+           :stat/group-count (m/clamp (int (or (:stat/group-count m) 5)) 2 5)
+           :stat/bandwidth-scale (m/clamp bw 0.4 2.0)
+           :stat/bin-count
+           (m/clamp (int (or (:stat/bin-count m) 20)) 8 32))))
 
 (defn- sanitize-params
   [merged]
-  (let [pt (or (:stat/plot-type merged) :density)
-        ds (or (:stat/dataset merged) :api-latency)
-        lay (or (:stat/layout-mode merged) :ridgeline)]
-    (assoc merged
-           :stat/plot-type (if (#{:density :histogram :boxplot :raincloud} pt)
-                             pt :density)
-           :stat/dataset (if (contains? datasets ds) ds :api-latency)
-           :stat/layout-mode (if (#{:ridgeline :overlaid} lay) lay :ridgeline)
-           :stat/group-count (m/clamp (int (or (:stat/group-count merged) 5)) 2 5)
-           :stat/bandwidth-scale
-           (m/clamp (double (or (:stat/bandwidth-scale merged) 1.0)) 0.4 2.0)
-           :stat/bin-count (m/clamp (int (or (:stat/bin-count merged) 20)) 8 32)
-           :stat/show-rug? (boolean (:stat/show-rug? merged))
-           :stat/show-markers? (boolean (:stat/show-markers? merged)))))
+  (let [pt (valid-or #{:density :histogram :boxplot :raincloud}
+                     (:stat/plot-type merged) :density)
+        ds (if (contains? datasets (:stat/dataset merged))
+             (:stat/dataset merged) :api-latency)
+        lay (valid-or #{:ridgeline :overlaid}
+                      (:stat/layout-mode merged) :ridgeline)
+        fm (valid-or #{:none :cols :grid}
+                     (:stat/facet-mode merged) :none)]
+    (-> (sanitize-nums merged)
+        (assoc :stat/plot-type pt :stat/dataset ds
+               :stat/layout-mode lay :stat/facet-mode fm
+               :stat/animate-transition?
+               (boolean (:stat/animate-transition? merged))
+               :stat/show-rug? (boolean (:stat/show-rug? merged))
+               :stat/show-markers?
+               (boolean (:stat/show-markers? merged))))))
 
 (defn scene-spec
-  "Pure value transformation turning Lesson 12 params into a compiled 3D
-   statistical distribution specification with invariant checks."
+  "Compiles Lesson 12 params into a faceted & transition-ready spec."
   [params]
   (let [ovr (when-let [s (:lesson/solution params)] (get solution-overrides s))
-        clean (sanitize-params (merge defaults params ovr))
-        ds (get datasets (:stat/dataset clean))
-        groups (vec (take (:stat/group-count clean) (:dataset/groups ds)))
-        compiled (dist/compile-distributions
-                  {:groups groups
-                   :domain (:dataset/domain ds)
-                   :plot-type (:stat/plot-type clean)
-                   :layout-mode (:stat/layout-mode clean)
-                   :bandwidth-scale (:stat/bandwidth-scale clean)
-                   :bin-count (:stat/bin-count clean)})]
-    (merge clean
-           compiled
-           {:stat/dataset-title (:dataset/title ds)
-            :stat/unit (:dataset/unit ds)
-            :stat/invariant-check (:dist/invariant-check compiled)})))
+        c (sanitize-params (merge defaults params ovr))
+        ds (get datasets (:stat/dataset c))
+        groups (vec (take (:stat/group-count c) (:dataset/groups ds)))
+        res (facet/compile-faceted-spec
+             {:groups groups :domain (:dataset/domain ds)
+              :dataset-id (:stat/dataset c) :facet-mode (:stat/facet-mode c)
+              :epoch (:stat/epoch c) :plot-type (:stat/plot-type c)
+              :layout-mode (:stat/layout-mode c) :bin-count (:stat/bin-count c)
+              :bandwidth-scale (:stat/bandwidth-scale c)})]
+    (merge c res {:stat/dataset-title (:dataset/title ds)
+                  :stat/unit (:dataset/unit ds)
+                  :stat/invariant-check (:dist/invariant-check res)})))

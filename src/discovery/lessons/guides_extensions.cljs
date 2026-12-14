@@ -135,11 +135,11 @@
 
    :12-stat-distributions
    {:polya/summary
-    "Visualize and compare up to five statistical distributions simultaneously in 3D using extruded Gaussian KDE density ridges, density-normalized InstancedMesh histograms, procedural 3D Tukey 1.5*IQR box-and-whisker plots, and layered rainclouds."
+    "Visualize and compare up to five statistical distributions simultaneously in 3D using extruded Gaussian KDE ridges, InstancedMesh histograms, Tukey 1.5*IQR box plots, rainclouds, 3D small-multiple facets (:none, :cols, :grid), and 60fps keyframe transitions."
     :polya/concepts
     [{:concept/term "Gaussian KDE & Silverman's Rule-of-Thumb"
       :concept/analogy "Replacing Jagged Buckets with a Smooth Sum of Bells"
-      :concept/detail "Each sample drops a smooth Gaussian bell of width h (0.9 * min(SD, IQR/1.34) * n^(-0.2)). Lower bandwidth reveals subtle bimodal humps; higher bandwidth smooths noise—all converted to beveled Three.js ExtrudeGeometry ridges."}
+      :concept/detail "Each sample drops a smooth Gaussian bell of width h (0.9 * min(SD, IQR/1.34) * n^(-0.2)). Lower bandwidth reveals subtle bimodal humps; higher bandwidth smooths noise—all morphed in beveled ribbon BufferGeometries."}
      {:concept/term "Density-Normalized 3D Histograms"
       :concept/analogy "Comparing Groups Fairly Regardless of Bin Count"
       :concept/detail "Instead of raw bar counts that shrink as bins narrow, divide each bucket by (n * binWidth) so total bar area equals 1.0 under every setting, matching KDE height along the shared Y axis in 1 damped InstancedMesh."}
@@ -148,23 +148,29 @@
       :concept/detail "Hyndman-Fan type-7 quartiles form a translucent Q1–Q3 box split by a bright Median divider, flanked by 1.5*IQR fences, a golden Mean octahedron (tracking skewness), and crimson outlier spheres beyond whiskers."}
      {:concept/term "Rainclouds (Fixing Boxplot Blindness)"
       :concept/analogy "A Smooth Cloud Rising Above Its Box-and-Whisker Shadow"
-      :concept/detail "Identical IQRs and medians can hide twin peaks or skewed holes. Pairing the translucent KDE ridge behind its compact front Tukey boxplot + raw floor rug lets you spot both summary quantiles and true shape at a glance."}]
+      :concept/detail "Identical IQRs and medians can hide twin peaks or skewed holes. Pairing the translucent KDE ridge behind its compact front Tukey boxplot + raw floor rug lets you spot both summary quantiles and true shape at a glance."}
+     {:concept/term "3D Small-Multiple Faceting (Shared Global Y Scale)"
+      :concept/analogy "Putting Subgroups on Separate Pedestals Under One Shared Ceiling"
+      :concept/detail "Splitting distributions across Split Columns (1x2) or a Grid (2x2) partitions world X and Z into disjoint pedestal trays while sharing one global peak density ceiling so flatter, wider panels shrink honestly in height."}
+     {:concept/term "Zero-Allocation Keyframe Transitions (useFrame)"
+      :concept/analogy "Precompiling Keyframes Once, Streaming Typed Buffers at 60 FPS"
+      :concept/detail "Compile 3 regime keyframes (t = 0.0 -> 0.5 -> 1.0) once in useMemo, flatten into Float32Arrays, and smoothly damp vertex buffers and InstancedMesh matrices inside useFrame without allocating a single ClojureScript map per frame."}]
     :polya/understand
-    ["Unknown: How can we compute accurate order statistics, KDE curves, and density histograms purely in ClojureScript, then render comparable multi-distribution 3D plots in Three.js without React allocation churn?"
-     "Given: Five deterministic sample groups across ML Inference Latency (ms), Alpine Elevation Temps (°C), and Checkout Session Value ($) with configurable plot type, bandwidth, bin count, rug dots, and lane layout."
-     "Condition: Shared X domain [-3.2..+3.2] and shared peak Y density across all visible groups, exact conservation/quartile invariants in discovery.distributions, string-key ExtrudeGeometry options, and full GPU disposal."]
+    ["Unknown: How can we compute accurate order statistics, KDE curves, and density histograms purely in ClojureScript, then facet and morph them smoothly in Three.js at 60fps without React allocation churn?"
+     "Given: Five deterministic sample groups across ML Inference Latency (ms), Alpine Elevation Temps (°C), and Checkout Session Value ($) with configurable plot type, 1x1/1x2/2x2 facets, and continuous epoch transitions."
+     "Condition: Shared global Y density ceiling across all facets, strictly disjoint facet pedestal bounds, monotone quartile/order conservation across every interpolated epoch t in [0, 1], and full GPU BufferGeometry/texture disposal."]
     :polya/plan
-    ["Implement pure Gaussian KDE, Hyndman-Fan quantiles, Tukey outlier fences, equal-width density histograms, and invariant checkers in discovery.distributions."
-     "Compile extruded Three.js Shapes + CanvasTexture shared axes in stat_geom.cljs and animate histogram/boxplot/rug/raincloud layers in stat_distributions.cljs."]
+    ["Implement pure KDE, quantiles, and conservation checks in discovery.distributions and small-multiple facet projections + keyframe interpolation in discovery.distributions-facet."
+     "Compile fixed-topology BufferGeometries & typed keyframe Float32Arrays in stat_morph.cljs alongside pedestal trays in stat_stage.cljs and scene bindings in stat_distributions.cljs."]
     :polya/carry-out
     {:explanation
-     "Pure statistical compilation normalizes KDE curves and histogram densities to a shared Y ceiling while the scene swaps smoothly across ridges, instanced bars, Tukey boxes, and composite rainclouds."
+     "Pure keyframe compilation projects 3 regime frames under one global peak density, then Float32Array buffers smoothly morph fixed-topology KDE ribbons, instanced histograms, Tukey boxes, and sorted rug ticks across every facet."
      :code
-     ";; discovery.lessons.scenes.stat-geom (ExtrudeGeometry string keys):\n(THREE/ExtrudeGeometry. shape\n  #js {\"depth\" depth \"bevelEnabled\" true\n       \"bevelThickness\" 0.014 \"bevelSize\" 0.012})"
+     ";; discovery.lessons.scenes.stat-morph (zero-alloc useFrame loop):\n(morph/sample-pack-into! pack t (:targ bufs))\n(morph/damp-all-bufs! pack bufs 18.0 dt false)\n(morph/update-morph-ridge! geom wx wy off z hd)"
      :cljs-note
-     "Always pass string keys (#js {\"depth\" ...}) to THREE/ExtrudeGeometry under Closure :advanced, dispose extruded BufferGeometries and CanvasTextures cleanly via use-dispose!, and damp histogram instances with Float32Arrays in useFrame."}
+     "Preallocate fixed-topology ridge BufferGeometries and capped InstancedMeshes with :frustumCulled false, initialize full instanceColor attributes on mount, and mutate Float32Arrays in useFrame with zero allocations."}
     :polya/look-back
-    ["Rich Hickey lens: Separating statistical inference (quantiles, KDE, histogram conservation, IQR fences) from Three.js mesh geometry lets Node property tests validate math over thousands of distributions without WebGL."]
+    ["Rich Hickey lens: Keeping facet geometry, quantile math, and convex keyframe interpolation pure in discovery.distributions-facet allows property tests across 1x1, 1x2, and 2x2 grids and continuous epochs before touching WebGL."]
     :polya/exercises
     [{:title "Reveal Bimodal & Skewed KDE Ridges with Sharp Bandwidth"
       :prompt "Set KDE Bandwidth Scale to 0.75 across ML Latency to resolve the double peaks in Bimodal Cache alongside right-skewed Batch Queue."}
@@ -173,7 +179,11 @@
      {:title "Inspect 3D Tukey Box Plots, Whiskers & Outliers"
       :prompt "Inspect Checkout Session Value ($) in Box Plot mode to observe golden Mean diamonds pulling ahead of white Median bars under positive skew."}
      {:title "Combine Density + Box Plot + Rug into a 3D Raincloud"
-      :prompt "Activate Raincloud mode on ML Latency and hover Bimodal Cache to see why boxplots alone miss twin modes revealed by the KDE cloud."}]}
+      :prompt "Activate Raincloud mode on ML Latency and hover Bimodal Cache to see why boxplots alone miss twin modes revealed by the KDE cloud."}
+     {:title "Facet 5 Distributions Across a 2×2 Small-Multiple Grid"
+      :prompt "Set Facet Mode to Grid (2x2) on ML Latency to inspect 20 simultaneous KDE ridges across Q1 Cold Start through Q4 Saturated under one shared Y density scale."}
+     {:title "Animate Continuous Keyframe Transitions Across Split Cols"
+      :prompt "Enable Animate Transitions on Split Cols (1x2) Alpine Rainclouds to watch clouds, Tukey boxes, and sorted floor rug ticks morph continuously between Winter Freeze and Summer Heat."}]}
 
    :13-unit-aggregation
    {:polya/summary
