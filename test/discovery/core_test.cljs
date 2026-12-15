@@ -191,3 +191,30 @@
         (is (nil? (state/active-solution-id s-reset)))
         (is (nil? (get-in s-reset [:app/saved-params :01-minimal-stage])))
         (is (= d1 (state/effective-lesson-params s-reset)))))))
+
+(deftest stage-fullscreen-and-controls-state-test
+  (let [defaults {:01-minimal-stage {:stage/fov 45}
+                  :02-transforms-hierarchy {:orrery/orbit-speed 0.8}}
+        s0 (state/initial-state defaults)]
+    (testing "defaults and valid/invalid stage mode transitions"
+      (is (= :normal (:app/stage-mode s0)))
+      (is (true? (:app/fs-controls-open? s0)))
+      (is (false? (state/stage-expanded? s0)))
+      (let [s-th (state/set-stage-mode s0 :theater)
+            s-fs (state/set-stage-mode s-th :fullscreen)
+            s-bad (state/set-stage-mode s-fs :bogus)]
+        (is (= :theater (:app/stage-mode s-th)))
+        (is (true? (state/stage-expanded? s-th)))
+        (is (= :fullscreen (:app/stage-mode s-fs)))
+        (is (true? (state/stage-expanded? s-fs)))
+        (is (= :normal (:app/stage-mode s-bad)))))
+    (testing "toggle-fs-controls, exit, and preservation across navigation"
+      (let [s1 (-> s0
+                   (state/set-stage-mode :theater)
+                   (state/toggle-fs-controls)
+                   (state/select-lesson :02-transforms-hierarchy)
+                   (state/set-param :orrery/orbit-speed 1.5))]
+        (is (false? (:app/fs-controls-open? s1)))
+        (is (= :theater (:app/stage-mode s1)))
+        (is (= :02-transforms-hierarchy (:app/lesson-id s1)))
+        (is (= :normal (:app/stage-mode (state/exit-stage-fullscreen s1))))))))

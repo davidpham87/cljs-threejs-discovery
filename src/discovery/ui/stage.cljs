@@ -5,6 +5,7 @@
             ["react" :as react]
             [applied-science.js-interop :as j]
             [discovery.r3f :as r3f]
+            [discovery.ui.fullscreen-overlay :as fs-overlay]
             [reagent.core :as r]))
 
 (defn- apply-fov!
@@ -80,22 +81,95 @@
        (when active-solution
          (str " · Answer: " (:solution/title active-solution)))))
 
-(defn stage
-  "Renders the WebGL stage figure (persistent R3F or DOM WebGL2 host)."
-  [{:keys [lesson params paused? active-solution view-reset-token] :as props}]
-  (let [cosmos? (= :cosmos-gl (:lesson/stage-engine lesson))
-        scene-comp (:lesson/scene lesson)
+(defn- sync-native-fullscreen!
+  [el stage-mode on-set-stage-mode]
+  (when (and el (exists? js/document))
+    (let [fs-el (j/get js/document :fullscreenElement)]
+      (if (= stage-mode :fullscreen)
+        (when (not= fs-el el)
+          (if-let [req (j/get el :requestFullscreen)]
+            (try
+              (when-let [p (.call req el)]
+                (.catch p (fn [_] (when on-set-stage-mode
+                                    (on-set-stage-mode :theater)))))
+              (catch :default _
+                (when on-set-stage-mode (on-set-stage-mode :theater))))
+            (when on-set-stage-mode (on-set-stage-mode :theater))))
+        (when (= fs-el el)
+          (some-> (j/call js/document :exitFullscreen)
+                  (.catch (fn [_] nil))))))))
+
+(defn- attach-fs-listeners!
+  [mode-ref on-set-stage-mode]
+  (let [on-fs #(when (and (nil? (j/get js/document :fullscreenElement))
+                          (= (j/get mode-ref :current) :fullscreen)
+                          on-set-stage-mode)
+                 (on-set-stage-mode :normal))
+        on-key #(when (and (= (.-key ^js %) "Escape")
+                           (= (j/get mode-ref :current) :theater)
+                           on-set-stage-mode)
+                  (on-set-stage-mode :normal))]
+    (.addEventListener js/document "fullscreenchange" on-fs)
+    (.addEventListener js/window "keydown" on-key)
+    (fn []
+      (.removeEventListener js/document "fullscreenchange" on-fs)
+      (.removeEventListener js/window "keydown" on-key))))
+
+(defn- use-fullscreen-listeners!
+  [mode-ref on-set-stage-mode]
+  (react/useEffect
+   #(if (and (exists? js/document) (exists? js/window))
+      (attach-fs-listeners! mode-ref on-set-stage-mode)
+      js/undefined)
+   #js [on-set-stage-mode]))
+
+(defn- use-fullscreen-bridge!
+  [wrap-ref stage-mode on-set-stage-mode]
+  (let [mode-ref (react/useRef stage-mode)]
+    (j/assoc! mode-ref :current stage-mode)
+    (react/useEffect
+     (fn []
+       (sync-native-fullscreen! (j/get wrap-ref :current) stage-mode
+                                on-set-stage-mode)
+       (when (exists? js/window)
+         (js/window.requestAnimationFrame
+          #(js/window.dispatchEvent (js/Event. "resize"))))
+       js/undefined)
+     #js [stage-mode])
+    (use-fullscreen-listeners! mode-ref on-set-stage-mode)))
+
+(defn- stage-hosts
+  [cosmos? {:keys [lesson params paused? view-reset-token] :as props}]
+  (let [scene-comp (:lesson/scene lesson)
         lid (:lesson/id lesson)]
+    [:<>
+     [:div.stage-r3f-host
+      {:style {:display (if cosmos? "none" "block")}}
+      [:f> canvas-stage (assoc props :cosmos? cosmos?)]]
+     (when cosmos?
+       ^{:key lid}
+       [:div.stage-cosmos-host
+        [scene-comp {:params params :paused? paused?
+                     :view-reset-token view-reset-token}]])]))
+
+(defn- stage-inner
+  [{:keys [lesson paused? active-solution stage-mode on-set-stage-mode]
+    :as props}]
+  (let [cosmos? (= :cosmos-gl (:lesson/stage-engine lesson))
+        wrap-ref (react/useRef nil)
+        mode (or stage-mode :normal)]
+    (use-fullscreen-bridge! wrap-ref mode on-set-stage-mode)
     [:figure.stage-figure
      [:div.stage-canvas-wrap
+      {:ref wrap-ref
+       :class (when (not= mode :normal) "is-fullscreen")}
       [:span.stage-badge (stage-badge-text lesson paused? active-solution)]
-      [:div.stage-r3f-host
-       {:style {:display (if cosmos? "none" "block")}}
-       [:f> canvas-stage (assoc props :cosmos? cosmos?)]]
-      (when cosmos?
-        ^{:key lid}
-        [:div.stage-cosmos-host
-         [scene-comp {:params params :paused? paused?
-                      :view-reset-token view-reset-token}]])]
+      [stage-hosts cosmos? props]
+      [fs-overlay/fullscreen-overlay props]]
      [:figcaption.stage-figcaption
       (:lesson/aria-description lesson)]]))
+
+(defn stage
+  "Renders the WebGL stage figure (persistent R3F or DOM WebGL2 host)."
+  [props]
+  [:f> stage-inner props])

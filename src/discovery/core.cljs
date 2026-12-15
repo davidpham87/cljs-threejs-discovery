@@ -74,23 +74,24 @@
                   (.focus el)))}
    "Skip to 3D stage"])
 
+(defn- hdr-btn
+  [attrs label]
+  [:button.action-btn (merge {:type "button"} attrs) label])
+
 (defn- header-actions
   [lesson paused?]
   [:div.header-actions
-   [:button.action-btn
-    {:type "button"
-     :aria-pressed paused?
-     :on-click #(swap! !db state/toggle-paused)}
+   [hdr-btn {:aria-pressed paused?
+             :on-click #(swap! !db state/toggle-paused)}
     "Pause animation"]
-   [:button.action-btn
-    {:type "button"
-     :on-click #(swap! !db update :app/view-reset-token (fnil inc 0))}
+   [hdr-btn {:on-click #(swap! !db update :app/view-reset-token (fnil inc 0))}
     "Reset View"]
-   [:button.action-btn
-    {:type "button"
-     :on-click #(swap! !db state/reset-lesson-params
-                       (:lesson/defaults lesson))}
-    "Reset Params"]])
+   [hdr-btn {:on-click #(swap! !db state/reset-lesson-params
+                               (:lesson/defaults lesson))}
+    "Reset Params"]
+   [hdr-btn {:aria-label "Enter fullscreen stage"
+             :on-click #(swap! !db state/set-stage-mode :fullscreen)}
+    "Fullscreen"]])
 
 (defn- studio-header
   [lesson paused?]
@@ -100,13 +101,30 @@
     [:span (str (:lesson/number lesson) ". " (:lesson/title lesson))]]
    [header-actions lesson paused?]])
 
+(defn- stage-callbacks
+  [lesson]
+  {:on-set-stage-mode #(swap! !db state/set-stage-mode %)
+   :on-toggle-fs-controls #(swap! !db state/toggle-fs-controls)
+   :on-toggle-paused #(swap! !db state/toggle-paused)
+   :on-reset-view #(swap! !db update :app/view-reset-token (fnil inc 0))
+   :on-change-param #(swap! !db state/set-param %1 %2)
+   :on-reset-params #(swap! !db state/reset-lesson-params
+                            (:lesson/defaults lesson))
+   :on-toggle-solution #(swap! !db state/toggle-solution
+                               % (:lesson/defaults lesson))
+   :on-select-lesson select-lesson!})
+
 (defn- stage-props
   [s lesson params paused? active-solution]
-  {:lesson lesson
-   :params params
-   :paused? paused?
-   :active-solution active-solution
-   :view-reset-token (or (:app/view-reset-token s) 0)})
+  (merge {:lesson lesson
+          :lessons catalog/lessons
+          :params params
+          :paused? paused?
+          :stage-mode (:app/stage-mode s :normal)
+          :fs-controls-open? (:app/fs-controls-open? s true)
+          :active-solution active-solution
+          :view-reset-token (or (:app/view-reset-token s) 0)}
+         (stage-callbacks lesson)))
 
 (defn- guide-panel-props
   [s lesson params active-solution]
@@ -121,6 +139,24 @@
    :on-reset #(swap! !db state/reset-lesson-params
                      (:lesson/defaults lesson))})
 
+(defn- set-bg-inert!
+  [inert?]
+  (when (exists? js/document)
+    (doseq [sel [".studio-header" ".studio-sidebar" ".studio-panel"]]
+      (when-let [el (.querySelector js/document sel)]
+        (set! (.-inert el) inert?)))
+    (if inert?
+      (.add (.-classList js/document.body) "is-stage-fullscreen")
+      (.remove (.-classList js/document.body) "is-stage-fullscreen"))))
+
+(defn- use-fullscreen-inert!
+  [expanded?]
+  (react/useEffect
+   (fn []
+     (set-bg-inert! expanded?)
+     (fn [] (set-bg-inert! false)))
+   #js [expanded?]))
+
 (defn- studio-app-view
   []
   (let [s @!db
@@ -131,6 +167,7 @@
         params (state/effective-lesson-params s lid)
         paused? (boolean (:app/paused? s))]
     (use-lesson-title! lesson)
+    (use-fullscreen-inert! (state/stage-expanded? s))
     [:div.studio-shell
      [skip-link]
      [studio-header lesson paused?]
