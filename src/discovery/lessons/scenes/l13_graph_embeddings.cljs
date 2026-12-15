@@ -72,6 +72,7 @@
                           "uPointScale" (js-obj "value" 1.0)
                           "uDpr" (js-obj "value" 1.0)
                           "uActiveCluster" (js-obj "value" -1.0)
+                          "uNodeOpacity" (js-obj "value" 0.90)
                           "uPalette" (js-obj "value" (make-palette-arr)))}))
 
 (defn- make-edge-mat
@@ -87,6 +88,7 @@
                           "uCurveMode" (js-obj "value" 1.0)
                           "uCurvature" (js-obj "value" 0.35)
                           "uSegments" (js-obj "value" 14.0)
+                          "uEdgeOpacity" (js-obj "value" 0.55)
                           "uCentroidsFrom"
                           (js-obj "value" (ggeom/make-centroid-vec3s))
                           "uCentroidsTo"
@@ -145,11 +147,13 @@
         segs (if (= ec :straight) 1 (:graph/curve-segments spec))]
     (j/assoc-in! pu [:uPointScale :value] (:graph/point-size spec))
     (j/assoc-in! pu [:uActiveCluster :value] cidx)
+    (j/assoc-in! pu [:uNodeOpacity :value] (:graph/node-opacity spec))
     (j/assoc-in! eu [:uMinCos :value] (:graph/min-cosine spec))
     (j/assoc-in! eu [:uActiveCluster :value] cidx)
     (j/assoc-in! eu [:uCurveMode :value] (get ggeom/curve-mode->num ec 1.0))
     (j/assoc-in! eu [:uCurvature :value] (:graph/curve-strength spec))
     (j/assoc-in! eu [:uSegments :value] (double segs))
+    (j/assoc-in! eu [:uEdgeOpacity :value] (:graph/edge-opacity spec))
     (.setDrawRange ^js edge-geom 0 (* 2 segs))))
 
 (defn- use-graph-sync!

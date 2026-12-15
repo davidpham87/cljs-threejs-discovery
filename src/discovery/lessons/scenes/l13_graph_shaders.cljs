@@ -7,6 +7,7 @@
 uniform float uPointScale;
 uniform float uDpr;
 uniform float uActiveCluster;
+uniform float uNodeOpacity;
 uniform vec3 uPalette[8];
 attribute vec3 aFrom;
 attribute vec2 aClusterDeg;
@@ -19,7 +20,7 @@ void main() {
   bool isActive = (uActiveCluster < -0.5) ||
                   (abs(float(cid) - uActiveCluster) < 0.4);
   vColor = uPalette[cid];
-  vAlpha = isActive ? 0.92 : 0.10;
+  vAlpha = isActive ? uNodeOpacity : (0.11 * uNodeOpacity);
   vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
   float baseSz = mix(3.4, 9.2, deg) * uPointScale;
   float cMult = isActive ? 1.0 : 0.52;
@@ -34,7 +35,7 @@ varying float vAlpha;
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(p, p);
-  if (r2 > 1.0) discard;
+  if (r2 > 1.0 || vAlpha <= 0.005) discard;
   float core = smoothstep(1.0, 0.12, r2);
   vec3 lit = mix(vColor * 0.85, min(vec3(1.0), vColor + 0.28), core * 0.45);
   gl_FragColor = vec4(lit, vAlpha * core);
@@ -48,6 +49,7 @@ uniform vec3 uPalette[8];
 uniform float uCurveMode;
 uniform float uCurvature;
 uniform float uSegments;
+uniform float uEdgeOpacity;
 uniform vec3 uCentroidsFrom[8];
 uniform vec3 uCentroidsTo[8];
 attribute vec3 aSrcFrom;
@@ -107,7 +109,7 @@ void main() {
   }
   vColor = mix(uPalette[cu], uPalette[cv], t);
   float strength = smoothstep(uMinCos, 1.0, cosW);
-  vAlpha = mix(0.16, 0.56, strength);
+  vAlpha = mix(0.285 * uEdgeOpacity, uEdgeOpacity, strength);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(curvePos, 1.0);
 }")
 
