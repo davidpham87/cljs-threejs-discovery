@@ -2,8 +2,9 @@
   "Pure data-driven parameter controls renderer over a lesson's :lesson/controls spec.")
 
 (defn- control-dom-id
-  [lesson-id k]
-  (str "ctrl-" (name lesson-id) "-" (or (namespace k) "p") "-" (name k)))
+  [prefix lesson-id k]
+  (str (or prefix "ctrl") "-" (name lesson-id) "-"
+       (or (namespace k) "p") "-" (name k)))
 
 (defn- step-decimals
   [step]
@@ -84,9 +85,9 @@
            (mapv #(choice-option-btn key val on-change-param %) options))]))
 
 (defn- render-control
-  [lesson-id params on-change-param {:control/keys [key type] :as spec}]
+  [prefix lesson-id params on-change-param {:control/keys [key type] :as spec}]
   (let [val (get params key)
-        input-id (control-dom-id lesson-id key)]
+        input-id (control-dom-id prefix lesson-id key)]
     (case type
       :range  (render-range-control input-id val on-change-param spec)
       :toggle (render-toggle-control input-id val on-change-param spec)
@@ -94,14 +95,16 @@
       nil)))
 
 (defn controls-panel
-  "Renders all controls declared in (:lesson/controls lesson) plus a reset action."
-  [{:keys [lesson params on-change-param on-reset]}]
+  "Renders all controls in (:lesson/controls lesson) with optional id-prefix."
+  [{:keys [lesson params on-change-param on-reset id-prefix reset-label]}]
   (let [lesson-id (:lesson/id lesson)
-        controls (:lesson/controls lesson)]
+        controls (:lesson/controls lesson)
+        prefix (or id-prefix "ctrl")]
     [:div.control-group
      (into [:<>]
-           (mapv #(render-control lesson-id params on-change-param %) controls))
+           (mapv #(render-control prefix lesson-id params on-change-param %)
+                 controls))
      [:button.action-btn
       {:type "button"
        :on-click #(when on-reset (on-reset))}
-      "Reset Lesson Parameters"]]))
+      (or reset-label "Reset Lesson Parameters")]]))

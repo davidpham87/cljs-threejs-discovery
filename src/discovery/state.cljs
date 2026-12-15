@@ -19,6 +19,8 @@
       :app/solutions {}
       :app/saved-params {}
       :app/active-tab (or active-tab :guide)
+      :app/stage-mode :normal
+      :app/fs-controls-open? true
       :app/paused? (boolean paused?)})))
 
 (defn select-lesson
@@ -104,6 +106,31 @@
   "Sets the active inspector/guide tab on the studio state."
   [state tab]
   (assoc state :app/active-tab tab))
+
+(def valid-stage-modes
+  "Supported stage viewport modes."
+  #{:normal :theater :fullscreen})
+
+(defn set-stage-mode
+  "Updates :app/stage-mode to mode when valid, else :normal."
+  [state mode]
+  (assoc state :app/stage-mode
+         (if (contains? valid-stage-modes mode) mode :normal)))
+
+(defn exit-stage-fullscreen
+  "Exits theater or browser fullscreen back to :normal stage mode."
+  [state]
+  (assoc state :app/stage-mode :normal))
+
+(defn toggle-fs-controls
+  "Toggles visibility of the collapsible floating control drawer."
+  [state]
+  (update state :app/fs-controls-open? not))
+
+(defn stage-expanded?
+  "True when the stage is in :theater or :fullscreen mode."
+  [state]
+  (not= :normal (:app/stage-mode state :normal)))
 
 (defn- slug->kebab-str
   [raw]
