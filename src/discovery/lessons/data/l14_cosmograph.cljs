@@ -25,6 +25,8 @@
    :cosmos/curve-segments 19
    :cosmos/link-style :solid
    :cosmos/point-shape :circle
+   :cosmos/point-opacity 0.95
+   :cosmos/link-opacity 0.40
    :cosmos/min-cosine 0.72
    :cosmos/cluster-filter :all})
 
@@ -67,15 +69,22 @@
     :cosmos/link-style :solid :cosmos/point-shape :diamond
     :cosmos/min-cosine 0.72 :cosmos/cluster-filter :all}})
 
+(defn- clamp-unit
+  [v fallback]
+  (m/clamp (double (if (number? v) v fallback)) 0.0 1.0))
+
 (defn- sanitize-params
   [merged]
   (let [cd (m/clamp (double (or (:cosmos/curve-distance merged) 0.5)) 0.0 1.5)
         cw (m/clamp (double (or (:cosmos/curve-weight merged) 0.8)) 0.1 2.0)
         cs (m/clamp (int (or (:cosmos/curve-segments merged) 19)) 5 25)
+        po (clamp-unit (:cosmos/point-opacity merged) 0.95)
+        lo (clamp-unit (:cosmos/link-opacity merged) 0.40)
         mc (m/clamp (double (or (:cosmos/min-cosine merged) 0.72)) 0.58 0.92)]
     (assoc merged
            :cosmos/min-cosine mc :cosmos/curve-distance cd
            :cosmos/curve-weight cw :cosmos/curve-segments cs
+           :cosmos/point-opacity po :cosmos/link-opacity lo
            :cosmos/seed-layout (or (:cosmos/seed-layout merged) :manifold-xy)
            :cosmos/dataset (or (:cosmos/dataset merged) :ego-hubs-500)
            :cosmos/cluster-filter (or (:cosmos/cluster-filter merged) :all)

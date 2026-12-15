@@ -121,30 +121,37 @@
                                  0.0 1.0)
    :simulationCollisionPadding 1.5})
 
+(defn- clamp-unit
+  [v fallback]
+  (m/clamp (double (if (number? v) v fallback)) 0.0 1.0))
+
 (defn- config-points
   [params]
-  {:backgroundColor "#050814"
-   :pointDefaultShape (get point-shape-codes (:cosmos/point-shape params) 0)
-   :pointSizeScale 1.0
-   :pointOpacity 0.95
-   :pointDefaultStrokeWidth 0.8
-   :pointDefaultStrokeColor "auto"
-   :pointStrokeContrast 0.08
-   :pointGreyoutOpacity 0.12
-   :renderHoveredPointRing true
-   :hoveredPointRingColor "#f8fafc"
-   :focusedPointRingColor "#fde047"})
+  (let [pt-op (clamp-unit (:cosmos/point-opacity params) 0.95)]
+    {:backgroundColor "#050814"
+     :pointDefaultShape (get point-shape-codes (:cosmos/point-shape params) 0)
+     :pointSizeScale 1.0
+     :pointOpacity pt-op
+     :pointDefaultStrokeWidth 0.8
+     :pointDefaultStrokeColor "auto"
+     :pointStrokeContrast 0.08
+     :pointGreyoutOpacity (min 0.12 (* 0.15 pt-op))
+     :renderHoveredPointRing true
+     :hoveredPointRingColor "#f8fafc"
+     :focusedPointRingColor "#fde047"}))
 
 (defn- config-links
   [params]
   (let [curved? (boolean (:cosmos/curved-links? params))
+        link-op (clamp-unit (:cosmos/link-opacity params) 0.40)
         dense? (and (= (:cosmos/dataset params) :embeddinggemma-10k)
-                    (not curved?))
+                    (not curved?)
+                    (>= link-op 0.99))
         cdist (m/clamp (double (or (:cosmos/curve-distance params) 0.5))
                        0.0 1.5)
         cw (m/clamp (double (or (:cosmos/curve-weight params) 0.8)) 0.1 2.0)
         csegs (m/clamp (int (or (:cosmos/curve-segments params) 19)) 5 25)]
-    {:renderLinks true :linkDefaultWidth 1.0 :linkOpacity 0.38
+    {:renderLinks true :linkDefaultWidth 1.0 :linkOpacity link-op
      :linkDefaultStyle (get link-style-codes (:cosmos/link-style params) 0)
      :linkColorInterpolateFromEndpoints true :linkBlending (not dense?)
      :curvedLinks curved? :curvedLinkSegments csegs :curvedLinkWeight cw
@@ -209,6 +216,11 @@
        (<= 0.1 (double (:curvedLinkWeight cfg 0.8)) 2.0)
        (<= 5 (int (:curvedLinkSegments cfg 19)) 25)))
 
+(defn- opacity-cfg-ok?
+  [cfg]
+  (and (<= 0.0 (double (:pointOpacity cfg 0.95)) 1.0)
+       (<= 0.0 (double (:linkOpacity cfg 0.40)) 1.0)))
+
 (defn check-cosmos-invariants
   "Verifies coordinate scaling, cluster separation, RGBA range, and config."
   [{:keys [config coords-2d anchors rgba-colors links n-nodes seed-layout]}]
@@ -225,4 +237,5 @@
      :anchors-separated? (pairwise-anchors-ok? anchors 400.0)
      :rgba-in-unit-range? (rgba-valid? rgba-colors) :forces-bounded? forces-ok?
      :links-valid? (links-valid? links n-nodes)
-     :bezier-params-bounded? (bezier-cfg-ok? config)}))
+     :bezier-params-bounded? (bezier-cfg-ok? config)
+     :opacity-bounded? (opacity-cfg-ok? config)}))

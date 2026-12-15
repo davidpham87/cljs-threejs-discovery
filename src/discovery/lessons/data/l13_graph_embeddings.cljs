@@ -87,6 +87,8 @@
    :graph/curve-segments 14
    :graph/cluster-filter :all
    :graph/point-size 1.0
+   :graph/node-opacity 0.90
+   :graph/edge-opacity 0.55
    :graph/auto-orbit? true})
 
 (def solution-overrides
@@ -143,6 +145,10 @@
     :sphere (:sphere-coords g)
     (:manifold-coords g)))
 
+(defn- clamp-unit
+  [v fallback]
+  (m/clamp (double (if (number? v) v fallback)) 0.0 1.0))
+
 (defn- sanitize-graph-params
   [merged]
   (let [ec (if (#{:straight :quadratic :cubic :bundled}
@@ -153,11 +159,13 @@
         cs (m/clamp (double (or (:graph/curve-strength merged) 0.35)) 0.0 1.0)
         segs (m/clamp (int (or (:graph/curve-segments merged) 14)) 4 24)
         mc (m/clamp (double (or (:graph/min-cosine merged) 0.72)) 0.55 0.95)
-        ps (m/clamp (double (or (:graph/point-size merged) 1.0)) 0.6 2.2)]
-    {:layout lay :ec ec :cs cs :segs segs :min-cos mc :ps ps}))
+        ps (m/clamp (double (or (:graph/point-size merged) 1.0)) 0.6 2.2)
+        no (clamp-unit (:graph/node-opacity merged) 0.90)
+        eo (clamp-unit (:graph/edge-opacity merged) 0.55)]
+    {:layout lay :ec ec :cs cs :segs segs :min-cos mc :ps ps :no no :eo eo}))
 
 (defn- build-spec-inv
-  [g lay vis {:keys [ec cs segs]}]
+  [g lay vis {:keys [ec cs segs no eo]}]
   (let [inv (graph/check-graph-invariants
              {:n-nodes (:n-nodes g) :coords (layout-coords g lay)
               :sphere-coords (:sphere-coords g) :edges (:edges g)
@@ -168,6 +176,7 @@
              :c-src [1.6 1.0 -0.4] :c-dst [-1.4 -0.4 0.7]})]
     (assoc inv
            :edge-curve ec :curve-segments segs
+           :opacity-bounded? (and (<= 0.0 no 1.0) (<= 0.0 eo 1.0))
            :bezier-valid? (every? true? (vals bz)))))
 
 (def ^:private eg2-model-info
@@ -175,26 +184,30 @@
    :edges 26000 :pca-variance [0.03201 0.02574 0.02065]
    :manifold-knn-retention 0.2703})
 
+(defn- assemble-scene-spec
+  [merged {:keys [layout ec cs segs min-cos ps no eo] :as san} cf cid g vis]
+  {:graph/dataset (or (:graph/dataset merged) :embeddinggemma-10k)
+   :graph/layout layout :graph/min-cosine min-cos
+   :graph/show-edges? (boolean (:graph/show-edges? merged))
+   :graph/edge-curve ec :graph/curve-strength cs :graph/curve-segments segs
+   :graph/cluster-filter cf :graph/cluster-index cid :graph/point-size ps
+   :graph/node-opacity no :graph/edge-opacity eo
+   :graph/auto-orbit? (boolean (:graph/auto-orbit? merged))
+   :graph/model-info eg2-model-info :graph/clusters eg2-clusters
+   :graph/sample-preview (vec (take 5 (:titles g)))
+   :graph/invariant-check (build-spec-inv g layout vis san)})
+
 (defn scene-spec
   "Pure value compilation returning Lesson 14 render parameters and invariants."
   [params]
   (let [ovr (some-> (:lesson/solution params) solution-overrides)
         merged (merge defaults params ovr)
         san (sanitize-graph-params merged)
-        {:keys [layout ec cs segs min-cos ps]} san
         cf (or (:graph/cluster-filter merged) :all)
         cid (if (= cf :all) -1 (get cluster-key->idx cf -1))
         g synthetic-concept-graph
-        vis (graph/filter-edges (:edges g) min-cos (:clusters g) cid)]
-    {:graph/dataset (or (:graph/dataset merged) :embeddinggemma-10k)
-     :graph/layout layout :graph/min-cosine min-cos
-     :graph/show-edges? (boolean (:graph/show-edges? merged))
-     :graph/edge-curve ec :graph/curve-strength cs :graph/curve-segments segs
-     :graph/cluster-filter cf :graph/cluster-index cid :graph/point-size ps
-     :graph/auto-orbit? (boolean (:graph/auto-orbit? merged))
-     :graph/model-info eg2-model-info :graph/clusters eg2-clusters
-     :graph/sample-preview (vec (take 5 (:titles g)))
-     :graph/invariant-check (build-spec-inv g layout vis san)}))
+        vis (graph/filter-edges (:edges g) (:min-cos san) (:clusters g) cid)]
+    (assemble-scene-spec merged san cf cid g vis)))
 
 (defn copy-xyz-idx!
   "Copies 3 float coordinates from old-i to new-i across flat XYZ arrays."

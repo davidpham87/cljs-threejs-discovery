@@ -290,8 +290,14 @@
      {:control/key :graph/point-size :control/label "Node Point Scale"
       :control/type :range :control/min 0.6 :control/max 2.2
       :control/step 0.1 :control/unit "x"}
+     {:control/key :graph/node-opacity :control/label "Node Opacity"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
      {:control/key :graph/show-edges? :control/label "Show k-NN Cosine Edges"
       :control/type :toggle}
+     {:control/key :graph/edge-opacity :control/label "Edge Opacity"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
      {:control/key :graph/edge-curve :control/label "Edge Curve Mode"
       :control/type :choice
       :control/options [{:value :straight :label "Straight"}
@@ -380,6 +386,12 @@
                         {:value :diamond :label "Diamond"}
                         {:value :hexagon :label "Hexagon"}
                         {:value :star :label "Star"}]}
+     {:control/key :cosmos/point-opacity :control/label "Node Opacity"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
+     {:control/key :cosmos/link-opacity :control/label "Link Opacity"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
      {:control/key :cosmos/min-cosine :control/label "Cosine Edge Cutoff"
       :control/type :range :control/min 0.58 :control/max 0.92
       :control/step 0.02 :control/unit ""}

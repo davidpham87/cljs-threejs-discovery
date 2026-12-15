@@ -95,6 +95,9 @@
   (testing "Lesson 15 legacy contract, hash routing, and 4 solutions pass"
     (let [legacy (d14/scene-spec {})]
       (is (= 0.5 (:cosmos/curve-distance legacy)))
+      (is (approx= 0.95 (:cosmos/point-opacity legacy) 1e-6))
+      (is (approx= 0.40 (:cosmos/link-opacity legacy) 1e-6))
+      (is (true? (get-in legacy [:cosmos/invariant-check :opacity-bounded?])))
       (is (true? (get-in legacy [:cosmos/invariant-check
                                  :bezier-params-bounded?]))))
     (is (contains? catalog/valid-ids :15-cosmograph-gpu-graph))
@@ -117,4 +120,29 @@
                                                   :forces-bounded?
                                                   :links-valid?
                                                   :bezier-params-bounded?
-                                                  ]))))))))
+                                                  :opacity-bounded?]))))))))
+
+(deftest l15-opacity-config-and-clamping-test
+  (testing "point & link opacity preserve 0.0, clamp bounds, and keep blending"
+    (let [zcfg (cosmos/compile-graph-config
+                {:cosmos/point-opacity 0.0 :cosmos/link-opacity -0.5})
+          dcfg (cosmos/compile-graph-config
+                {:cosmos/dataset :embeddinggemma-10k :cosmos/curved-links? false
+                 :cosmos/link-opacity 0.25 :cosmos/point-opacity 2.5})]
+      (is (= 0.0 (:pointOpacity zcfg)))
+      (is (= 0.0 (:pointGreyoutOpacity zcfg)))
+      (is (= 0.0 (:linkOpacity zcfg)))
+      (is (= 1.0 (:pointOpacity dcfg)))
+      (is (approx= 0.25 (:linkOpacity dcfg) 1e-6))
+      (is (true? (:linkBlending dcfg))))
+    (loop [seed 8081 i 0]
+      (when (< i 24)
+        (let [[s1 u1] (next-rng seed) [s2 u2] (next-rng s1)
+              raw-p (if (zero? (mod i 6)) nil (- (* 3.0 u1) 1.0))
+              raw-l (if (zero? (mod i 5)) nil (- (* 3.0 u2) 1.0))
+              sp (d14/scene-spec {:cosmos/point-opacity raw-p
+                                  :cosmos/link-opacity raw-l})]
+          (is (<= 0.0 (:cosmos/point-opacity sp) 1.0))
+          (is (<= 0.0 (:cosmos/link-opacity sp) 1.0))
+          (is (true? (get-in sp [:cosmos/invariant-check :opacity-bounded?])))
+          (recur s2 (inc i)))))))

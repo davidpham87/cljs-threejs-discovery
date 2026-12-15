@@ -110,6 +110,9 @@
   (testing "all layouts & legacy contract satisfy graph + bezier invariants"
     (let [legacy (d13/scene-spec {})]
       (is (= :quadratic (:graph/edge-curve legacy)))
+      (is (approx= 0.9 (:graph/node-opacity legacy) 1e-6))
+      (is (approx= 0.55 (:graph/edge-opacity legacy) 1e-6))
+      (is (true? (get-in legacy [:graph/invariant-check :opacity-bounded?])))
       (is (true? (get-in legacy [:graph/invariant-check :bezier-valid?]))))
     (doseq [lay [:manifold :pca :sphere]
             ds [:embeddinggemma-10k :ego-hubs-500 :synthetic-small]]
@@ -120,6 +123,7 @@
                                                   :sphere-normalized?
                                                   :edges-valid?
                                                   :cosines-bounded?
+                                                  :opacity-bounded?
                                                   :bezier-valid?])))))))
   (testing "catalog entry, hash routing, legacy alias, and 4 solutions pass"
     (is (contains? catalog/valid-ids :14-graph-embeddinggemma2))
@@ -133,4 +137,24 @@
       (let [inv (:graph/invariant-check
                  (d13/scene-spec {:lesson/solution sid}))]
         (is (true? (:bezier-valid? inv)))
+        (is (true? (:opacity-bounded? inv)))
         (is (true? (:coords-finite? inv)))))))
+
+(deftest l14-opacity-clamping-pbt-test
+  (testing "explicit 0.0 and 24 random opacities clamp cleanly to [0.0, 1.0]"
+    (let [zeroed (d13/scene-spec {:graph/node-opacity 0.0
+                                  :graph/edge-opacity 0.0})]
+      (is (= 0.0 (:graph/node-opacity zeroed)))
+      (is (= 0.0 (:graph/edge-opacity zeroed)))
+      (is (true? (get-in zeroed [:graph/invariant-check :opacity-bounded?]))))
+    (loop [seed 7001 i 0]
+      (when (< i 24)
+        (let [[s1 u1] (next-rng seed) [s2 u2] (next-rng s1)
+              raw-n (if (zero? (mod i 6)) nil (- (* 3.0 u1) 1.0))
+              raw-e (if (zero? (mod i 5)) nil (- (* 3.0 u2) 1.0))
+              sp (d13/scene-spec {:graph/node-opacity raw-n
+                                  :graph/edge-opacity raw-e})]
+          (is (<= 0.0 (:graph/node-opacity sp) 1.0))
+          (is (<= 0.0 (:graph/edge-opacity sp) 1.0))
+          (is (true? (get-in sp [:graph/invariant-check :opacity-bounded?])))
+          (recur s2 (inc i)))))))
