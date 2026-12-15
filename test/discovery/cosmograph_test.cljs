@@ -1,6 +1,6 @@
 (ns discovery.cosmograph-test
-  "Unit & property-based tests for discovery.cosmograph-spec and Lesson 14
-   (Cosmograph & @cosmos.gl/graph) pure buffer builders and catalog integration."
+  "Unit & property-based tests for discovery.cosmograph-spec and Lesson 15
+   (Cosmograph & @cosmos.gl/graph) buffer builders and catalog integration."
   (:require [cljs.test :refer [deftest is testing]]
             [discovery.catalog :as catalog]
             [discovery.cosmograph-spec :as cosmos]
@@ -35,7 +35,8 @@
     (loop [seed 1337 idx 0]
       (when (< idx 30)
         (let [[next-s coords] (gen-3d-coords seed (+ 8 (mod idx 15)))
-              c2d (cosmos/project-coords-2d coords cosmos/default-space-size 3.6)]
+              c2d (cosmos/project-coords-2d
+                   coords cosmos/default-space-size 3.6)]
           (is (= (count coords) (count c2d)))
           (doseq [[x y] c2d]
             (is (<= 0.0 x cosmos/default-space-size))
@@ -60,21 +61,26 @@
           hi (cosmos/filter-edges-for-cosmos edges 0.75)]
       (is (>= (count lo) (count hi)))
       (is (= [[0 1 0.91]] hi))))
-  (testing "compile-graph-config omits deprecated/3D keys and clamps physics"
+  (testing "compile-graph-config clamps physics & rational Bézier params"
     (let [cfg (cosmos/compile-graph-config
                {:cosmos/sim-running? true :cosmos/cluster-force 9.0
                 :cosmos/repulsion 0.01 :cosmos/curved-links? true
-                :cosmos/link-style :dashed :cosmos/point-shape :star})]
+                :cosmos/curve-distance 4.0 :cosmos/curve-weight -1.0
+                :cosmos/curve-segments 99 :cosmos/link-style :dashed
+                :cosmos/point-shape :star})]
       (is (= 1.0 (:simulationCluster cfg)))
       (is (= 0.2 (:simulationRepulsion cfg)))
       (is (true? (:curvedLinks cfg)))
+      (is (= 1.5 (:curvedLinkControlPointDistance cfg)))
+      (is (= 0.1 (:curvedLinkWeight cfg)))
+      (is (= 25 (:curvedLinkSegments cfg)))
       (is (= 1 (:linkDefaultStyle cfg)))
       (is (= 6 (:pointDefaultShape cfg)))
       (is (nil? (:spaceSize cfg)))
       (is (nil? (:spaceDimensions cfg))))))
 
 (deftest l14-buffers-spec-and-catalog-test
-  (testing "build-cosmos-buffers outputs stride-2 Float32Arrays & symmetric adj"
+  (testing "build-cosmos-buffers outputs stride-2 Float32Arrays & adj"
     (let [bundle (d13/synth-to-bundle d13/synthetic-concept-graph)
           spec (d14/scene-spec {:cosmos/seed-layout :pca-2d
                                 :cosmos/min-cosine 0.70})
@@ -86,7 +92,11 @@
       (is (= n (alength (:sizes bufs))))
       (is (= (* 2 (:n-kept bufs)) (alength (:links bufs))))
       (is (= 16 (alength (:cluster-positions bufs))))))
-  (testing "Lesson 15 registration, hash routing, alias, and 3 solutions pass"
+  (testing "Lesson 15 legacy contract, hash routing, and 4 solutions pass"
+    (let [legacy (d14/scene-spec {})]
+      (is (= 0.5 (:cosmos/curve-distance legacy)))
+      (is (true? (get-in legacy [:cosmos/invariant-check
+                                 :bezier-params-bounded?]))))
     (is (contains? catalog/valid-ids :15-cosmograph-gpu-graph))
     (is (= :cosmos-gl (:lesson/stage-engine
                        (get catalog/by-id :15-cosmograph-gpu-graph))))
@@ -96,13 +106,15 @@
     (is (= :15-cosmograph-gpu-graph
            (state/parse-lesson-hash "#14-cosmograph-gpu-graph" catalog/valid-ids
                                     catalog/legacy-hash-aliases)))
-    (is (= 3 (count (get solutions/by-lesson :15-cosmograph-gpu-graph))))
-    (doseq [sid [:l14-ex1-gpu-clustering-10k
-                 :l14-ex2-collision-curved
-                 :l14-ex3-stats-ml-ego-focus]]
-      (let [inv (:cosmos/invariant-check (d14/scene-spec {:lesson/solution sid}))]
+    (is (= 4 (count (get solutions/by-lesson :15-cosmograph-gpu-graph))))
+    (doseq [sid [:l14-ex1-gpu-clustering-10k :l14-ex2-collision-curved
+                 :l14-ex3-stats-ml-ego-focus :l14-ex4-rational-bezier-arcs]]
+      (let [inv (:cosmos/invariant-check
+                 (d14/scene-spec {:lesson/solution sid}))]
         (is (every? true? (vals (select-keys inv [:coords-in-space?
                                                   :anchors-separated?
                                                   :rgba-in-unit-range?
                                                   :forces-bounded?
-                                                  :links-valid?]))))))))
+                                                  :links-valid?
+                                                  :bezier-params-bounded?
+                                                  ]))))))))

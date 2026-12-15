@@ -24,6 +24,13 @@ LoTTE StackExchange k-NN graph.
   for Grid-Pyramid/Monte-Carlo **Many-Body Repulsion**, **Link Springs**,
   **Topic Clustering Force** (`setPointClusters` + `setClusterPositions`),
   **Seed Attractors**, and **Spatial-Hash Collision Force**.
+- **Rational Conic Bézier Links (`conicParametricCurve`):**
+  `@cosmos.gl/graph` tessellates curved edges directly inside WebGL2 vertex
+  shaders using a rational quadratic conic Bézier formula parameterized by three
+  controls — control-point offset $d = \texttt{curvedLinkControlPointDistance}$
+  (`0.0..1.0`), midpoint conic weight $w = \texttt{curvedLinkWeight}$ (`0.0..2.0`,
+  where $w=1$ is a standard quadratic parabola and $w<1$ flattens toward the
+  chord), and triangle subdivisions $\texttt{curvedLinkSegments}$ (`2..32`).
 - **Stride-2 Zero-Copy Typed Arrays & Async Initialization:**
   In `@cosmos.gl/graph` v3, `new Graph(div, config)` returns immediately and
   queues method calls until `graph.ready`. Coordinates upload as flat `Float32Array`
@@ -46,7 +53,7 @@ LoTTE StackExchange k-NN graph.
 ```text
 +-----------------------------------------------------------------------------+
 |  COSMOGRAPH ECOSYSTEM (https://cosmograph.app/library/)                     |
-|  1. @cosmos.gl/graph (MIT)    -> WebGL2/luma.gl 2D GPU Force Simulation     |
+|  1. @cosmos.gl/graph (MIT)    -> WebGL2/luma.gl 2D GPU Force + Conic Curves |
 |  2. @cosmograph/cosmos (NC)   -> Adds 3D orbit (spaceDimensions: 3)         |
 |  3. @cosmograph/cosmograph    -> DuckDB-WASM SQL, Parquet, Timeline, vgplot |
 +-----------------------------------------------------------------------------+
@@ -57,8 +64,8 @@ LoTTE StackExchange k-NN graph.
 | discovery.cosmograph-spec           |   | new Graph(div, config)            |
 | discovery.lessons.data.l14_cosmogr  |-->| .setPointPositions(f32, true)     |
 |  - project [x y z] -> [0, 4096] 2D  |   | .setPointClusters / Anchors       |
-|  - compile GraphConfigInterface EDN |   | .setConfigPartial(#js {...})      |
-|  - validate anchors & force bounds  |   | .render(alpha, 0) / .destroy()    |
+|  - compile GraphConfig + Bézier EDN |   | .setConfigPartial(#js {...})      |
+|  - validate anchors & curve bounds  |   | .render(alpha, 0) / .destroy()    |
 +-------------------------------------+   +-----------------------------------+
 ```
 
@@ -67,20 +74,21 @@ LoTTE StackExchange k-NN graph.
 ## 1. Understand the Problem
 
 - **Unknown:** How do we embed Cosmograph's live GPU force-directed WebGL2
-  engine inside our persistent React Three Fiber studio without breaking WebGL
-  contexts on R3F lessons (`01–14`), leaking DOM listeners, or letting Closure
-  `:advanced` minification rename `@cosmos.gl/graph` API calls?
+  engine (including its rational conic Bézier link shader) inside our persistent
+  React Three Fiber studio without breaking WebGL contexts on R3F lessons
+  (`01–14`) or letting Closure `:advanced` rename `@cosmos.gl/graph` API calls?
 - **Given:** Real `EmbeddingGemma 2` `10,097`-node / `26,000`-edge topology,
-  8 topic anchors, physics force sliders, shapes/links styles, and pure CLJS
-  data modules.
-- **Condition:** Coordinates map cleanly into `[0, 4096]`, force parameters stay
-  bounded, `[r3f/canvas]` stays hidden rather than destroyed during Lesson 15,
-  and all `:advanced` builds pass with zero warnings.
+  8 topic anchors, physics force sliders, shapes/links styles (conic distance,
+  weight, segments), and pure CLJS data modules.
+- **Condition:** Coordinates map cleanly into `[0, 4096]`, force and rational
+  Bézier parameters stay bounded, `[r3f/canvas]` stays hidden rather than
+  destroyed during Lesson 15, and all `:advanced` builds pass with zero warnings.
 
 ## 2. Devise a Plan
 
-1. Implement pure projection, cluster-anchor placement, EDN config compilation,
-   and invariant verification in `src/discovery/cosmograph_spec.cljs`.
+1. Implement pure projection, cluster-anchor placement, EDN config + rational
+   conic Bézier compilation, and invariant verification in
+   `src/discovery/cosmograph_spec.cljs`.
 2. Build typed stride-2/stride-4 array builders and exercise presets in
    `src/discovery/lessons/data/l14_cosmograph.cljs`.
 3. Update `src/discovery/ui/stage.cljs` to swap cleanly between `[r3f/canvas]`
@@ -125,6 +133,9 @@ LoTTE StackExchange k-NN graph.
 3. **Highlight Stats & ML Stars Around Seed Attractors:**
    Filter to `:c4` (`Stats & ML`) with `Star` glyphs and `Seed Attractor Pull`
    (`0.15`), then click any node to inspect its 1-hop semantic neighborhood.
+4. **Tune Rational Conic Bézier Weight & Control Distance:**
+   Set `Bézier Control Distance` to `1.05` and `Rational Bézier Weight` to `1.5`
+   over `23` segments to switch edges to pronounced hyperbolic conic arcs.
 
 ---
 
@@ -134,5 +145,6 @@ By the end of this lesson, you should be able to:
 
 - **Cosmograph Architecture & License Layers:** Distinguish MIT `@cosmos.gl/graph` (2D WebGL2 GPU force engine) from CC-BY-NC-4.0 `@cosmograph/cosmos` (3D orbit) and `@cosmograph/cosmograph` (DuckDB-WASM SQL, Parquet, Timeline, Histograms, `vgplot`).
 - **GPU Force Simulation & Spatial-Hash Tuning:** Configure GPU many-body repulsion, link springs, topic-ring Clustering Force, Seed Attractors, and Spatial-Hash Collision Force via `Float32Array` buffers.
+- **Rational Conic Bézier Links (`conicParametricCurve`):** Shape 2D WebGL2 graph edges via `curvedLinkControlPointDistance`, rational conic weight `w` (elliptic vs. hyperbolic), and `curvedLinkSegments`.
 - **Honest WebGL2 Library Lifecycle & Closure Safety:** Manage async `Graph(div, cfg)` lifecycle with `setConfigPartial`, transition-safe `render(alpha, 0)`, `.destroy()` cleanup, and string-keyed `^js` interop in `:advanced` builds.
 - **Data-Viz Graph Engine Selection:** Decide objectively when to choose custom Three.js shaders (Lesson 14) vs. Cosmograph/`cosmos.gl` (>50k GPU physics, dragging, SQL cross-filtering) vs. `Sigma.js` or `react-force-graph-3d`.

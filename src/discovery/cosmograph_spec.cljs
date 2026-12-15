@@ -139,16 +139,16 @@
   [params]
   (let [curved? (boolean (:cosmos/curved-links? params))
         dense? (and (= (:cosmos/dataset params) :embeddinggemma-10k)
-                    (not curved?))]
-    {:renderLinks true
-     :linkDefaultWidth 1.0
-     :linkOpacity 0.38
+                    (not curved?))
+        cdist (m/clamp (double (or (:cosmos/curve-distance params) 0.5))
+                       0.0 1.5)
+        cw (m/clamp (double (or (:cosmos/curve-weight params) 0.8)) 0.1 2.0)
+        csegs (m/clamp (int (or (:cosmos/curve-segments params) 19)) 5 25)]
+    {:renderLinks true :linkDefaultWidth 1.0 :linkOpacity 0.38
      :linkDefaultStyle (get link-style-codes (:cosmos/link-style params) 0)
-     :linkColorInterpolateFromEndpoints true
-     :linkBlending (not dense?)
-     :curvedLinks curved?
-     :curvedLinkSegments 19
-     :curvedLinkWeight 0.8}))
+     :linkColorInterpolateFromEndpoints true :linkBlending (not dense?)
+     :curvedLinks curved? :curvedLinkSegments csegs :curvedLinkWeight cw
+     :curvedLinkControlPointDistance cdist}))
 
 (defn compile-graph-config
   "Compiles pure Lesson 14 EDN parameters into GraphConfigInterface map."
@@ -203,6 +203,12 @@
     (pos? (double (:simulationAttractor cfg 0))) (conj :attractor)
     (pos? (double (:simulationCollision cfg 0))) (conj :collision)))
 
+(defn- bezier-cfg-ok?
+  [cfg]
+  (and (<= 0.0 (double (:curvedLinkControlPointDistance cfg 0.5)) 1.5)
+       (<= 0.1 (double (:curvedLinkWeight cfg 0.8)) 2.0)
+       (<= 5 (int (:curvedLinkSegments cfg 19)) 25)))
+
 (defn check-cosmos-invariants
   "Verifies coordinate scaling, cluster separation, RGBA range, and config."
   [{:keys [config coords-2d anchors rgba-colors links n-nodes seed-layout]}]
@@ -214,12 +220,9 @@
                         (<= 0.0 (:simulationCollision config) 1.0)
                         (<= 0.0 (:simulationAttractor config) 1.0))]
     {:engine "@cosmos.gl/graph@3.6.1 (MIT WebGL2)"
-     :seed-layout seed-layout
-     :n-nodes n-nodes
-     :n-visible-links (count links)
-     :active-forces (active-forces config)
-     :coords-in-space? in-space?
+     :seed-layout seed-layout :n-nodes n-nodes :n-visible-links (count links)
+     :active-forces (active-forces config) :coords-in-space? in-space?
      :anchors-separated? (pairwise-anchors-ok? anchors 400.0)
-     :rgba-in-unit-range? (rgba-valid? rgba-colors)
-     :forces-bounded? forces-ok?
-     :links-valid? (links-valid? links n-nodes)}))
+     :rgba-in-unit-range? (rgba-valid? rgba-colors) :forces-bounded? forces-ok?
+     :links-valid? (links-valid? links n-nodes)
+     :bezier-params-bounded? (bezier-cfg-ok? config)}))

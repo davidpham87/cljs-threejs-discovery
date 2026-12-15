@@ -140,18 +140,22 @@
    :14-graph-embeddinggemma2
    [{:outcome/skill "Graph Topology as Immutable Data & Compact Binary"
      :outcome/check "Decode dense 768-d EmbeddingGemma 2 k-NN graphs from little-endian DataView buffers alongside normalized manifold, PCA, and sphere coords."}
-    {:outcome/skill "2-Draw-Call 3D Graphs (Points + LineSegments)"
-     :outcome/check "Render 10,097 nodes and 26,000 cosine edges at 60fps with BufferGeometry + ShaderMaterial and GPU alpha cluster/threshold filtering."}
+    {:outcome/skill "2-Draw-Call 3D Graphs (Points + Instanced Bézier Lines)"
+     :outcome/check "Render 10,097 nodes and 26,000 curved Bézier edges at 60fps with InstancedBufferGeometry + ShaderMaterial and GPU alpha cluster/threshold filtering."}
+    {:outcome/skill "3D GPU Bézier Curves & Holten Edge Bundling"
+     :outcome/check "Evaluate outward spherical Quadratic arcs, antisymmetric Cubic S-Curves, and cluster-centroid Bundled Bézier splines deterministically in discovery.bezier and GLSL."}
     {:outcome/skill "GPU Manifold <-> PCA <-> Sphere Layout Morphing"
      :outcome/check "Interpolate smoothly via mix(aFrom, position, uMorph) in vertex shaders while syncing geometry attributes for exact screen picking."}
-    {:outcome/skill "Ego-Network Inspection & Raycaster Tuning"
-     :outcome/check "Tune raycaster.params.Points.threshold and render 1-hop golden neighbor subgraphs to inspect local high-cosine semantic neighborhoods."}]
+    {:outcome/skill "Ego-Network Inspection & Curved Overlay Sync"
+     :outcome/check "Tune raycaster.params.Points.threshold and render 1-hop golden neighbor subgraphs matching active Bézier mode, curvature, and segments."}]
 
    :15-cosmograph-gpu-graph
    [{:outcome/skill "Cosmograph Architecture & License Layers"
      :outcome/check "Distinguish MIT @cosmos.gl/graph (2D WebGL2 GPU force engine) from CC-BY-NC-4.0 @cosmograph/cosmos (3D orbit) and @cosmograph/cosmograph (DuckDB-WASM SQL, Parquet, Timeline, Histograms, vgplot)."}
     {:outcome/skill "GPU Force Simulation & Spatial-Hash Tuning"
      :outcome/check "Configure GPU many-body repulsion, link springs, topic-ring Clustering Force, Seed Attractors, and Spatial-Hash Collision Force via Float32Array buffers."}
+    {:outcome/skill "Rational Conic Bézier Links (conicParametricCurve)"
+     :outcome/check "Shape 2D WebGL2 graph edges via curvedLinkControlPointDistance, rational conic weight w (elliptic vs. hyperbolic), and curvedLinkSegments."}
     {:outcome/skill "Honest WebGL2 Library Lifecycle & Closure Safety"
      :outcome/check "Manage async Graph(div, cfg) lifecycle with setConfigPartial, transition-safe render(alpha, 0), .destroy() cleanup, and string-keyed ^js interop in :advanced builds."}
     {:outcome/skill "Data-Viz Graph Engine Selection"
