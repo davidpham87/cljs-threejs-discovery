@@ -236,51 +236,53 @@
 
    :14-graph-embeddinggemma2
    {:polya/summary
-    "Visualize a real 10,097-node, 26,000-edge k-NN cosine similarity graph built from google/embeddinggemma-2 (768-d) embeddings across interactive 3D Semantic Manifold, Exact 3D PCA, and normalized Cosine Sphere projections."
+    "Visualize a real 10,097-node, 26,000-edge k-NN cosine similarity graph built from google/embeddinggemma-2 (768-d) embeddings with GPU-instanced 3D Bézier curves (Quadratic, Cubic S-Curve, Holten Cluster-Bundled) across Manifold, PCA, and Cosine Sphere projections."
     :polya/concepts
     [{:concept/term "Graph as Data + Quantized EG2G Binary Stream"
       :concept/analogy "Typed Matrices Over Bloated JSON Node Maps"
       :concept/detail "Instead of parsing 10,097 nested CLJS maps on boot, a 291 KB little-endian DataView stream packs quantized Manifold + PCA int16 coordinates, Spherical K-Means topic IDs, and 26,000 k-NN cosine edges ready for GPU upload."}
-     {:concept/term "2-Draw-Call WebGL Graph (Points + LineSegments)"
+     {:concept/term "2-Draw-Call WebGL Graph (Points + Instanced Bézier Lines)"
       :concept/analogy "Constellations Drawn with Two GPU Pens"
-      :concept/detail "All 10,097 nodes draw inside a single THREE.Points pass with circular anti-aliased SDF shaders, and all 26,000 undirected edges draw inside a single THREE.LineSegments pass filtered on the GPU by uMinCos and uActiveCluster."}
+      :concept/detail "All 10,097 nodes draw inside ONE THREE.Points shader pass while all 26,000 curved edges evaluate Quadratic, Cubic S-Curve, or Holten Bundled Bézier splines inside ONE InstancedBufferGeometry [:line-segments] draw call filtered by uMinCos."}
+     {:concept/term "3D GPU Bézier Edges & Holten Cluster Bundling"
+      :concept/analogy "Geodesic Spherical Arcs & Inter-Topic Highways"
+      :concept/detail "Pure discovery.bezier and GLSL evaluate outward radial Quadratic arcs over the Cosine Sphere, antisymmetric Cubic S-Curves around perp1, and Holten centroid bundling (c1/c2 pulled by beta toward source/target cluster centroids)."}
      {:concept/term "EmbeddingGemma 2 (768-d Hypersphere) -> 3D Projections"
       :concept/analogy "Preserving Local Neighbors vs. Linear Variance"
       :concept/detail "google/embeddinggemma-2 encodes LoTTE StackExchange questions onto L2-normalized 768-d unit vectors. Spectral + UMAP Manifold preserves 27.0% of 10-NN neighborhoods vs. 4.1% for linear 3D PCA (7.8% variance)."}
-     {:concept/term "Zero-Upload GPU Morphing & Raycast Synchronization"
-      :concept/analogy "Animating uMorph = 0 -> 1 While Keeping Three.js Picking Exact"
-      :concept/detail "Vertex shaders interpolate mix(aFrom, position, uMorph) cleanly across layouts while Three.js Points raycasting reads target position after computeBoundingSphere and threshold tuning (0.18)."}
-     {:concept/term "1-Hop Ego Subgraph Overlay"
+     {:concept/term "1-Hop Curved Ego Overlay & Raycast Sync"
       :concept/analogy "Shining a Flashlight on One Question's Semantic Neighbors"
-      :concept/detail "Hovering or pinning any point reads e.index, slices up to 12 top cosine neighbors from pre-indexed adjacency, and draws golden 1-hop ego edges plus the question text in .viz3d-tooltip."}]
+      :concept/detail "Hovering or pinning any point reads e.index after computeBoundingSphere, slices up to 12 top neighbors from adjacency, and renders golden 1-hop ego arcs matching the exact active Bézier mode and curvature."}]
     :polya/understand
-    ["Unknown: How can we render and interact with an O(10k) real neural embedding graph in 3D at 60fps—morphing cleanly across Manifold, PCA, and Sphere layouts with instant edge threshold & cluster filtering?"
-     "Given: Real google/embeddinggemma-2 embeddings for 10,097 LoTTE StackExchange forum questions (768-d), 8 Spherical K-Means topics, and 26,000 undirected k-NN edges + cosine weights in binary EG2G + metadata JSON."
-     "Condition: Binary decode via DataView with pure graph invariants verified in Node, GPU vertex morphing via mix(aFrom, position, uMorph), raycast picking aligned via computeBoundingSphere, and full GPU disposal."]
+    ["Unknown: How can we render and interact with 26,000 3D curved Bézier edges over an O(10k) neural embedding graph at 60fps—supporting geodesic sphere arcs, cubic S-curves, Holten cluster bundling, and matching 1-hop ego highlights?"
+     "Given: Real google/embeddinggemma-2 embeddings for 10,097 LoTTE StackExchange questions, 8 Spherical K-Means topic centroids, 26,000 undirected k-NN edges, and interactive curve mode, curvature, and segment controls."
+     "Condition: Binary decode via DataView, convex hull/endpoint/zero-curvature Bézier invariants in discovery.bezier, single InstancedBufferGeometry draw call for all curved edges, exact Points picking, and full GPU disposal."]
     :polya/plan
-    ["Implement pure 3D normalization, sphere projection, cosine filtering, adjacency indexing, ego subgraphs, force layout, and DataView codec in discovery.graph."
-     "Export real EG2G binary + metadata from astr010/lotte-pooled-dev-embeddinggemma2 (MIT) and provide synthetic 64-node force-layout fallback in l13_graph_embeddings.cljs."
-     "Render 10,097 nodes + 26,000 edges in 2 primary WebGL draw calls via l13_graph_shaders.cljs, plus 1-hop ego lines and CanvasTexture HUD."]
+    ["Implement pure 3D Quadratic, Rational Conic, Cubic, Holten Bundled curves, orthonormal frames, centroids, and invariants in discovery.bezier."
+     "Upgrade edge-vertex-glsl for InstancedBufferGeometry line stencils (position.x in 0..24) + uCentroidsFrom/uCentroidsTo bundling in l13_graph_shaders.cljs and l13_graph_geom.cljs."
+     "Expose :graph/edge-curve, :graph/curve-strength, and :graph/curve-segments controls paired with curved golden 1-hop ego lines and CanvasTexture HUD."]
     :polya/carry-out
     {:explanation
-     "Both Nodes and Edges carry aFrom and target position attributes; switching layouts updates target coordinates once and damps scalar uniform uMorph cleanly at 60fps."
+     "One vertex stencil (48 verts = 24 segments) instances across all edges via aSrc/aDst and uCentroidsFrom/To, adjusting curve detail smoothly with setDrawRange."
      :code
-     ";; discovery.lessons.scenes.l13-graph-shaders (Node & Edge vertex blend):\nvec3 p = mix(aFrom, position, uMorph);\n// Edge discard by minimum cosine similarity on GPU:\nif (cosW < uMinCos) { vAlpha = 0.0; }"
+     ";; discovery.lessons.scenes.l13-graph-shaders (Holten Bundled Cubic):\nvec3 cSrc = mix(uCentroidsFrom[cu], uCentroidsTo[cu], uMorph);\nvec3 c1 = mix(mix(p0, p1, 1.0/3.0), cSrc, beta);\ncurvePos = u*u*u*p0 + 3.0*u*u*t*c1 + 3.0*u*t*t*c2 + t*t*t*p1;"
      :cljs-note
-     "Always pass little-endian true to DataView (.getInt16 dv off true), recomputeBoundingSphere when position updates so Three.js Points raycaster tracks morphed nodes, and dispose all geometries/shaders via r3f/use-dispose!."}
+     "Use THREE.InstancedBufferGeometry + InstancedBufferAttribute with :frustumCulled false for 26k multi-segment Bézier curves in one draw call, and share discovery.bezier formulas across CPU ego lines and GPU shaders."}
     :polya/look-back
-    ["Rich Hickey lens: Keeping pure graph math (cosine filters, sphere projection, ego subgraphs, EG2G codec) strictly separated from ShaderMaterial buffers lets Node property tests validate topology and codecs deterministically without WebGL."]
+    ["Rich Hickey lens: Isolating Bézier Bernstein evaluation, orthonormal frames, cluster centroids, and convex-hull checks in pure discovery.bezier lets property tests verify all curve math in Node before touching WebGL."]
     :polya/exercises
     [{:title "Explore 10,097 Real EmbeddingGemma 2 Clusters in 3D"
-      :prompt "Inspect the 8 StackExchange semantic galaxies on the 3D Manifold with cosine threshold 0.76 and hover nodes to read real questions."}
-     {:title "Morph 3D PCA to Normalized Cosine Sphere (Stats & ML)"
-      :prompt "Isolate Stats & ML (:c4) on the 3.45u Cosine Sphere to see angular proximity without radial magnitude spread."}
-     {:title "Inspect Top-500 Semantic Hubs & 1-Hop Ego Subgraph"
-      :prompt "Switch Dataset View to Top Hubs (500) to inspect high-degree hub topology and its golden 1-hop nearest semantic neighbors."}]}
+      :prompt "Inspect the 8 StackExchange semantic galaxies on the 3D Manifold with Quadratic Bézier edges at cosine threshold 0.76."}
+     {:title "Morph 3D PCA to Normalized Cosine Sphere (Geodesic Arcs)"
+      :prompt "Isolate Stats & ML (:c4) on the 3.45u Cosine Sphere so Quadratic radial arcs lift cleanly over the surface along nOut."}
+     {:title "Inspect Top-500 Semantic Hubs with Cubic S-Curves"
+      :prompt "Switch Dataset View to Top Hubs (500) and Edge Curve Mode to Cubic S-Curve to inspect hub #0 with matching curved golden ego rays."}
+     {:title "Sweep Cluster-Bundled Cubic Bézier Highways (Holten 2006)"
+      :prompt "Enable Bundled Bézier (strength 0.80, 18 segments) on Top Hubs (500) to watch inter-topic links weave cleanly through cluster centroids."}]}
 
    :15-cosmograph-gpu-graph
    {:polya/summary
-    "Introduce Cosmograph Library (cosmograph.app/library) via its live MIT-licensed @cosmos.gl/graph WebGL2 GPU force-directed layout engine driving EmbeddingGemma 2 queries with GPU clustering, spatial-hash collision, attractors, and curved Bezier links."
+    "Introduce Cosmograph Library (cosmograph.app/library) via its live MIT-licensed @cosmos.gl/graph WebGL2 GPU force-directed layout engine driving EmbeddingGemma 2 queries with GPU clustering, spatial-hash collision, attractors, and rational conic Bézier links."
     :polya/concepts
     [{:concept/term "Two-Layer Cosmograph Library Stack & Licensing"
       :concept/analogy "GPU Physics Kernel + In-Browser DuckDB Analytics Suite"
@@ -288,33 +290,38 @@
      {:concept/term "GPU Force Passes (Many-Body, Clustering, Collision & Attractors)"
       :concept/analogy "Ping-Pong Fragment Shaders Stepping Physics on VRAM Textures"
       :concept/detail "Instead of stalling CPU main threads on O(n^2) JS force loops, cosmos.gl stores [x, y] positions in GPU textures and executes Grid-Pyramid + Monte-Carlo Many-Body repulsion, link springs, topic-ring Clustering Force (setPointClusters), spatial-hash Collision Force, and Seed Attractors purely on the GPU."}
+     {:concept/term "Rational Conic Bézier Links (conicParametricCurve)"
+      :concept/analogy "Normal Apex Height + Conic Weight Shaping Every Arc on GPU"
+      :concept/detail "cosmos.gl computes perpendicular control apex C = mid + n * dist * h via curvedLinkControlPointDistance, then evaluates rational conic Bézier ((1-t)^2*A + 2*(1-t)*t*w*C + t^2*B) / ((1-t)^2 + 2*(1-t)*t*w + t^2) over curvedLinkSegments."}
      {:concept/term "Zero-Copy Float32Array Streams & Explicit Rendering Decoupling"
       :concept/analogy "Stride-2 Positions + Stride-4 RGBA Buffers Over Object Arrays"
       :concept/detail "In cosmos.gl v3, constructor init is async and methods queue until Graph.ready resolves. Upload Float32Array buffers via setPointPositions(pos, true), setPointColors(rgba), and setLinks(srcDst), then trigger render(alpha, 0) cleanly without JavaScript object allocation churn."}
      {:concept/term "Cosmograph vs. Three.js/R3F vs. Sigma.js vs. react-force-graph-3d"
       :concept/analogy "Choosing Interactive GPU Physics vs. Custom 3D Shaders"
-      :concept/detail "Custom Three.js (Lesson 14) excels at tailored 3D shaders and precomputed Manifold/PCA/Sphere morphs, whereas Cosmograph shines at >50k live GPU force layout, million-edge WebGL throughput, native clustering/collision forces, point dragging, and SQL cross-filtering."}]
+      :concept/detail "Custom Three.js (Lesson 14) excels at tailored 3D Bézier/bundled shaders and Manifold/PCA/Sphere morphs, whereas Cosmograph shines at >50k live GPU force layout, rational conic arcs, clustering/collision forces, point dragging, and SQL cross-filtering."}]
     :polya/understand
-    ["Unknown: How do we embed Cosmograph's live @cosmos.gl/graph WebGL2 GPU force simulation inside a persistent R3F studio while preserving Rich Hickey's pure-data architecture and Closure :advanced safety?"
-     "Given: EmbeddingGemma 2 LoTTE positions (500 hubs or 10,097 nodes), 26,000 cosine edges, 8 Spherical K-Means cluster anchors, force sliders, shapes, link styles, and Cosmograph config keys."
-     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096] stride-2 Float32Array buffers verified in Node; host stage swaps cleanly between R3F (01-14) and DOM WebGL2 (15) without losing WebGL contexts or breaking .destroy cleanup."]
+    ["Unknown: How do we embed Cosmograph's live @cosmos.gl/graph WebGL2 GPU force simulation inside a persistent R3F studio while exposing its full rational conic Bézier parameters cleanly and keeping Closure :advanced builds safe?"
+     "Given: EmbeddingGemma 2 LoTTE positions (500 hubs or 10,097 nodes), 26,000 cosine edges, 8 Spherical K-Means cluster anchors, force sliders, shapes, link styles, and rational Bézier config keys."
+     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096] stride-2 Float32Array buffers verified in Node; curvedLink* bounds stay checked via check-cosmos-invariants; host stage swaps cleanly between R3F and DOM WebGL2."]
     :polya/plan
-    ["Compile 2D projections, 8 cluster ring anchors, RGBA buffers, and force configs purely in discovery.cosmograph-spec and discovery.lessons.data.l14-cosmograph (0 host imports)."
+    ["Compile 2D projections, 8 cluster ring anchors, RGBA buffers, curvedLink* controls, and force configs purely in discovery.cosmograph-spec and discovery.lessons.data.l14-cosmograph (0 host imports)."
      "Extend stage.cljs to keep [r3f/canvas] mounted behind {:display none} when :lesson/stage-engine is :cosmos-gl, mounting l14_cosmograph.cljs alongside live tooltips & legend."
      "Use ^js externs and string-keyed JS objects (setConfigPartial, render(alpha, 0)) so Closure :advanced compilation preserves every @cosmos.gl/graph API call."]
     :polya/carry-out
     {:explanation
-     "Pure CLJS projects normalized coords into [0, 4096], compiles GraphConfigInterface EDN, and the thin host mounts Graph(el, cfg) with partial runtime updates."
+     "Pure CLJS projects normalized coords into [0, 4096], compiles GraphConfigInterface EDN (including rational conic Bézier keys), and updates Graph(el, cfg) via setConfigPartial."
      :code
-     ";; discovery.lessons.scenes.l14-cosmograph (host boundary)\n(.setPointPositions ^js g (:positions bufs) true)\n(.setPointClusters ^js g (:point-clusters bufs))\n(.setClusterPositions ^js g (:cluster-positions bufs))\n(.render ^js g 1.0 0)"
+     ";; discovery.cosmograph-spec (rational conic Bézier config):\n{:curvedLinks true :curvedLinkControlPointDistance 1.05\n :curvedLinkWeight 1.5 :curvedLinkSegments 23}"
      :cljs-note
-     "In @cosmos.gl/graph v3.6.1 (MIT), setPointPositions expects stride-2 Float32Arrays [x0, y0, ...], setConfigPartial preserves event callbacks where setConfig resets them, and passing transitionDuration 0 to render keeps live physics unpaused."}
+     "In @cosmos.gl/graph v3.6.1 (MIT), updateCurveLineGeometry() triggers automatically on curvedLinks or curvedLinkSegments changes inside setConfigPartial, while curvedLinkWeight and curvedLinkControlPointDistance update GPU uniforms every frame."}
     :polya/look-back
-    ["Rich Hickey lens: Keeping @cosmos.gl/graph DOM lifecycle isolated inside scenes/l14_cosmograph.cljs lets all force parameters, topic anchor geometry, and comparison matrices remain pure testable EDN data."]
+    ["Rich Hickey lens: Keeping @cosmos.gl/graph DOM lifecycle isolated inside scenes/l14_cosmograph.cljs lets all force parameters, rational conic bounds, and comparison matrices remain pure testable EDN data."]
     :polya/exercises
-    [{:title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering Force"
+    [{:title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering"
       :prompt "Switch Dataset Scale to EmbeddingGemma 2 (10k) and boost Clustering Force to 0.65 to watch 10,097 real LoTTE questions self-organize around 8 GPU cluster anchors."}
-     {:title "Enable Spatial-Hash Collision, Dashed Curved Links & Hexagons"
+     {:title "Spatial-Hash Collision, Dashed Curved Links & Hexagons"
       :prompt "Start from Exact PCA (PC1/PC2), raise GPU Collision Force to 0.85, enable Curved Bezier Links + Dashed strokes, and switch glyphs to Hexagon."}
      {:title "Highlight Stats & ML Stars Around Seed Attractors"
-      :prompt "Isolate Stats & ML (:c4) with Star glyphs, toggle Seed Attractor Pull (0.15) to keep points anchored near EmbeddingGemma 2 coordinates, and click a node to spotlight its 1-hop neighbors."}]}})
+      :prompt "Isolate Stats & ML (:c4) with Star glyphs, toggle Seed Attractor Pull (0.15) to keep points anchored near EmbeddingGemma 2 coordinates, and click a node to spotlight its 1-hop neighbors."}
+     {:title "Tune Rational Conic Bézier Weight & Control Distance"
+      :prompt "Raise Bézier Control Distance to 1.05 and Rational Bézier Weight to 1.5 across 23 segments to observe elliptic vs. hyperbolic conic arcs with Diamond glyphs."}]}})

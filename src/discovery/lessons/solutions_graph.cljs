@@ -1,21 +1,20 @@
 (ns discovery.lessons.solutions-graph
-  "Clickable exercise solutions for Lessons 13 and 14 (Graph & Cosmograph).")
+  "Clickable exercise solutions for Lessons 14 and 15 (Graph & Cosmograph).")
 
 (def by-lesson
-  "Map from :14-graph-embeddinggemma2 to clickable exercise solutions."
+  "Map from :14-graph-embeddinggemma2 and :15-cosmograph-gpu-graph."
   {:14-graph-embeddinggemma2
    [{:solution/id :l13-ex1-manifold-clusters
      :solution/lesson-id :14-graph-embeddinggemma2
      :solution/exercise-index 0
      :solution/title "Explore 10,097 Real EmbeddingGemma 2 Clusters in 3D"
      :solution/summary
-     (str "Projects 10,097 LoTTE StackExchange questions from google/embeddinggemma-2 "
-          "(768d) onto the 3D Spectral + UMAP manifold connected by 26,000 high-cosine "
-          "k-NN edges in 2 primary WebGL draw calls (Points + LineSegments).")
+     (str "Projects 10,097 LoTTE StackExchange questions onto 3D Manifold "
+          "connected by 26,000 k-NN edges in 2 WebGL draw calls (Points + "
+          "instanced Quadratic Bézier LineSegments).")
      :solution/watch-for
-     (str "Distinct topic constellations emerge clearly—RPG & Gaming, Home & DIY, "
-          "Stats & ML, and Servers & Net form separated semantic galaxies whose "
-          "cosine edges fade out sharply past the 0.76 threshold.")
+     (str "Topic constellations separate cleanly while subtle curved Bézier "
+          "edges fade out smoothly past cosine 0.76.")
      :solution/code
      (str ";; discovery.lessons.scenes.l13-graph-embeddings\n"
           "[:group\n"
@@ -26,6 +25,9 @@
                        :graph/layout :manifold
                        :graph/min-cosine 0.76
                        :graph/show-edges? true
+                       :graph/edge-curve :quadratic
+                       :graph/curve-strength 0.30
+                       :graph/curve-segments 12
                        :graph/cluster-filter :all
                        :graph/point-size 1.15
                        :graph/auto-orbit? true}}
@@ -33,23 +35,25 @@
     {:solution/id :l13-ex2-pca-vs-sphere
      :solution/lesson-id :14-graph-embeddinggemma2
      :solution/exercise-index 1
-     :solution/title "Morph 3D PCA to Normalized Cosine Sphere (Stats & ML)"
+     :solution/title "Morph 3D PCA to Normalized Cosine Sphere (Geodesic Arcs)"
      :solution/summary
-     (str "Switches to the unit Cosine Sphere projection while isolating Cluster 4 "
-          "(Stats & ML) and dimming unrelated clusters to alpha 0.10 cleanly on the GPU.")
+     (str "Morphs onto the 3.45u unit Cosine Sphere while isolating Stats & ML "
+          "(:c4) with outward Quadratic Bézier arcs arching over the sphere.")
      :solution/watch-for
-     (str "Points glide smoothly from 3D linear PCA (4.1% k-NN retention) onto a "
-          "3.45u spherical shell where magenta Stats & ML edges trace pure angular "
-          "cosine geometry without magnitude bias.")
+     (str "Magenta Stats & ML edges lift along radial outward normals nOut "
+          "above the spherical shell without piercing the interior.")
      :solution/code
-     (str ";; Vertex shader morphs aFrom -> position in O(1) CPU work:\n"
-          "vec3 p = mix(aFrom, position, uMorph);\n"
-          ";; Pure CLJS normalized projection:\n"
-          "(graph/project-to-sphere coords 3.45)")
+     (str ";; Radial outward geodesic control point in GLSL & CLJS:\n"
+          "vec3 nOut = normalize(mid - dir * dot(mid, dir));\n"
+          "vec3 ctrl = mid + nOut * (len * uCurvature * 0.65);\n"
+          "curvePos = u*u*p0 + 2.0*u*t*ctrl + t*t*p1;")
      :solution/params {:graph/dataset :embeddinggemma-10k
                        :graph/layout :sphere
                        :graph/min-cosine 0.80
                        :graph/show-edges? true
+                       :graph/edge-curve :quadratic
+                       :graph/curve-strength 0.48
+                       :graph/curve-segments 16
                        :graph/cluster-filter :c4
                        :graph/point-size 1.25
                        :graph/auto-orbit? false}}
@@ -57,45 +61,73 @@
     {:solution/id :l13-ex3-ego-hubs-topology
      :solution/lesson-id :14-graph-embeddinggemma2
      :solution/exercise-index 2
-     :solution/title "Inspect Top-500 Semantic Hubs & 1-Hop Ego Subgraph"
+     :solution/title "Inspect Top-500 Semantic Hubs with Cubic S-Curves"
      :solution/summary
-     (str "Slices the 500 highest-degree StackExchange anchor nodes, lowers the "
-          "edge cutoff to 0.70, and pins Hub #0 so its golden 1-hop semantic "
-          "neighbors and cosine scores highlight live.")
+     (str "Slices 500 hub nodes, engages antisymmetric Cubic S-Curve edges, "
+          "and pins Hub #0 so its golden 1-hop ego overlay traces matching "
+          "cubic Bézier arcs.")
      :solution/watch-for
-     (str "A bright gold sphere and glowing star of 1-hop ego edges connect "
-          "the anchor hub to its nearest EmbeddingGemma 2 neighbors across the "
-          "backbone topology.")
+     (str "Both background edges and the bright golden 1-hop ego fan bend "
+          "identically via antisymmetric perp1 inflection handles.")
      :solution/code
-     (str ";; discovery.graph/ego-subgraph\n"
-          "(let [adj (graph/adjacency-index n edges)]\n"
-          "  (graph/ego-subgraph adj hub-id 12))\n"
-          ";; raycaster.params.Points.threshold = 0.18")
+     (str ";; discovery.bezier/eval-cubic + build-ego-curve-geom\n"
+          "(bezier/sample-edge-curve :cubic p0 p1\n"
+          "  {:curvature 0.45 :segments 16})\n"
+          ";; Gold overlay shares exact curve mode & curvature.")
      :solution/params {:graph/dataset :ego-hubs-500
                        :graph/layout :manifold
                        :graph/min-cosine 0.70
                        :graph/show-edges? true
+                       :graph/edge-curve :cubic
+                       :graph/curve-strength 0.45
+                       :graph/curve-segments 16
                        :graph/cluster-filter :all
                        :graph/point-size 1.35
+                       :graph/auto-orbit? false}}
+
+    {:solution/id :l13-ex4-bezier-bundled-arcs
+     :solution/lesson-id :14-graph-embeddinggemma2
+     :solution/exercise-index 3
+     :solution/title "Sweep Cluster-Bundled Cubic Bézier Highways (Holten 2006)"
+     :solution/summary
+     (str "Pulls cubic Bézier control handles c1/c2 toward each endpoint's "
+          "topic centroid (beta = 0.88) via Holten hierarchical edge bundling "
+          "across all GPU edge instances.")
+     :solution/watch-for
+     (str "Cross-topic edges weave into cohesive inter-cluster highways with "
+          "smooth endpoint color gradients and zero CPU culling.")
+     :solution/code
+     (str ";; Holten cluster-centroid bundling in GLSL:\n"
+          "vec3 c1 = mix(mix(p0, p1, 1.0/3.0), cSrc, beta);\n"
+          "vec3 c2 = mix(mix(p0, p1, 2.0/3.0), cDst, beta);\n"
+          "curvePos = cubicBezier(p0, c1, c2, p1, t);")
+     :solution/params {:graph/dataset :ego-hubs-500
+                       :graph/layout :manifold
+                       :graph/min-cosine 0.68
+                       :graph/show-edges? true
+                       :graph/edge-curve :bundled
+                       :graph/curve-strength 0.80
+                       :graph/curve-segments 18
+                       :graph/cluster-filter :all
+                       :graph/point-size 1.20
                        :graph/auto-orbit? false}}]
 
    :15-cosmograph-gpu-graph
    [{:solution/id :l14-ex1-gpu-clustering-10k
      :solution/lesson-id :15-cosmograph-gpu-graph
      :solution/exercise-index 0
-     :solution/title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering Force"
+     :solution/title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering"
      :solution/summary
-     (str "Streams all 10,097 LoTTE StackExchange nodes and high-cosine links into "
-          "@cosmos.gl/graph as stride-2 Float32Arrays, then sets simulationCluster "
-          "0.65 so ping-pong GPU fragment shaders orbit each cluster around its anchor.")
+     (str "Streams 10,097 LoTTE questions into @cosmos.gl/graph as stride-2 "
+          "Float32Arrays, engaging simulationCluster 0.65 so ping-pong GPU "
+          "shaders pull clusters cleanly around topic anchors.")
      :solution/watch-for
-     (str "All 8 EmbeddingGemma 2 topics pull cleanly toward distinct GPU ring anchors "
-          "while spring forces preserve bridge links between neighboring domains.")
+     (str "All 8 EmbeddingGemma 2 topics orbit cleanly around distinct GPU "
+          "anchors while high-cosine bridges tie neighbors together.")
      :solution/code
      (str ";; discovery.lessons.scenes.l14-cosmograph\n"
           "(.setPointPositions ^js g (:positions bufs) true)\n"
           "(.setPointClusters ^js g (:point-clusters bufs))\n"
-          "(.setClusterPositions ^js g (:cluster-positions bufs))\n"
           "(.render ^js g 1.0 0) (.start ^js g 1.0)")
      :solution/params {:cosmos/dataset :embeddinggemma-10k
                        :cosmos/seed-layout :manifold-xy
@@ -106,6 +138,9 @@
                        :cosmos/repulsion 1.4
                        :cosmos/link-spring 1.0
                        :cosmos/curved-links? false
+                       :cosmos/curve-distance 0.5
+                       :cosmos/curve-weight 0.8
+                       :cosmos/curve-segments 19
                        :cosmos/link-style :solid
                        :cosmos/point-shape :circle
                        :cosmos/min-cosine 0.76
@@ -114,18 +149,19 @@
     {:solution/id :l14-ex2-collision-curved
      :solution/lesson-id :15-cosmograph-gpu-graph
      :solution/exercise-index 1
-     :solution/title "Enable Spatial-Hash Collision, Dashed Curved Links & Hexagons"
+     :solution/title "Spatial-Hash Collision, Dashed Curved Links & Hexagons"
      :solution/summary
-     (str "Initializes hubs from linear PCA (PC1/PC2), switches to Hexagon glyphs "
-          "and Dashed Curved Bezier edges, and raises simulationCollision to 0.85 "
-          "so spatial-hash GPU buckets keep every node crisp and non-overlapping.")
+     (str "Seeds 500 hubs from linear PCA (PC1/PC2), switches glyphs to "
+          "Hexagons and links to Dashed Curved Bézier strokes, and boosts "
+          "simulationCollision to 0.85.")
      :solution/watch-for
-     (str "Overlapping PCA hubs push gently apart via spatial-hash collision while "
-          "curved dashed links arc smoothly between high-cosine hubs.")
+     (str "Crowded PCA hubs separate smoothly via spatial-hash collision "
+          "while dashed conic Bézier arcs trace links between clusters.")
      :solution/code
      (str ";; discovery.cosmograph-spec/compile-graph-config\n"
-          "{:simulationCollision 0.85 :simulationCollisionPadding 1.5\n"
-          " :curvedLinks true :linkDefaultStyle 1 :pointDefaultShape 5}")
+          "{:simulationCollision 0.85 :curvedLinks true\n"
+          " :curvedLinkControlPointDistance 0.65 :curvedLinkWeight 0.9\n"
+          " :linkDefaultStyle 1 :pointDefaultShape 5}")
      :solution/params {:cosmos/dataset :ego-hubs-500
                        :cosmos/seed-layout :pca-2d
                        :cosmos/sim-running? true
@@ -135,6 +171,9 @@
                        :cosmos/repulsion 1.0
                        :cosmos/link-spring 1.0
                        :cosmos/curved-links? true
+                       :cosmos/curve-distance 0.65
+                       :cosmos/curve-weight 0.9
+                       :cosmos/curve-segments 19
                        :cosmos/link-style :dashed
                        :cosmos/point-shape :hexagon
                        :cosmos/min-cosine 0.72
@@ -145,12 +184,11 @@
      :solution/exercise-index 2
      :solution/title "Highlight Stats & ML Stars Around Seed Attractors"
      :solution/summary
-     (str "Isolates Cluster 4 (Stats & ML) via highlightedPointIndices while turning "
-          "non-matching points to alpha 0.12, swapping glyphs to Stars, and engaging "
-          "setPointAttractors to tether nodes elastically near EmbeddingGemma XY.")
+     (str "Isolates Stats & ML (:c4) Stars with elastic Seed Attractors and "
+          "Curved Bézier links while dimming non-matching context nodes.")
      :solution/watch-for
-     (str "Pink Stats & ML star glyphs illuminate over dimmed context nodes; click "
-          "any highlighted star to spotlight its immediate k-NN neighbors.")
+     (str "Pink Stats & ML stars stand out against dimmed clusters; click any "
+          "star to spotlight its curved 1-hop k-NN neighborhood.")
      :solution/code
      (str ";; Config-driven highlighting in cosmos.gl v3:\n"
           "(.setConfigPartial ^js g\n"
@@ -165,7 +203,42 @@
                        :cosmos/repulsion 1.1
                        :cosmos/link-spring 1.0
                        :cosmos/curved-links? true
+                       :cosmos/curve-distance 0.55
+                       :cosmos/curve-weight 0.85
+                       :cosmos/curve-segments 19
                        :cosmos/link-style :solid
                        :cosmos/point-shape :star
                        :cosmos/min-cosine 0.74
-                       :cosmos/cluster-filter :c4}}]})
+                       :cosmos/cluster-filter :c4}}
+
+    {:solution/id :l14-ex4-rational-bezier-arcs
+     :solution/lesson-id :15-cosmograph-gpu-graph
+     :solution/exercise-index 3
+     :solution/title "Tune Rational Conic Bézier Weight & Control Distance"
+     :solution/summary
+     (str "Maximizes curvedLinkControlPointDistance (1.05) and raises conic "
+          "weight w to 1.5 across 23 tessellated segments so cosmos.gl "
+          "conicParametricCurve pulls every arc cleanly toward its apex.")
+     :solution/watch-for
+     (str "Sweep-like curved ribbons arch boldly across communities with "
+          "smooth 23-segment anti-aliased tessellation and diamond nodes.")
+     :solution/code
+     (str ";; @cosmos.gl/graph rational conic Bézier:\n"
+          "{:curvedLinks true :curvedLinkControlPointDistance 1.05\n"
+          " :curvedLinkWeight 1.5 :curvedLinkSegments 23}")
+     :solution/params {:cosmos/dataset :ego-hubs-500
+                       :cosmos/seed-layout :manifold-xy
+                       :cosmos/sim-running? true
+                       :cosmos/cluster-force 0.20
+                       :cosmos/attractor-force 0.35
+                       :cosmos/collision 0.35
+                       :cosmos/repulsion 0.9
+                       :cosmos/link-spring 1.0
+                       :cosmos/curved-links? true
+                       :cosmos/curve-distance 1.05
+                       :cosmos/curve-weight 1.5
+                       :cosmos/curve-segments 23
+                       :cosmos/link-style :solid
+                       :cosmos/point-shape :diamond
+                       :cosmos/min-cosine 0.72
+                       :cosmos/cluster-filter :all}}]})

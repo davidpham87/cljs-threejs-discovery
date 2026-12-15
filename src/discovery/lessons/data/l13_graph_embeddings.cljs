@@ -2,6 +2,7 @@
   "Pure CLJS metadata, synthetic community graph fallback, defaults, and
    scene-spec builder for Lesson 13: 3D Graph & EmbeddingGemma 2 (O(10k))."
   (:require [applied-science.js-interop :as j]
+            [discovery.bezier :as bezier]
             [discovery.graph :as graph]
             [discovery.math :as m]))
 
@@ -11,7 +12,7 @@
    "#f472b6" "#2dd4bf" "#fb7185" "#60a5fa"])
 
 (def eg2-clusters
-  "Metadata for the 8 Spherical K-Means topics of google/embeddinggemma-2 LoTTE."
+  "Metadata for 8 Spherical K-Means topics of google/embeddinggemma-2 LoTTE."
   [{:id 0 :key :c0 :label "RPG & Gaming" :color "#38bdf8" :count 2118}
    {:id 1 :key :c1 :label "Home & DIY" :color "#f59e0b" :count 1493}
    {:id 2 :key :c2 :label "English & Usage" :color "#34d399" :count 1473}
@@ -62,22 +63,28 @@
   "Deterministic 64-node community graph relaxed by pure CLJS force layout."
   (let [nodes (make-synth-nodes)
         edges (make-synth-edges)
-        man (graph/run-force-layout (mapv :init-pos nodes) edges 24 {:limit 3.3})
+        man (graph/run-force-layout
+             (mapv :init-pos nodes) edges 24 {:limit 3.3})
         pca (graph/normalize-coords-3d (mapv :pca-raw nodes) 3.3)
         sph (graph/project-to-sphere man 3.45)
         adj (graph/adjacency-index 64 edges)
         cids (mapv :cluster nodes)]
     {:n-nodes 64 :n-edges (count edges) :n-clusters 4
      :manifold-coords man :pca-coords pca :sphere-coords sph
-     :clusters cids :degrees (mapv #(min 255 (* 38 (count (get adj %)))) (range 64))
-     :edges edges :adj adj :titles (mapv :title nodes) :scores (mapv :score nodes)}))
+     :clusters cids
+     :degrees (mapv #(min 255 (* 38 (count (get adj %)))) (range 64))
+     :edges edges :adj adj :titles (mapv :title nodes)
+     :scores (mapv :score nodes)}))
 
 (def defaults
-  "Initial Lesson 13 control parameters."
+  "Initial Lesson 14 control parameters."
   {:graph/dataset :embeddinggemma-10k
    :graph/layout :manifold
    :graph/min-cosine 0.72
    :graph/show-edges? true
+   :graph/edge-curve :quadratic
+   :graph/curve-strength 0.35
+   :graph/curve-segments 14
    :graph/cluster-filter :all
    :graph/point-size 1.0
    :graph/auto-orbit? true})
@@ -89,6 +96,9 @@
     :graph/layout :manifold
     :graph/min-cosine 0.76
     :graph/show-edges? true
+    :graph/edge-curve :quadratic
+    :graph/curve-strength 0.30
+    :graph/curve-segments 12
     :graph/cluster-filter :all
     :graph/point-size 1.15
     :graph/auto-orbit? true}
@@ -97,6 +107,9 @@
     :graph/layout :sphere
     :graph/min-cosine 0.80
     :graph/show-edges? true
+    :graph/edge-curve :quadratic
+    :graph/curve-strength 0.48
+    :graph/curve-segments 16
     :graph/cluster-filter :c4
     :graph/point-size 1.25
     :graph/auto-orbit? false}
@@ -105,8 +118,22 @@
     :graph/layout :manifold
     :graph/min-cosine 0.70
     :graph/show-edges? true
+    :graph/edge-curve :cubic
+    :graph/curve-strength 0.45
+    :graph/curve-segments 16
     :graph/cluster-filter :all
     :graph/point-size 1.35
+    :graph/auto-orbit? false}
+   :l13-ex4-bezier-bundled-arcs
+   {:graph/dataset :ego-hubs-500
+    :graph/layout :manifold
+    :graph/min-cosine 0.68
+    :graph/show-edges? true
+    :graph/edge-curve :bundled
+    :graph/curve-strength 0.80
+    :graph/curve-segments 18
+    :graph/cluster-filter :all
+    :graph/point-size 1.20
     :graph/auto-orbit? false}})
 
 (defn- layout-coords
@@ -116,38 +143,58 @@
     :sphere (:sphere-coords g)
     (:manifold-coords g)))
 
+(defn- sanitize-graph-params
+  [merged]
+  (let [ec (if (#{:straight :quadratic :cubic :bundled}
+                (:graph/edge-curve merged))
+             (:graph/edge-curve merged) :quadratic)
+        lay (if (#{:manifold :pca :sphere} (:graph/layout merged))
+              (:graph/layout merged) :manifold)
+        cs (m/clamp (double (or (:graph/curve-strength merged) 0.35)) 0.0 1.0)
+        segs (m/clamp (int (or (:graph/curve-segments merged) 14)) 4 24)
+        mc (m/clamp (double (or (:graph/min-cosine merged) 0.72)) 0.55 0.95)
+        ps (m/clamp (double (or (:graph/point-size merged) 1.0)) 0.6 2.2)]
+    {:layout lay :ec ec :cs cs :segs segs :min-cos mc :ps ps}))
+
+(defn- build-spec-inv
+  [g lay vis {:keys [ec cs segs]}]
+  (let [inv (graph/check-graph-invariants
+             {:n-nodes (:n-nodes g) :coords (layout-coords g lay)
+              :sphere-coords (:sphere-coords g) :edges (:edges g)
+              :visible-edges vis :layout lay})
+        bz (bezier/check-bezier-invariants
+            ec [1.4 0.8 -0.6] [-1.2 -0.5 0.9]
+            {:curvature cs :segments segs
+             :c-src [1.6 1.0 -0.4] :c-dst [-1.4 -0.4 0.7]})]
+    (assoc inv
+           :edge-curve ec :curve-segments segs
+           :bezier-valid? (every? true? (vals bz)))))
+
+(def ^:private eg2-model-info
+  {:model "google/embeddinggemma-2" :source "LoTTE Forum (10,097 × 768)"
+   :edges 26000 :pca-variance [0.03201 0.02574 0.02065]
+   :manifold-knn-retention 0.2703})
+
 (defn scene-spec
-  "Pure value compilation returning Lesson 13 render parameters, model facts,
-   compact node preview, and live graph invariants."
+  "Pure value compilation returning Lesson 14 render parameters and invariants."
   [params]
-  (let [ovr (when-let [s (:lesson/solution params)] (get solution-overrides s))
+  (let [ovr (some-> (:lesson/solution params) solution-overrides)
         merged (merge defaults params ovr)
-        layout (or (:graph/layout merged) :manifold)
-        min-cos (m/clamp (double (or (:graph/min-cosine merged) 0.72)) 0.55 0.95)
+        san (sanitize-graph-params merged)
+        {:keys [layout ec cs segs min-cos ps]} san
         cf (or (:graph/cluster-filter merged) :all)
         cid (if (= cf :all) -1 (get cluster-key->idx cf -1))
         g synthetic-concept-graph
-        vis (graph/filter-edges (:edges g) min-cos (:clusters g) cid)
-        inv (graph/check-graph-invariants
-             {:n-nodes (:n-nodes g) :coords (layout-coords g layout)
-              :sphere-coords (:sphere-coords g) :edges (:edges g)
-              :visible-edges vis :layout layout})]
+        vis (graph/filter-edges (:edges g) min-cos (:clusters g) cid)]
     {:graph/dataset (or (:graph/dataset merged) :embeddinggemma-10k)
-     :graph/layout layout
-     :graph/min-cosine min-cos
+     :graph/layout layout :graph/min-cosine min-cos
      :graph/show-edges? (boolean (:graph/show-edges? merged))
-     :graph/cluster-filter cf
-     :graph/cluster-index cid
-     :graph/point-size (m/clamp (double (or (:graph/point-size merged) 1.0)) 0.6 2.2)
+     :graph/edge-curve ec :graph/curve-strength cs :graph/curve-segments segs
+     :graph/cluster-filter cf :graph/cluster-index cid :graph/point-size ps
      :graph/auto-orbit? (boolean (:graph/auto-orbit? merged))
-     :graph/model-info {:model "google/embeddinggemma-2"
-                        :source "LoTTE Forum (10,097 × 768)"
-                        :edges 26000
-                        :pca-variance [0.03201 0.02574 0.02065]
-                        :manifold-knn-retention 0.2703}
-     :graph/clusters eg2-clusters
+     :graph/model-info eg2-model-info :graph/clusters eg2-clusters
      :graph/sample-preview (vec (take 5 (:titles g)))
-     :graph/invariant-check inv}))
+     :graph/invariant-check (build-spec-inv g layout vis san)}))
 
 (defn copy-xyz-idx!
   "Copies 3 float coordinates from old-i to new-i across flat XYZ arrays."

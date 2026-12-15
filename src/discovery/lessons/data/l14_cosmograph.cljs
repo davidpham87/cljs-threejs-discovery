@@ -10,7 +10,7 @@
   (into {} (map (juxt :key :id)) d13/eg2-clusters))
 
 (def defaults
-  "Initial Lesson 14 parameter map."
+  "Initial Lesson 15 parameter map."
   {:cosmos/dataset :ego-hubs-500
    :cosmos/seed-layout :manifold-xy
    :cosmos/sim-running? true
@@ -20,6 +20,9 @@
    :cosmos/repulsion 1.2
    :cosmos/link-spring 1.0
    :cosmos/curved-links? false
+   :cosmos/curve-distance 0.5
+   :cosmos/curve-weight 0.8
+   :cosmos/curve-segments 19
    :cosmos/link-style :solid
    :cosmos/point-shape :circle
    :cosmos/min-cosine 0.72
@@ -29,57 +32,55 @@
   "Clickable exercise preset overrides keyed by :solution/id."
   {:l14-ex1-gpu-clustering-10k
    {:cosmos/dataset :embeddinggemma-10k
-    :cosmos/seed-layout :manifold-xy
-    :cosmos/sim-running? true
-    :cosmos/cluster-force 0.65
-    :cosmos/attractor-force 0.0
-    :cosmos/collision 0.0
-    :cosmos/repulsion 1.4
-    :cosmos/link-spring 1.0
-    :cosmos/curved-links? false
-    :cosmos/link-style :solid
-    :cosmos/point-shape :circle
-    :cosmos/min-cosine 0.76
-    :cosmos/cluster-filter :all}
+    :cosmos/seed-layout :manifold-xy :cosmos/sim-running? true
+    :cosmos/cluster-force 0.65 :cosmos/attractor-force 0.0
+    :cosmos/collision 0.0 :cosmos/repulsion 1.4 :cosmos/link-spring 1.0
+    :cosmos/curved-links? false :cosmos/curve-distance 0.5
+    :cosmos/curve-weight 0.8 :cosmos/curve-segments 19
+    :cosmos/link-style :solid :cosmos/point-shape :circle
+    :cosmos/min-cosine 0.76 :cosmos/cluster-filter :all}
    :l14-ex2-collision-curved
    {:cosmos/dataset :ego-hubs-500
-    :cosmos/seed-layout :pca-2d
-    :cosmos/sim-running? true
-    :cosmos/cluster-force 0.20
-    :cosmos/attractor-force 0.35
-    :cosmos/collision 0.85
-    :cosmos/repulsion 1.0
-    :cosmos/link-spring 1.0
-    :cosmos/curved-links? true
-    :cosmos/link-style :dashed
-    :cosmos/point-shape :hexagon
-    :cosmos/min-cosine 0.72
-    :cosmos/cluster-filter :all}
+    :cosmos/seed-layout :pca-2d :cosmos/sim-running? true
+    :cosmos/cluster-force 0.20 :cosmos/attractor-force 0.35
+    :cosmos/collision 0.85 :cosmos/repulsion 1.0 :cosmos/link-spring 1.0
+    :cosmos/curved-links? true :cosmos/curve-distance 0.65
+    :cosmos/curve-weight 0.9 :cosmos/curve-segments 19
+    :cosmos/link-style :dashed :cosmos/point-shape :hexagon
+    :cosmos/min-cosine 0.72 :cosmos/cluster-filter :all}
    :l14-ex3-stats-ml-ego-focus
    {:cosmos/dataset :ego-hubs-500
-    :cosmos/seed-layout :manifold-xy
-    :cosmos/sim-running? true
-    :cosmos/cluster-force 0.45
-    :cosmos/attractor-force 0.15
-    :cosmos/collision 0.25
-    :cosmos/repulsion 1.1
-    :cosmos/link-spring 1.0
-    :cosmos/curved-links? true
-    :cosmos/link-style :solid
-    :cosmos/point-shape :star
-    :cosmos/min-cosine 0.74
-    :cosmos/cluster-filter :c4}})
+    :cosmos/seed-layout :manifold-xy :cosmos/sim-running? true
+    :cosmos/cluster-force 0.45 :cosmos/attractor-force 0.15
+    :cosmos/collision 0.25 :cosmos/repulsion 1.1 :cosmos/link-spring 1.0
+    :cosmos/curved-links? true :cosmos/curve-distance 0.55
+    :cosmos/curve-weight 0.85 :cosmos/curve-segments 19
+    :cosmos/link-style :solid :cosmos/point-shape :star
+    :cosmos/min-cosine 0.74 :cosmos/cluster-filter :c4}
+   :l14-ex4-rational-bezier-arcs
+   {:cosmos/dataset :ego-hubs-500
+    :cosmos/seed-layout :manifold-xy :cosmos/sim-running? true
+    :cosmos/cluster-force 0.20 :cosmos/attractor-force 0.35
+    :cosmos/collision 0.35 :cosmos/repulsion 0.9 :cosmos/link-spring 1.0
+    :cosmos/curved-links? true :cosmos/curve-distance 1.05
+    :cosmos/curve-weight 1.5 :cosmos/curve-segments 23
+    :cosmos/link-style :solid :cosmos/point-shape :diamond
+    :cosmos/min-cosine 0.72 :cosmos/cluster-filter :all}})
 
 (defn- sanitize-params
   [merged]
-  (assoc merged
-         :cosmos/min-cosine (m/clamp (double (or (:cosmos/min-cosine merged) 0.72))
-                                     0.58 0.92)
-         :cosmos/seed-layout (or (:cosmos/seed-layout merged) :manifold-xy)
-         :cosmos/dataset (or (:cosmos/dataset merged) :ego-hubs-500)
-         :cosmos/cluster-filter (or (:cosmos/cluster-filter merged) :all)
-         :cosmos/point-shape (or (:cosmos/point-shape merged) :circle)
-         :cosmos/link-style (or (:cosmos/link-style merged) :solid)))
+  (let [cd (m/clamp (double (or (:cosmos/curve-distance merged) 0.5)) 0.0 1.5)
+        cw (m/clamp (double (or (:cosmos/curve-weight merged) 0.8)) 0.1 2.0)
+        cs (m/clamp (int (or (:cosmos/curve-segments merged) 19)) 5 25)
+        mc (m/clamp (double (or (:cosmos/min-cosine merged) 0.72)) 0.58 0.92)]
+    (assoc merged
+           :cosmos/min-cosine mc :cosmos/curve-distance cd
+           :cosmos/curve-weight cw :cosmos/curve-segments cs
+           :cosmos/seed-layout (or (:cosmos/seed-layout merged) :manifold-xy)
+           :cosmos/dataset (or (:cosmos/dataset merged) :ego-hubs-500)
+           :cosmos/cluster-filter (or (:cosmos/cluster-filter merged) :all)
+           :cosmos/point-shape (or (:cosmos/point-shape merged) :circle)
+           :cosmos/link-style (or (:cosmos/link-style merged) :solid))))
 
 (defn- compute-spec-invariants
   [merged cfg]

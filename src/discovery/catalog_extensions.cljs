@@ -292,6 +292,18 @@
       :control/step 0.1 :control/unit "x"}
      {:control/key :graph/show-edges? :control/label "Show k-NN Cosine Edges"
       :control/type :toggle}
+     {:control/key :graph/edge-curve :control/label "Edge Curve Mode"
+      :control/type :choice
+      :control/options [{:value :straight :label "Straight"}
+                        {:value :quadratic :label "Quadratic Bézier"}
+                        {:value :cubic :label "Cubic S-Curve"}
+                        {:value :bundled :label "Bundled Bézier"}]}
+     {:control/key :graph/curve-strength :control/label "Curve Curvature"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
+     {:control/key :graph/curve-segments :control/label "Curve Segments"
+      :control/type :range :control/min 4 :control/max 24
+      :control/step 2 :control/unit " seg"}
      {:control/key :graph/auto-orbit? :control/label "Gentle Orbital Drift"
       :control/type :toggle}]
     :lesson/data-fn d13/scene-spec
@@ -345,6 +357,17 @@
       :control/step 0.1 :control/unit ""}
      {:control/key :cosmos/curved-links? :control/label "Curved Bezier Links"
       :control/type :toggle}
+     {:control/key :cosmos/curve-distance
+      :control/label "Bézier Control Distance"
+      :control/type :range :control/min 0.0 :control/max 1.5
+      :control/step 0.05 :control/unit ""}
+     {:control/key :cosmos/curve-weight
+      :control/label "Rational Bézier Weight"
+      :control/type :range :control/min 0.1 :control/max 2.0
+      :control/step 0.1 :control/unit ""}
+     {:control/key :cosmos/curve-segments :control/label "Curve Segments"
+      :control/type :range :control/min 5 :control/max 25
+      :control/step 2 :control/unit " seg"}
      {:control/key :cosmos/link-style :control/label "Link Stroke Style"
       :control/type :choice
       :control/options [{:value :solid :label "Solid"}

@@ -170,7 +170,8 @@
      [:span.cosmos-hud-stat
       (str (.toLocaleString (:n-nodes bundle)) " nodes · "
            (.toLocaleString (:n-kept bufs)) " links · "
-           seed " · " (if sim? "GPU Sim Live" "Paused"))]]))
+           seed " · " (if sim? "GPU Sim Live" "Paused")
+           (when (:cosmos/curved-links? spec) " · Bézier"))]]))
 
 (defn- cosmos-legend
   [active-cid]

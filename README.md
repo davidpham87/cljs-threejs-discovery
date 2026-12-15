@@ -79,8 +79,8 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 11 | `:11-dataviz-vega-gapminder` | 3D Data Visualization: Vega-Lite & Gapminder | Extension | Pure CLJS Vega-Lite-3D grammar, log/cbrt scales, 1952–2024 trails, drop-stems & tooltips · [11-dataviz-vega-gapminder.md](lessons/11-dataviz-vega-gapminder.md) |
 | 12 | `:12-stat-distributions` | Statistical Distributions: Density, Histogram & Box Plots | Extension | Gaussian KDE ridges, histograms, Tukey `1.5*IQR` boxplots, `1x2`/`2x2` facets & 60fps transitions · [12-stat-distributions.md](lessons/12-stat-distributions.md) |
 | 13 | `:13-unit-aggregation` | Unit Aggregation: Stacked Tokens & Adaptive Facets | Extension | Stacked vs. center-max radial color clusters + `4k`/`1e6` WebGL point-cloud shaders · [13-unit-aggregation.md](lessons/13-unit-aggregation.md) |
-| 14 | `:14-graph-embeddinggemma2` | 3D Graph: EmbeddingGemma 2 (O(10k)) | Extension | `10,097`-node `26,000`-edge `google/embeddinggemma-2` 3D Manifold/PCA/Sphere graph + 1-hop ego picking · [14-graph-embeddinggemma2.md](lessons/14-graph-embeddinggemma2.md) |
-| 15 | `:15-cosmograph-gpu-graph` | Cosmograph & cosmos.gl: GPU Force-Directed Graphs | Extension | MIT `@cosmos.gl/graph` WebGL2 GPU physics, clustering & collision forces + Cosmograph analytics stack · [15-cosmograph-gpu-graph.md](lessons/15-cosmograph-gpu-graph.md) |
+| 14 | `:14-graph-embeddinggemma2` | 3D Graph: EmbeddingGemma 2 (O(10k)) | Extension | `10,097`-node `26,000`-edge `google/embeddinggemma-2` Manifold/PCA/Sphere + 3D Bézier & Holten bundled arcs · [14-graph-embeddinggemma2.md](lessons/14-graph-embeddinggemma2.md) |
+| 15 | `:15-cosmograph-gpu-graph` | Cosmograph & cosmos.gl: GPU Force-Directed Graphs | Extension | MIT `@cosmos.gl/graph` WebGL2 GPU physics, clustering, collision & rational conic Bézier arcs · [15-cosmograph-gpu-graph.md](lessons/15-cosmograph-gpu-graph.md) |
 
 ---
 
@@ -127,6 +127,7 @@ npm run release
 │   ├── catalog.cljs             # Core 1–8 lesson registry & legacy hash aliases
 │   ├── catalog_extensions.cljs  # Extension lesson descriptors (09–15)
 │   ├── catalog_stat.cljs        # Lesson 12 Statistical Distributions descriptor
+│   ├── bezier.cljs              # Pure CLJS 3D Quadratic/Cubic/Bundled & conic Béziers
 │   ├── hiccup.cljs              # Pure kebab-case Hiccup-to-R3F tag normalizer
 │   ├── math.cljs                # Pure math: clamp, lerp, damp, spherical, hsl
 │   ├── state.cljs               # Pure studio state transitions & hash parser
