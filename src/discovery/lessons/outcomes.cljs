@@ -151,12 +151,14 @@
 
    :15-cosmograph-gpu-graph
    [{:outcome/skill "Cosmograph Architecture & License Layers"
-     :outcome/check "Distinguish MIT @cosmos.gl/graph (2D WebGL2 GPU force engine) from CC-BY-NC-4.0 @cosmograph/cosmos (3D orbit) and @cosmograph/cosmograph (DuckDB-WASM SQL, Parquet, Timeline, Histograms, vgplot)."}
+     :outcome/check "Distinguish MIT @cosmos.gl/graph (2D-only GPU kernel) from CC-BY-NC-4.0 @cosmograph/cosmos (live 2D+3D orbit & depth cueing) and @cosmograph/cosmograph (DuckDB-WASM SQL, Parquet, Timeline, vgplot)."}
+    {:outcome/skill "Runtime 2D/3D GPU Forces & Orbit Camera"
+     :outcome/check "Toggle spaceDimensions (2 vs. 3) at runtime without reloading data, and pair pointSphereShading, pointDepthFade, and cameraFov with ready-gated setCameraState."}
     {:outcome/skill "GPU Force Simulation & Spatial-Hash Tuning"
-     :outcome/check "Configure GPU many-body repulsion, link springs, topic-ring Clustering Force, Seed Attractors, and Spatial-Hash Collision Force via Float32Array buffers."}
+     :outcome/check "Configure GPU many-body repulsion, link springs, antiprism Clustering Force, Seed Attractors, and Spatial-Hash Collision Force via stride-3 Float32Array buffers."}
     {:outcome/skill "Rational Conic Bézier Links (conicParametricCurve)"
-     :outcome/check "Shape 2D WebGL2 graph edges via curvedLinkControlPointDistance, rational conic weight w (elliptic vs. hyperbolic), and curvedLinkSegments."}
+     :outcome/check "Shape 2D/3D WebGL2 graph edges via curvedLinkControlPointDistance, rational conic weight w (elliptic vs. hyperbolic), and curvedLinkSegments."}
     {:outcome/skill "Honest WebGL2 Library Lifecycle & Closure Safety"
-     :outcome/check "Manage async Graph(div, cfg) lifecycle with setConfigPartial, transition-safe render(alpha, 0), .destroy() cleanup, and string-keyed ^js interop in :advanced builds."}
+     :outcome/check "Manage async Graph(div, cfg) lifecycle with #js {\"dimensions\" 3 \"dontRescale\" true}, setConfigPartial, transition-safe render(alpha, 0), and string-keyed ^js interop in :advanced builds."}
     {:outcome/skill "Data-Viz Graph Engine Selection"
-     :outcome/check "Decide objectively when to choose custom Three.js shaders (Lesson 14) vs. Cosmograph/cosmos.gl (>50k GPU physics, dragging, SQL cross-filtering) vs. Sigma.js or react-force-graph-3d."}]})
+     :outcome/check "Decide objectively when to choose custom Three.js shaders (Lesson 14) vs. Cosmograph (@cosmograph/cosmos for >50k 2D/3D GPU physics) vs. Sigma.js or react-force-graph-3d."}]})

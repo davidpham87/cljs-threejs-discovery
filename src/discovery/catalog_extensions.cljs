@@ -323,15 +323,15 @@
     :lesson/level "Extension"
     :lesson/stage-engine :cosmos-gl
     :lesson/concept
-    (str "Run live WebGL2 GPU force-directed layout, clustering, and collision "
-         "forces on EmbeddingGemma 2 via Cosmograph's MIT @cosmos.gl/graph "
-         "engine and explore the full DuckDB-WASM analytics library stack.")
+    (str "Run live 2D and 3D WebGL2 GPU force-directed layout, clustering, and "
+         "collision forces on EmbeddingGemma 2 via @cosmograph/cosmos "
+         "(CC-BY-NC-4.0) with orbit camera, sphere shading, and depth cueing.")
     :lesson/camera {:position [0 0 1] :fov 45}
     :lesson/target [0 0 0]
     :lesson/background "#050814"
     :lesson/aria-description
-    (str "Interactive Cosmograph and @cosmos.gl/graph WebGL2 stage running "
-         "GPU many-body repulsion, clustering, attractor, and spatial-hash "
+    (str "Interactive Cosmograph and @cosmograph/cosmos WebGL2 stage running "
+         "2D and 3D GPU many-body repulsion, clustering, attractor, and "
          "collision forces over EmbeddingGemma 2 StackExchange embeddings.")
     :lesson/defaults d14/defaults
     :lesson/controls
@@ -340,12 +340,24 @@
       :control/options [{:value :ego-hubs-500 :label "Top Hubs (500)"}
                         {:value :embeddinggemma-10k :label "EmbeddingGemma 2 (10k)"}
                         {:value :synthetic-small :label "Concept Sample (64)"}]}
+     {:control/key :cosmos/space-mode :control/label "Space Mode (2D / 3D)"
+      :control/type :choice
+      :control/options [{:value :2d :label "2D Flat"}
+                        {:value :3d :label "3D Orbit"}]}
      {:control/key :cosmos/seed-layout :control/label "Initial Coordinates"
       :control/type :choice
-      :control/options [{:value :manifold-xy :label "Manifold XY"}
-                        {:value :pca-2d :label "PCA (PC1/PC2)"}]}
+      :control/options [{:value :manifold-xy :label "Manifold (XYZ)"}
+                        {:value :pca-2d :label "PCA (PC1–PC3)"}]}
      {:control/key :cosmos/sim-running? :control/label "GPU Force Simulation"
       :control/type :toggle}
+     {:control/key :cosmos/sphere-shading? :control/label "3D Sphere Shading"
+      :control/type :toggle}
+     {:control/key :cosmos/depth-fade :control/label "3D Depth Fade"
+      :control/type :range :control/min 0.0 :control/max 1.0
+      :control/step 0.05 :control/unit ""}
+     {:control/key :cosmos/camera-fov :control/label "3D Camera FOV"
+      :control/type :range :control/min 25 :control/max 85
+      :control/step 5 :control/unit "°"}
      {:control/key :cosmos/cluster-force :control/label "GPU Clustering Force"
       :control/type :range :control/min 0.0 :control/max 1.0
       :control/step 0.05 :control/unit ""}
