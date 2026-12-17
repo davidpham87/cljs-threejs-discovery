@@ -1,7 +1,7 @@
 (ns discovery.lessons.scenes.l14-cosmograph
-  "Thin host boundary embedding @cosmos.gl/graph (MIT WebGL2/luma.gl GPU force
-   graph engine) inside the Discovery Studio stage for Lesson 14."
-  (:require ["@cosmos.gl/graph" :refer [Graph]]
+  "Thin host boundary embedding @cosmograph/cosmos (2D/3D WebGL2/luma.gl GPU
+   force graph engine) inside the Discovery Studio stage for Lesson 15."
+  (:require ["@cosmograph/cosmos" :refer [Graph]]
             ["react" :as react]
             [applied-science.js-interop :as j]
             [discovery.lessons.data.l13-graph-embeddings :as d13]
@@ -75,18 +75,21 @@
       :else {:focus nil :pts nil :links nil})))
 
 (defn- upload-buffers!
-  [^js g bufs sim-active?]
+  [^js g bufs sim-active? dim3?]
   (when g
-    (.setPointPositions g (:positions bufs) true)
-    (.setPointAttractors g (:attractors bufs))
-    (.setPointColors g (:colors bufs))
-    (.setPointSizes g (:sizes bufs))
-    (.setLinks g (:links bufs))
-    (.setPointClusters g (:point-clusters bufs))
-    (.setClusterPositions g (:cluster-positions bufs))
-    (.render g (if sim-active? 1.0 0.0) 0)
-    (if sim-active? (.start g 1.0) (.pause g))
-    (.fitView g 250 0.14)))
+    (let [dim (:dimensions bufs 3)]
+      (.setPointPositions g (:positions bufs)
+                          #js {"dimensions" dim "dontRescale" true})
+      (.setPointAttractors g (:attractors bufs) #js {"dimensions" dim})
+      (.setPointColors g (:colors bufs))
+      (.setPointSizes g (:sizes bufs))
+      (.setLinks g (:links bufs))
+      (.setPointClusters g (:point-clusters bufs))
+      (.setClusterPositions g (:cluster-positions bufs)
+                            #js {"dimensions" dim})
+      (.render g (if sim-active? 1.0 0.0) 0)
+      (if sim-active? (.start g 1.0) (.pause g))
+      (.fitView g (if dim3? 0 250) 0.14))))
 
 (defn- sync-highlight-and-config!
   [^js g bundle bufs spec paused? pinned-idx]
@@ -127,12 +130,12 @@
    #js []))
 
 (defn- use-buffer-upload!
-  [graph-ref bufs set-pinned! sim-active?]
+  [graph-ref bufs set-pinned! sim-active? dim3?]
   (react/useEffect
    (fn []
      (set-pinned! nil)
      (when-let [^js g (j/get graph-ref :current)]
-       (upload-buffers! g bufs sim-active?))
+       (upload-buffers! g bufs sim-active? dim3?))
      js/undefined)
    #js [bufs]))
 
@@ -152,6 +155,35 @@
           js/undefined)
      #js [sim-active?])))
 
+(defn- apply-space-transition!
+  [^js g space-mode sim-active?]
+  (if (= space-mode :3d)
+    (when (j/get g :is3D)
+      (.setCameraState g #js {"azimuth" 0.45 "polar" 1.15} 0)
+      (.fitView g 450 0.14)
+      (when sim-active? (.start g 0.55)))
+    (when (not (j/get g :is3D))
+      (.fitView g 350 0.14)
+      (when sim-active? (.start g 0.45)))))
+
+(defn- use-space-mode-transition!
+  [graph-ref space-mode sim-active?]
+  (let [prev-mode (react/useRef space-mode)]
+    (react/useEffect
+     (fn []
+       (let [changed? (not= (j/get prev-mode :current) space-mode)]
+         (j/assoc! prev-mode :current space-mode)
+         (if changed?
+           (let [active (atom true)]
+             (when-let [^js g (j/get graph-ref :current)]
+               (some-> (j/get g :ready)
+                       (.then #(when (and @active (j/get graph-ref :current))
+                                 (apply-space-transition! g space-mode
+                                                          sim-active?)))))
+             #(reset! active false))
+           js/undefined)))
+     #js [space-mode])))
+
 (defn- use-view-reset!
   [graph-ref view-reset-token]
   (react/useEffect
@@ -161,17 +193,27 @@
         js/undefined)
    #js [view-reset-token]))
 
+(defn- hud-seed-label
+  [spec dim3?]
+  (if (= :pca-2d (:cosmos/seed-layout spec))
+    (if dim3? "PCA-3D" "PCA-2D")
+    (if dim3? "MANIFOLD-3D" "MANIFOLD-XY")))
+
 (defn- cosmos-hud-bar
   [bundle bufs spec paused?]
   (let [sim? (and (:cosmos/sim-running? spec) (not paused?))
-        seed (if (= :pca-2d (:cosmos/seed-layout spec)) "PCA-2D" "MANIFOLD-XY")]
+        dim3? (= :3d (:cosmos/space-mode spec))
+        seed (hud-seed-label spec dim3?)]
     [:div.cosmos-hud-bar {:aria-live "polite"}
-     [:span.cosmos-hud-tag "@cosmos.gl/graph · WebGL2 · MIT"]
+     [:span.cosmos-hud-tag "@cosmograph/cosmos · WebGL2 · CC-BY-NC-4.0"]
      [:span.cosmos-hud-stat
       (str (.toLocaleString (:n-nodes bundle)) " nodes · "
            (.toLocaleString (:n-kept bufs)) " links · "
-           seed " · " (if sim? "GPU Sim Live" "Paused")
-           (when (:cosmos/curved-links? spec) " · Bézier"))]]))
+           (if dim3? "3D Orbit" "2D Flat") " · " seed " · "
+           (if sim? "GPU Sim Live" "Paused")
+           (when (:cosmos/sphere-shading? spec) " · Spheres")
+           (when (:cosmos/curved-links? spec) " · Bézier")
+           (when dim3? " · Drag=Orbit · Shift+Drag=Pan"))]]))
 
 (defn- cosmos-legend
   [active-cid]
@@ -228,6 +270,18 @@
     [cosmos-legend (:cosmos/cluster-index spec)]]
    [cosmos-tooltip bundle active-idx pinned?]])
 
+(defn- use-cosmos-lifecycle!
+  [{:keys [mount-ref graph-ref bundle bufs spec paused?
+           pinned-idx set-hover! set-pinned! view-reset-token]}]
+  (let [mode (:cosmos/space-mode spec)
+        sim? (and (:cosmos/sim-running? spec) (not paused?))]
+    (use-mount-graph! mount-ref graph-ref spec set-hover! set-pinned!)
+    (use-config-and-sim! {:graph-ref graph-ref :bundle bundle :bufs bufs
+                          :spec spec :paused? paused? :pinned-idx pinned-idx})
+    (use-buffer-upload! graph-ref bufs set-pinned! sim? (= :3d mode))
+    (use-space-mode-transition! graph-ref mode sim?)
+    (use-view-reset! graph-ref view-reset-token)))
+
 (defn- cosmos-stage-inner
   [{:keys [params paused? view-reset-token]}]
   (let [spec (react/useMemo #(data/scene-spec params) #js [params])
@@ -238,17 +292,16 @@
         mount-ref (react/useRef nil)
         graph-ref (react/useRef nil)
         [hover-idx set-hover!] (react/useState nil)
-        [pinned-idx set-pinned!] (react/useState nil)
-        sim-active? (and (:cosmos/sim-running? spec) (not paused?))]
-    (use-mount-graph! mount-ref graph-ref spec set-hover! set-pinned!)
-    (use-buffer-upload! graph-ref bufs set-pinned! sim-active?)
-    (use-config-and-sim! {:graph-ref graph-ref :bundle bundle :bufs bufs
-                          :spec spec :paused? paused? :pinned-idx pinned-idx})
-    (use-view-reset! graph-ref view-reset-token)
+        [pinned-idx set-pinned!] (react/useState nil)]
+    (use-cosmos-lifecycle!
+     {:mount-ref mount-ref :graph-ref graph-ref :bundle bundle :bufs bufs
+      :spec spec :paused? paused? :pinned-idx pinned-idx
+      :set-hover! set-hover! :set-pinned! set-pinned!
+      :view-reset-token view-reset-token})
     (cosmos-stage-view mount-ref bundle bufs spec paused?
                        (or hover-idx pinned-idx) (some? pinned-idx))))
 
 (defn scene
-  "Mounts Lesson 14 @cosmos.gl/graph DOM + WebGL2 host component."
+  "Mounts Lesson 15 @cosmograph/cosmos DOM + WebGL2 host component."
   [props]
   [:f> cosmos-stage-inner props])

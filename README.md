@@ -45,12 +45,12 @@ This studio was inspired by [`tcoppex/cljs-r3f-projects`](https://github.com/tco
 - **One persistent WebGL stage** instead of tearing down `<Canvas>` contexts between examples.
 - **Zero-allocation 60fps frame loops** via `useRef` + `discovery.r3f` mutators (no `setState` inside `useFrame`, no per-frame `THREE.Color.` or Clojure vector allocations).
 - **Explicit Three.js `r170` host semantics**: `:decay 0` on studio point/spot lights, `THREE/SRGBColorSpace` on procedural textures, and string-key shadow piercing (`"shadow-mapSize-width"`) so Reagent never camelCases nested R3F props.
-- **100% procedural & open-data scenes**: custom `THREE.LatheGeometry`, `THREE.ExtrudeGeometry` Gaussian KDE ridges & Tukey boxplots, single-draw-call `[:instancedMesh]` and `1e6` GPU `Points`, Natural Earth TopoJSON borders, Vega-Lite-3D Gapminder marks, a real `10,097`-node `google/embeddinggemma-2` 3D graph, and a live MIT **`@cosmos.gl/graph` (Cosmograph)** GPU force-directed graph stage.
+- **100% procedural & open-data scenes**: custom `THREE.LatheGeometry`, `THREE.ExtrudeGeometry` Gaussian KDE ridges & Tukey boxplots, single-draw-call `[:instancedMesh]` and `1e6` GPU `Points`, Natural Earth TopoJSON borders, Vega-Lite-3D Gapminder marks, a real `10,097`-node `google/embeddinggemma-2` 3D graph, and a live **`@cosmograph/cosmos`** 2D/3D GPU force-directed graph stage.
 
 ### Why Rich Hickey's Principles Elevate CLJS + Three.js
-1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.topojson`, `discovery.vegalite3d`, `discovery.distributions`, `discovery.aggregation`, `discovery.aggregation-scale`, `discovery.graph`, `discovery.cosmograph-spec`, `discovery.lessons.data.*`) contain **zero** Three.js, React, Reagent, `@cosmos.gl/graph`, or DOM imports. Every scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL mounts.
+1. **Decomplect What, When, and Where:** Pure ClojureScript modules (`discovery.math`, `discovery.state`, `discovery.hiccup`, `discovery.topojson`, `discovery.vegalite3d`, `discovery.distributions`, `discovery.aggregation`, `discovery.aggregation-scale`, `discovery.graph`, `discovery.cosmograph-spec`, `discovery.lessons.data.*`) contain **zero** Three.js, React, Reagent, `@cosmograph/cosmos`, or DOM imports. Every scene specification is an immutable, inspectable EDN value testable under Node.js before WebGL mounts.
 2. **The Epochal Time Model:** Discrete user intent (`!db` studio parameters, pause state, tile selection) lives in immutable state transitions; continuous 60–120 fps rendering runs inside `useFrame` over `useRef` handles with zero VDOM churn.
-3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) and `@cosmos.gl/graph` lifecycle calls stay confined to thin boundary modules (`src/discovery/r3f.cljs` and `src/discovery/lessons/scenes/l14_cosmograph.cljs`).
+3. **Honest Host Interop:** Mutable Three.js calls (`set-position!`, `set-rotation!`, `apply-instance!`, `use-dispose!`) and `@cosmograph/cosmos` lifecycle calls stay confined to thin boundary modules (`src/discovery/r3f.cljs` and `src/discovery/lessons/scenes/l14_cosmograph.cljs`).
 
 ### George Pólya's 4-Stage Pedagogy
 Every lesson—both in the studio's **Pólya Guide** tab and in the companion `lessons/*.md` notes—follows George Pólya's *How to Solve It* progression:
@@ -80,7 +80,7 @@ Every lesson—both in the studio's **Pólya Guide** tab and in the companion `l
 | 12 | `:12-stat-distributions` | Statistical Distributions: Density, Histogram & Box Plots | Extension | Gaussian KDE ridges, histograms, Tukey `1.5*IQR` boxplots, `1x2`/`2x2` facets & 60fps transitions · [12-stat-distributions.md](lessons/12-stat-distributions.md) |
 | 13 | `:13-unit-aggregation` | Unit Aggregation: Stacked Tokens & Adaptive Facets | Extension | Stacked vs. center-max radial color clusters + `4k`/`1e6` WebGL point-cloud shaders · [13-unit-aggregation.md](lessons/13-unit-aggregation.md) |
 | 14 | `:14-graph-embeddinggemma2` | 3D Graph: EmbeddingGemma 2 (O(10k)) | Extension | `10,097`-node `26,000`-edge `google/embeddinggemma-2` Manifold/PCA/Sphere + 3D Bézier & Holten bundled arcs · [14-graph-embeddinggemma2.md](lessons/14-graph-embeddinggemma2.md) |
-| 15 | `:15-cosmograph-gpu-graph` | Cosmograph & cosmos.gl: GPU Force-Directed Graphs | Extension | MIT `@cosmos.gl/graph` WebGL2 GPU physics, clustering, collision & rational conic Bézier arcs · [15-cosmograph-gpu-graph.md](lessons/15-cosmograph-gpu-graph.md) |
+| 15 | `:15-cosmograph-gpu-graph` | Cosmograph & cosmos.gl: GPU Force-Directed Graphs | Extension | `@cosmograph/cosmos` 2D/3D GPU physics, orbit camera, sphere shading, clustering, collision & rational conic Bézier arcs · [15-cosmograph-gpu-graph.md](lessons/15-cosmograph-gpu-graph.md) |
 
 ---
 
@@ -111,7 +111,7 @@ npm run release
 
 ```text
 .
-├── package.json                 # Scripts & JS deps (Three r170, R3F, @cosmos.gl/graph)
+├── package.json                 # Scripts & JS deps (Three r170, R3F, @cosmograph/cosmos)
 ├── shadow-cljs.edn              # :app (:browser) and :test (:node-test) builds
 ├── public/
 │   ├── index.html               # Studio HTML shell
@@ -138,7 +138,7 @@ npm run release
 │   ├── aggregation.cljs         # Pure CLJS unit stacking & radial color dispersion
 │   ├── aggregation_scale.cljs   # Pure CLJS Hamilton buckets for 4k / 1e6 point clouds
 │   ├── graph.cljs               # Pure CLJS 3D graph engine, force layout & EG2G codec
-│   ├── cosmograph_spec.cljs     # Pure CLJS Cosmograph config, 2D space & invariant compiler
+│   ├── cosmograph_spec.cljs     # Pure CLJS Cosmograph config, 2D/3D space & invariant compiler
 │   ├── syntax.cljs              # Pure CLJS/EDN/GLSL syntax tokenizer
 │   ├── r3f.cljs                 # Thin R3F boundary (use-dispose!, Html, mutators)
 │   ├── ui/
@@ -156,7 +156,7 @@ npm run release
 │       ├── solutions_extensions.cljs # Extension exercise solutions (09–11, 13)
 │       ├── solutions_graph.cljs # Exercise solutions for Lessons 14 & 15
 │       ├── data/l01..l14,stat   # Pure CLJS models + shaders + statistical datasets
-│       └── scenes/l01..l14,stat # Declarative R3F + shaders + @cosmos.gl/graph stage
+│       └── scenes/l01..l14,stat # Declarative R3F + shaders + @cosmograph/cosmos stage
 └── test/discovery/
     ├── core_test.cljs           # Unit tests for discovery.math & state
     ├── lessons_early_test.cljs  # Unit tests for pure lesson data 01–04

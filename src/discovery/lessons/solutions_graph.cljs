@@ -118,7 +118,7 @@
      :solution/exercise-index 0
      :solution/title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering"
      :solution/summary
-     (str "Streams 10,097 LoTTE questions into @cosmos.gl/graph as stride-2 "
+     (str "Streams 10,097 LoTTE questions into @cosmograph/cosmos as stride-3 "
           "Float32Arrays, engaging simulationCluster 0.65 so ping-pong GPU "
           "shaders pull clusters cleanly around topic anchors.")
      :solution/watch-for
@@ -126,7 +126,8 @@
           "anchors while high-cosine bridges tie neighbors together.")
      :solution/code
      (str ";; discovery.lessons.scenes.l14-cosmograph\n"
-          "(.setPointPositions ^js g (:positions bufs) true)\n"
+          "(.setPointPositions ^js g (:positions bufs)\n"
+          "  #js {\"dimensions\" 3 \"dontRescale\" true})\n"
           "(.setPointClusters ^js g (:point-clusters bufs))\n"
           "(.render ^js g 1.0 0) (.start ^js g 1.0)")
      :solution/params {:cosmos/dataset :embeddinggemma-10k
@@ -190,7 +191,7 @@
      (str "Pink Stats & ML stars stand out against dimmed clusters; click any "
           "star to spotlight its curved 1-hop k-NN neighborhood.")
      :solution/code
-     (str ";; Config-driven highlighting in cosmos.gl v3:\n"
+     (str ";; Config-driven highlighting in cosmos v2/v3:\n"
           "(.setConfigPartial ^js g\n"
           "  #js {\"highlightedPointIndices\" c4-ids\n"
           "       \"focusedPointIndex\" hub0 \"pointGreyoutOpacity\" 0.12})")
@@ -217,13 +218,13 @@
      :solution/title "Tune Rational Conic Bézier Weight & Control Distance"
      :solution/summary
      (str "Maximizes curvedLinkControlPointDistance (1.05) and raises conic "
-          "weight w to 1.5 across 23 tessellated segments so cosmos.gl "
+          "weight w to 1.5 across 23 tessellated segments so cosmos "
           "conicParametricCurve pulls every arc cleanly toward its apex.")
      :solution/watch-for
      (str "Sweep-like curved ribbons arch boldly across communities with "
           "smooth 23-segment anti-aliased tessellation and diamond nodes.")
      :solution/code
-     (str ";; @cosmos.gl/graph rational conic Bézier:\n"
+     (str ";; @cosmograph/cosmos rational conic Bézier:\n"
           "{:curvedLinks true :curvedLinkControlPointDistance 1.05\n"
           " :curvedLinkWeight 1.5 :curvedLinkSegments 23}")
      :solution/params {:cosmos/dataset :ego-hubs-500
@@ -240,5 +241,45 @@
                        :cosmos/curve-segments 23
                        :cosmos/link-style :solid
                        :cosmos/point-shape :diamond
+                       :cosmos/min-cosine 0.72
+                       :cosmos/cluster-filter :all}}
+
+    {:solution/id :l14-ex5-3d-orbit-cosmos
+     :solution/lesson-id :15-cosmograph-gpu-graph
+     :solution/exercise-index 4
+     :solution/title "Orbit 3D GPU Force Layout with Sphere Shading & Depth Fade"
+     :solution/summary
+     (str "Switches spaceDimensions to 3 with stride-3 EmbeddingGemma 2 "
+          "coordinates, alternating-Z antiprism cluster anchors, lit sphere "
+          "impostor shading, and depth-based fog cueing.")
+     :solution/watch-for
+     (str "The camera tilts into 3D orbit while shaded node spheres separate "
+          "volumetrically in depth; drag to orbit, scroll to dolly, Shift+drag to pan.")
+     :solution/code
+     (str ";; @cosmograph/cosmos 3D runtime config & orbit tilt:\n"
+          "(.setConfigPartial ^js g\n"
+          "  #js {\"spaceDimensions\" 3 \"pointSphereShading\" true\n"
+          "       \"pointDepthFade\" 0.40 \"cameraFov\" 50})\n"
+          "(.setCameraState ^js g #js {\"azimuth\" 0.45 \"polar\" 1.15} 550)")
+     :solution/params {:cosmos/dataset :ego-hubs-500
+                       :cosmos/space-mode :3d
+                       :cosmos/seed-layout :manifold-xy
+                       :cosmos/sim-running? true
+                       :cosmos/sphere-shading? true
+                       :cosmos/depth-fade 0.40
+                       :cosmos/camera-fov 50
+                       :cosmos/cluster-force 0.15
+                       :cosmos/attractor-force 0.20
+                       :cosmos/collision 0.35
+                       :cosmos/repulsion 2.2
+                       :cosmos/link-spring 1.0
+                       :cosmos/curved-links? true
+                       :cosmos/curve-distance 0.45
+                       :cosmos/curve-weight 0.85
+                       :cosmos/curve-segments 15
+                       :cosmos/link-style :solid
+                       :cosmos/point-shape :circle
+                       :cosmos/point-opacity 0.95
+                       :cosmos/link-opacity 0.45
                        :cosmos/min-cosine 0.72
                        :cosmos/cluster-filter :all}}]})

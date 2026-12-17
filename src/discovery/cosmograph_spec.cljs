@@ -1,7 +1,7 @@
 (ns discovery.cosmograph-spec
-  "Pure ClojureScript Cosmograph & cosmos.gl specification compiler, coordinate
-   projector, typed-palette helper, and topology invariant verifier. Zero host,
-   DOM, React, Three.js, or @cosmos.gl/graph imports."
+  "Pure ClojureScript Cosmograph & @cosmograph/cosmos specification compiler,
+   2D/3D coordinate projector, typed-palette helper, and topology invariant
+   verifier. Zero host, DOM, React, Three.js, or @cosmograph/cosmos imports."
   (:require [clojure.string :as str]
             [discovery.math :as m]))
 
@@ -10,34 +10,39 @@
   4096.0)
 
 (def point-shape-codes
-  "PointShape enum integers defined by @cosmos.gl/graph."
+  "PointShape enum integers defined by @cosmograph/cosmos."
   {:circle 0 :square 1 :triangle 2 :diamond 3
    :pentagon 4 :hexagon 5 :star 6})
 
 (def link-style-codes
-  "LinkStyle stroke enum integers defined by @cosmos.gl/graph."
+  "LinkStyle stroke enum integers defined by @cosmograph/cosmos."
   {:solid 0 :dashed 1 :dotted 2})
 
 (def cosmograph-stack
-  "Three-tier Cosmograph ecosystem architecture from open GPU kernel to analytics."
+  "Three-tier Cosmograph ecosystem from open GPU kernel to analytics."
   [{:layer/id :cosmos-gl
     :layer/pkg "@cosmos.gl/graph@3.6.1"
     :layer/license "MIT (OpenJS)"
-    :layer/role "2D WebGL2/luma.gl GPU force physics & rendering (live here)"}
+    :layer/role "2D WebGL2/luma.gl GPU force physics & rendering (MIT subset)"}
    {:layer/id :cosmograph-cosmos
     :layer/pkg "@cosmograph/cosmos@2.6.1"
     :layer/license "CC-BY-NC-4.0"
-    :layer/role "Adds 3D orbit force layout (spaceDimensions: 3) & depth cueing"}
+    :layer/role (str "2D + 3D WebGL2/luma.gl GPU force physics, orbit camera "
+                     "& depth cueing (live here)")}
    {:layer/id :cosmograph-lib
     :layer/pkg "@cosmograph/cosmograph@2.6.1"
     :layer/license "CC-BY-NC-4.0"
     :layer/role "DuckDB-WASM SQL cross-filtering, Parquet, Timeline & vgplot"}])
 
 (def library-comparison
-  "Feature comparison from cosmograph.app/library/ plus studio L14 engine."
-  [{:engine "Cosmograph (@cosmograph/cosmograph)" :gpu-sim-50k true :render-1m true
-    :dim-3d true :cluster-force true :collision-force true :duckdb-sql true}
-   {:engine "@cosmos.gl/graph (MIT, Lesson 15)" :gpu-sim-50k true :render-1m true
+  "Feature comparison from cosmograph.app/library/ plus studio L14/L15 engines."
+  [{:engine "Cosmograph (@cosmograph/cosmograph)" :gpu-sim-50k true
+    :render-1m true :dim-3d true :cluster-force true :collision-force true
+    :duckdb-sql true}
+   {:engine "@cosmograph/cosmos (CC-BY-NC-4.0, Lesson 15)"
+    :gpu-sim-50k true :render-1m true :dim-3d true :cluster-force true
+    :collision-force true :duckdb-sql false}
+   {:engine "@cosmos.gl/graph (MIT, 2D only)" :gpu-sim-50k true :render-1m true
     :dim-3d false :cluster-force true :collision-force true :duckdb-sql false}
    {:engine "Three.js + Shader (Lesson 14)" :gpu-sim-50k false :render-1m true
     :dim-3d true :cluster-force false :collision-force false :duckdb-sql false}
@@ -77,6 +82,18 @@
              (scale-coord y c hs coord-bound)])
           coords-3d)))
 
+(defn project-coords-3d
+  "Projects [x y z] coords into [0, space-sz]^3 centered at [c c c]."
+  [coords-3d space-sz coord-bound]
+  (let [s (double (or space-sz default-space-size))
+        c (* 0.5 s)
+        hs (* 0.34 s)]
+    (mapv (fn [[x y z]]
+            [(scale-coord x c hs coord-bound)
+             (scale-coord y c hs coord-bound)
+             (scale-coord (or z 0.0) c hs coord-bound)])
+          coords-3d)))
+
 (defn cluster-anchors-2d
   "Places n cluster anchors symmetrically around [2048, 2048] inside space-sz."
   [n-clusters space-sz]
@@ -89,48 +106,72 @@
                (+ c (* rad (js/Math.sin ang)))]))
           (range n))))
 
+(defn cluster-anchors-3d
+  "Places n cluster anchors in an alternating-Z antiprism around [c c c]."
+  [n-clusters space-sz]
+  (let [n (max 1 (int n-clusters))
+        c (* 0.5 (double (or space-sz default-space-size)))
+        r-xy (* 0.30 c)
+        z-off (if (> n 1) (* 0.28 c) 0.0)]
+    (mapv (fn [k]
+            (let [ang (* m/two-pi (/ (double k) (double n)))
+                  z-dir (if (even? k) z-off (- z-off))]
+              [(+ c (* r-xy (js/Math.cos ang)))
+               (+ c (* r-xy (js/Math.sin ang)))
+               (+ c z-dir)]))
+          (range n))))
+
 (defn filter-edges-for-cosmos
   "Returns edges [u v cos] with cosine >= min-cos."
   [edges min-cos]
   (let [cut (double (or min-cos 0.7))]
     (filterv (fn [[_ _ w]] (>= (double w) cut)) edges)))
 
+(defn- clamp-unit
+  [v fallback]
+  (m/clamp (double (if (number? v) v fallback)) 0.0 1.0))
+
 (defn- config-forces
   [params]
-  (let [dense? (= (:cosmos/dataset params) :embeddinggemma-10k)]
+  (let [dense? (= (:cosmos/dataset params) :embeddinggemma-10k)
+        dim3? (= (:cosmos/space-mode params) :3d)]
     {:simulationRepulsion (m/clamp (double (or (:cosmos/repulsion params) 1.2))
                                    0.2 3.0)
-     :simulationRepulsionSamples (if dense? 8 32)
-     :simulationRepulsionQuality (if dense? "fast" "auto")
+     :simulationRepulsionSamples (if dense? 8 (if dim3? 16 32))
+     :simulationRepulsionQuality (if (or dense? dim3?) "fast" "auto")
      :simulationGravity 0.2
      :simulationCenter 0.05
      :simulationLinkSpring (m/clamp
                             (double (or (:cosmos/link-spring params) 1.0))
                             0.2 2.5)
-     :simulationLinkDistance 12
+     :simulationLinkDistance (if dim3? 38 24)
      :simulationFriction 0.85
      :simulationDecay 3200}))
 
 (defn- config-constraints
   [params]
-  {:simulationCluster (m/clamp (double (or (:cosmos/cluster-force params) 0.35))
-                               0.0 1.0)
-   :simulationAttractor (m/clamp (double (or (:cosmos/attractor-force params) 0.0))
-                                 0.0 1.0)
-   :simulationCollision (m/clamp (double (or (:cosmos/collision params) 0.0))
-                                 0.0 1.0)
+  {:simulationCluster (clamp-unit (:cosmos/cluster-force params) 0.35)
+   :simulationAttractor (clamp-unit (:cosmos/attractor-force params) 0.0)
+   :simulationCollision (clamp-unit (:cosmos/collision params) 0.0)
    :simulationCollisionPadding 1.5})
 
-(defn- clamp-unit
-  [v fallback]
-  (m/clamp (double (if (number? v) v fallback)) 0.0 1.0))
+(defn- config-space-3d
+  [params]
+  (let [fov-raw (:cosmos/camera-fov params)
+        fov (m/clamp (double (if (number? fov-raw) fov-raw 45.0)) 25.0 85.0)]
+    {:spaceDimensions (if (= :3d (:cosmos/space-mode params)) 3 2)
+     :pointSphereShading (boolean (:cosmos/sphere-shading? params))
+     :pointDepthFade (clamp-unit (:cosmos/depth-fade params) 0.35)
+     :cameraFov fov
+     :cameraRotationInertia true}))
 
 (defn- config-points
   [params]
-  (let [pt-op (clamp-unit (:cosmos/point-opacity params) 0.95)]
+  (let [pt-op (clamp-unit (:cosmos/point-opacity params) 0.95)
+        dim3? (= (:cosmos/space-mode params) :3d)]
     {:backgroundColor "#050814"
      :pointDefaultShape (get point-shape-codes (:cosmos/point-shape params) 0)
-     :pointSizeScale 1.0
+     :pointSizeScale (if dim3? 2.4 1.5)
      :pointOpacity pt-op
      :pointDefaultStrokeWidth 0.8
      :pointDefaultStrokeColor "auto"
@@ -158,35 +199,34 @@
      :curvedLinkControlPointDistance cdist}))
 
 (defn compile-graph-config
-  "Compiles pure Lesson 14 EDN parameters into GraphConfigInterface map."
+  "Compiles pure Lesson 15 EDN parameters into GraphConfigInterface map."
   [params]
   (merge
    {:enableSimulation (boolean (:cosmos/sim-running? params))
-    :enableDrag true
-    :enableZoom true
-    :scalePointsOnZoom true
-    :fitViewOnInit true
-    :fitViewDelay 150
-    :fitViewPadding 0.14
-    :transitionDuration 250
-    :rescalePositions false
-    :randomSeed 42}
+    :enableDrag true :enableZoom true :scalePointsOnZoom true
+    :fitViewOnInit true :fitViewDelay 150 :fitViewPadding 0.14
+    :viewPadding {:top 0.11 :bottom 0.24 :left 0.06 :right 0.06}
+    :transitionDuration 250 :rescalePositions false :randomSeed 42}
    (config-forces params)
    (config-constraints params)
+   (config-space-3d params)
    (config-points params)
    (config-links params)))
 
+(defn- sq-dist
+  [pa pb]
+  (reduce + (map (fn [a b] (let [d (- (double a) (double b))] (* d d)))
+                 pa pb)))
+
 (defn- pairwise-anchors-ok?
   [anchors min-sep]
-  (let [n (count anchors)]
+  (let [n (count anchors)
+        min-sq (* (double min-sep) (double min-sep))]
     (if (< n 2)
       true
       (every? true?
-              (for [i (range n) j (range (inc i) n)
-                    :let [[ax ay] (nth anchors i)
-                          [bx by] (nth anchors j)
-                          dx (- ax bx) dy (- ay by)]]
-                (>= (+ (* dx dx) (* dy dy)) (* min-sep min-sep)))))))
+              (for [i (range n) j (range (inc i) n)]
+                (>= (sq-dist (nth anchors i) (nth anchors j)) min-sq))))))
 
 (defn- rgba-valid?
   [rgba-colors]
@@ -221,21 +261,34 @@
   (and (<= 0.0 (double (:pointOpacity cfg 0.95)) 1.0)
        (<= 0.0 (double (:linkOpacity cfg 0.40)) 1.0)))
 
+(defn- camera-3d-cfg-ok?
+  [cfg]
+  (and (contains? #{2 3} (:spaceDimensions cfg))
+       (<= 0.0 (double (:pointDepthFade cfg 0.35)) 1.0)
+       (<= 25.0 (double (:cameraFov cfg 45.0)) 85.0)
+       (boolean? (:pointSphereShading cfg))))
+
+(defn- coords-in-space?
+  [coords]
+  (every? (fn [pt] (every? #(<= -512.0 (double %) 4608.0) pt)) coords))
+
 (defn check-cosmos-invariants
   "Verifies coordinate scaling, cluster separation, RGBA range, and config."
-  [{:keys [config coords-2d anchors rgba-colors links n-nodes seed-layout]}]
-  (let [in-space? (every? (fn [[x y]] (and (<= -512.0 x 4608.0)
-                                           (<= -512.0 y 4608.0)))
-                          coords-2d)
+  [{:keys [config coords-2d coords-3d anchors rgba-colors links
+           n-nodes seed-layout]}]
+  (let [coords (or coords-3d coords-2d)
         forces-ok? (and (<= 0.2 (:simulationRepulsion config) 3.0)
                         (<= 0.0 (:simulationCluster config) 1.0)
                         (<= 0.0 (:simulationCollision config) 1.0)
                         (<= 0.0 (:simulationAttractor config) 1.0))]
-    {:engine "@cosmos.gl/graph@3.6.1 (MIT WebGL2)"
+    {:engine "@cosmograph/cosmos@2.6.1 (WebGL2 2D/3D)"
+     :space-dimensions (:spaceDimensions config 2)
      :seed-layout seed-layout :n-nodes n-nodes :n-visible-links (count links)
-     :active-forces (active-forces config) :coords-in-space? in-space?
+     :active-forces (active-forces config)
+     :coords-in-space? (coords-in-space? coords)
      :anchors-separated? (pairwise-anchors-ok? anchors 400.0)
      :rgba-in-unit-range? (rgba-valid? rgba-colors) :forces-bounded? forces-ok?
      :links-valid? (links-valid? links n-nodes)
      :bezier-params-bounded? (bezier-cfg-ok? config)
-     :opacity-bounded? (opacity-cfg-ok? config)}))
+     :opacity-bounded? (opacity-cfg-ok? config)
+     :camera-3d-bounded? (camera-3d-cfg-ok? config)}))

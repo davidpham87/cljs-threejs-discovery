@@ -282,46 +282,48 @@
 
    :15-cosmograph-gpu-graph
    {:polya/summary
-    "Introduce Cosmograph Library (cosmograph.app/library) via its live MIT-licensed @cosmos.gl/graph WebGL2 GPU force-directed layout engine driving EmbeddingGemma 2 queries with GPU clustering, spatial-hash collision, attractors, and rational conic Bézier links."
+    "Embed Cosmograph (@cosmograph/cosmos@2.6.1, CC-BY-NC-4.0) with runtime 2D and 3D GPU force simulation, orbit camera, lit sphere impostors, depth cueing, spatial-hash collision, and rational conic Bézier links."
     :polya/concepts
-    [{:concept/term "Two-Layer Cosmograph Library Stack & Licensing"
-      :concept/analogy "GPU Physics Kernel + In-Browser DuckDB Analytics Suite"
-      :concept/detail "Cosmograph splits cleanly: MIT @cosmos.gl/graph (OpenJS Foundation, live on this stage) runs WebGL2/luma.gl 2D GPU force simulation; @cosmograph/cosmos (CC-BY-NC-4.0) adds 3D spaceDimensions and depth cueing; @cosmograph/cosmograph adds DuckDB-WASM SQL cross-filtering, Parquet/CSV loading, Timeline, Histograms, and Mosaic vgplot."}
-     {:concept/term "GPU Force Passes (Many-Body, Clustering, Collision & Attractors)"
-      :concept/analogy "Ping-Pong Fragment Shaders Stepping Physics on VRAM Textures"
-      :concept/detail "Instead of stalling CPU main threads on O(n^2) JS force loops, cosmos.gl stores [x, y] positions in GPU textures and executes Grid-Pyramid + Monte-Carlo Many-Body repulsion, link springs, topic-ring Clustering Force (setPointClusters), spatial-hash Collision Force, and Seed Attractors purely on the GPU."}
+    [{:concept/term "Three-Layer Cosmograph Stack & Licensing"
+      :concept/analogy "2D MIT Kernel -> 2D/3D Orbit Engine -> DuckDB Analytics"
+      :concept/detail "MIT @cosmos.gl/graph provides 2D WebGL2/luma.gl GPU force layout; @cosmograph/cosmos (CC-BY-NC-4.0, live on this stage) adds optional 3D mode (spaceDimensions: 3), orbit camera, sphere impostors, and depth fade; @cosmograph/cosmograph adds DuckDB-WASM SQL, Parquet, Timeline, Histograms, and Mosaic vgplot."}
+     {:concept/term "Runtime 2D <-> 3D GPU Force Passes & Orbit Camera"
+      :concept/analogy "Same Stride-3 Data, Switching Flat Pan/Zoom to 3D Orbit"
+      :concept/detail "With stride-3 [x, y, z] Float32Arrays centered at [2048, 2048, 2048], toggling spaceDimensions between 2 and 3 switches GPU repulsion, clustering, collision, and attractors between 2D and 3D without reloading buffers, while pointSphereShading and pointDepthFade add volumetric cueing."}
      {:concept/term "Rational Conic Bézier Links (conicParametricCurve)"
       :concept/analogy "Normal Apex Height + Conic Weight Shaping Every Arc on GPU"
-      :concept/detail "cosmos.gl computes perpendicular control apex C = mid + n * dist * h via curvedLinkControlPointDistance, then evaluates rational conic Bézier ((1-t)^2*A + 2*(1-t)*t*w*C + t^2*B) / ((1-t)^2 + 2*(1-t)*t*w + t^2) over curvedLinkSegments."}
-     {:concept/term "Zero-Copy Float32Array Streams & Explicit Rendering Decoupling"
-      :concept/analogy "Stride-2 Positions + Stride-4 RGBA Buffers Over Object Arrays"
-      :concept/detail "In cosmos.gl v3, constructor init is async and methods queue until Graph.ready resolves. Upload Float32Array buffers via setPointPositions(pos, true), setPointColors(rgba), and setLinks(srcDst), then trigger render(alpha, 0) cleanly without JavaScript object allocation churn."}
+      :concept/detail "Cosmos computes perpendicular control apex C = mid + n * dist * h via curvedLinkControlPointDistance, then evaluates rational conic Bézier ((1-t)^2*A + 2*(1-t)*t*w*C + t^2*B) / ((1-t)^2 + 2*(1-t)*t*w + t^2) over curvedLinkSegments."}
+     {:concept/term "Zero-Copy Stride-3 Float32Array Streams & Async Ready"
+      :concept/analogy "Typed 3D Buffers + Ready-Gated Camera Control"
+      :concept/detail "Pass #js {\"dimensions\" 3 \"dontRescale\" true} to setPointPositions(pos, opts), setPointAttractors(attr, opts), and setClusterPositions(anchors, opts). Call setCameraState only after graph.ready resolves and graph.is3D is true."}
      {:concept/term "Cosmograph vs. Three.js/R3F vs. Sigma.js vs. react-force-graph-3d"
       :concept/analogy "Choosing Interactive GPU Physics vs. Custom 3D Shaders"
-      :concept/detail "Custom Three.js (Lesson 14) excels at tailored 3D Bézier/bundled shaders and Manifold/PCA/Sphere morphs, whereas Cosmograph shines at >50k live GPU force layout, rational conic arcs, clustering/collision forces, point dragging, and SQL cross-filtering."}]
+      :concept/detail "Custom Three.js (Lesson 14) excels at tailored 3D Bézier/bundled shaders and Manifold/PCA/Sphere morphs, whereas @cosmograph/cosmos shines at >50k live 2D/3D GPU force layout, rational conic arcs, clustering/collision forces, and point dragging."}]
     :polya/understand
-    ["Unknown: How do we embed Cosmograph's live @cosmos.gl/graph WebGL2 GPU force simulation inside a persistent R3F studio while exposing its full rational conic Bézier parameters cleanly and keeping Closure :advanced builds safe?"
-     "Given: EmbeddingGemma 2 LoTTE positions (500 hubs or 10,097 nodes), 26,000 cosine edges, 8 Spherical K-Means cluster anchors, force sliders, shapes, link styles, and rational Bézier config keys."
-     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096] stride-2 Float32Array buffers verified in Node; curvedLink* bounds stay checked via check-cosmos-invariants; host stage swaps cleanly between R3F and DOM WebGL2."]
+    ["Unknown: How do we enable optional 3D GPU force layout, orbit camera, sphere shading, and depth fade in Lesson 15 while keeping 2D as the default and Closure :advanced builds safe?"
+     "Given: EmbeddingGemma 2 LoTTE [x y z] positions (500 hubs or 10,097 nodes), 26,000 cosine edges, 8 alternating-Z 3D cluster anchors, force sliders, 2D/3D space mode, sphere shading, depth fade, and FOV controls."
+     "Condition: Pure CLJS compiles valid GraphConfigInterface maps and [0, 4096]^3 stride-3 Float32Array buffers verified in Node; spaceMode toggles cleanly without re-uploading buffers; setCameraState waits on graph.ready."]
     :polya/plan
-    ["Compile 2D projections, 8 cluster ring anchors, RGBA buffers, curvedLink* controls, and force configs purely in discovery.cosmograph-spec and discovery.lessons.data.l14-cosmograph (0 host imports)."
-     "Extend stage.cljs to keep [r3f/canvas] mounted behind {:display none} when :lesson/stage-engine is :cosmos-gl, mounting l14_cosmograph.cljs alongside live tooltips & legend."
-     "Use ^js externs and string-keyed JS objects (setConfigPartial, render(alpha, 0)) so Closure :advanced compilation preserves every @cosmos.gl/graph API call."]
+    ["Compile 3D projections, 8 antiprism 3D cluster anchors, spaceDimensions/sphere/depth/FOV config keys, and camera-3d invariants purely in discovery.cosmograph-spec and data/l14_cosmograph (0 host imports)."
+     "Upgrade scenes/l14_cosmograph to @cosmograph/cosmos@2.6.1 passing string-keyed #js {\"dimensions\" 3 \"dontRescale\" true} options and gating 3D orbit tilt behind graph.ready + graph.is3D."
+     "Default to 2D Flat and expose Space Mode (2D Flat / 3D Orbit), 3D Sphere Shading, 3D Depth Fade, 3D Camera FOV, and a 3D Orbit exercise preset."]
     :polya/carry-out
     {:explanation
-     "Pure CLJS projects normalized coords into [0, 4096], compiles GraphConfigInterface EDN (including rational conic Bézier keys), and updates Graph(el, cfg) via setConfigPartial."
+     "Pure CLJS projects [x y z] coords into [0, 4096]^3, compiles 2D/3D GraphConfigInterface EDN, uploads stride-3 buffers once, and toggles spaceDimensions at runtime."
      :code
-     ";; discovery.cosmograph-spec (rational conic Bézier config):\n{:curvedLinks true :curvedLinkControlPointDistance 1.05\n :curvedLinkWeight 1.5 :curvedLinkSegments 23}"
+     ";; discovery.lessons.scenes.l14-cosmograph (stride-3 + runtime 3D):\n(.setPointPositions ^js g (:positions bufs)\n  #js {\"dimensions\" 3 \"dontRescale\" true})\n(.setConfigPartial ^js g\n  #js {\"spaceDimensions\" 3 \"pointSphereShading\" true\n       \"pointDepthFade\" 0.40 \"cameraFov\" 50})"
      :cljs-note
-     "In @cosmos.gl/graph v3.6.1 (MIT), updateCurveLineGeometry() triggers automatically on curvedLinks or curvedLinkSegments changes inside setConfigPartial, while curvedLinkWeight and curvedLinkControlPointDistance update GPU uniforms every frame."}
+     "In @cosmograph/cosmos v2.6.1, setPointPositions expects an options object #js {\"dimensions\" 3 \"dontRescale\" true} (never a bare boolean), and setCameraState must run after graph.ready resolves and is3D is true."}
     :polya/look-back
-    ["Rich Hickey lens: Keeping @cosmos.gl/graph DOM lifecycle isolated inside scenes/l14_cosmograph.cljs lets all force parameters, rational conic bounds, and comparison matrices remain pure testable EDN data."]
+    ["Rich Hickey lens: Keeping @cosmograph/cosmos DOM/camera lifecycle isolated inside scenes/l14_cosmograph.cljs lets all 2D/3D config rules, stride-3 projection math, and antiprism cluster bounds stay pure and testable in Node."]
     :polya/exercises
     [{:title "Launch 10,097 EmbeddingGemma 2 Nodes with GPU Clustering"
       :prompt "Switch Dataset Scale to EmbeddingGemma 2 (10k) and boost Clustering Force to 0.65 to watch 10,097 real LoTTE questions self-organize around 8 GPU cluster anchors."}
      {:title "Spatial-Hash Collision, Dashed Curved Links & Hexagons"
-      :prompt "Start from Exact PCA (PC1/PC2), raise GPU Collision Force to 0.85, enable Curved Bezier Links + Dashed strokes, and switch glyphs to Hexagon."}
+      :prompt "Start from PCA (PC1–PC3), raise GPU Collision Force to 0.85, enable Curved Bezier Links + Dashed strokes, and switch glyphs to Hexagon."}
      {:title "Highlight Stats & ML Stars Around Seed Attractors"
       :prompt "Isolate Stats & ML (:c4) with Star glyphs, toggle Seed Attractor Pull (0.15) to keep points anchored near EmbeddingGemma 2 coordinates, and click a node to spotlight its 1-hop neighbors."}
      {:title "Tune Rational Conic Bézier Weight & Control Distance"
-      :prompt "Raise Bézier Control Distance to 1.05 and Rational Bézier Weight to 1.5 across 23 segments to observe elliptic vs. hyperbolic conic arcs with Diamond glyphs."}]}})
+      :prompt "Raise Bézier Control Distance to 1.05 and Rational Bézier Weight to 1.5 across 23 segments to observe elliptic vs. hyperbolic conic arcs with Diamond glyphs."}
+     {:title "Orbit 3D GPU Force Layout with Sphere Shading & Depth Fade"
+      :prompt "Switch Space Mode to 3D Orbit, enable 3D Sphere Shading with Depth Fade 0.40 and FOV 50°, then drag to orbit, scroll to dolly, and Shift+drag to pan the 3D force layout."}]}})
