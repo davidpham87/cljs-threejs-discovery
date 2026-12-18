@@ -7,6 +7,7 @@
             [applied-science.js-interop :as j]
             [discovery.hiccup :as hiccup]
             [discovery.lessons.data.stat-distributions :as data]
+            [discovery.lessons.scenes.stat-draw :as sdraw]
             [discovery.lessons.scenes.stat-geom :as geom]
             [discovery.lessons.scenes.stat-morph :as morph]
             [discovery.lessons.scenes.stat-stage :as stage]
@@ -126,22 +127,50 @@
    [:cylinder-geometry {:args [0.024 0.024 0.016 8]}]
    [:mesh-standard-material {:color "#ffffff" :roughness 0.35}]])
 
+(defn- leaf-events
+  [draw-pack ev]
+  {:on-pointer-over
+   (fn [^js e] (.stopPropagation e)
+     ((:on-hover ev) (aget (:slot draw-pack) (.-instanceId e))))
+   :on-pointer-out (fn [^js e] (.stopPropagation e) ((:on-out ev)))
+   :on-click
+   (fn [^js e] (.stopPropagation e)
+     ((:on-pin ev) (aget (:slot draw-pack) (.-instanceId e))))})
+
+(defn- leaf-inst-node
+  [ref-obj draw-pack vis? ev]
+  [:instanced-mesh
+   (merge {:ref ref-obj :args [nil nil sdraw/max-draw-obs]
+           :visible vis? :frustumCulled false
+           :cast-shadow true :receive-shadow true}
+          (when vis? (leaf-events draw-pack ev)))
+   [:box-geometry {:args [1 1 1]}]
+   [:mesh-standard-material {:color "#ffffff" :roughness 0.30
+                             :metalness 0.12}]])
+
+(defn- hist-inst-node
+  [ref-obj vis? n-bins ev]
+  [:instanced-mesh (merge {:ref ref-obj :args [nil nil morph/max-hist]
+                           :visible vis? :frustumCulled false
+                           :cast-shadow true :receive-shadow true}
+                          (when vis? (inst-events n-bins ev)))
+   [:box-geometry {:args [1 1 1]}]
+   [:mesh-standard-material {:color "#ffffff" :roughness 0.34
+                             :metalness 0.14}]])
+
 (defn- aux-instanced-nodes
-  [st pt spec n-bins ev]
-  (let [hist? (= pt :histogram)
+  [st pt spec n-bins draw-pack ev]
+  (let [dm (:stat/draw-mode spec)
+        hist? (or (= dm :histogram-fill)
+                  (and (= pt :histogram) (= dm :off)))
+        leaf? (not= dm :off)
         mk? (boolean (and (:stat/show-markers? spec)
                           (#{:density :histogram} pt)))
         rug? (boolean (:stat/show-rug? spec))]
     (hiccup/normalize-r3f-tree
      [:<>
-      [:instanced-mesh (merge {:ref (:hist-ref st)
-                               :args [nil nil morph/max-hist]
-                               :visible hist? :frustumCulled false
-                               :cast-shadow true :receive-shadow true}
-                              (when hist? (inst-events n-bins ev)))
-       [:box-geometry {:args [1 1 1]}]
-       [:mesh-standard-material {:color "#ffffff" :roughness 0.34
-                                 :metalness 0.14}]]
+      (hist-inst-node (:hist-ref st) hist? n-bins ev)
+      (leaf-inst-node (:leaf-ref st) draw-pack leaf? ev)
       (marker-inst-nodes st mk?)
       (rug-inst-node (:rug-ref st) rug?)])))
 
@@ -171,6 +200,12 @@
     (doseq [k [:iqr :cap-lo :cap-hi]]
       (color-slot-inst! (j/get (get tr k) :current) n-slots scol colors 1))))
 
+(defn- use-tukey-refs []
+  {:iqr (react/useRef nil) :med (react/useRef nil)
+   :mean (react/useRef nil) :whi (react/useRef nil)
+   :cap-lo (react/useRef nil) :cap-hi (react/useRef nil)
+   :outlier (react/useRef nil)})
+
 (defn- use-morph-state []
   (let [mk-rg #(vec (repeatedly morph/max-slots morph/make-morph-ridge-geom))
         mk-cg #(vec (repeatedly morph/max-slots morph/make-morph-crest-geom))
@@ -180,17 +215,15 @@
     (geom/use-dispose-all! cg)
     {:ridge-geoms rg :crest-geoms cg
      :bufs (react/useMemo #(morph/alloc-morph-bufs) #js [])
+     :draw-scratch (react/useMemo #(sdraw/alloc-draw-scratch) #js [])
      :dummy (react/useMemo #(THREE/Object3D.) #js [])
      :scol (react/useMemo #(THREE/Color.) #js [])
-     :hist-ref (react/useRef nil) :rug-ref (react/useRef nil)
-     :med-mk-ref (react/useRef nil) :mean-mk-ref (react/useRef nil)
-     :prog-ref (react/useRef nil) :init?-ref (react/useRef false)
-     :settled?-ref (react/useRef false) :epoch-ref (react/useRef 0.0)
-     :phase-ref (react/useRef 0.28)
-     :tukey-refs {:iqr (react/useRef nil) :med (react/useRef nil)
-                  :mean (react/useRef nil) :whi (react/useRef nil)
-                  :cap-lo (react/useRef nil) :cap-hi (react/useRef nil)
-                  :outlier (react/useRef nil)}}))
+     :hist-ref (react/useRef nil) :leaf-ref (react/useRef nil)
+     :rug-ref (react/useRef nil) :med-mk-ref (react/useRef nil)
+     :mean-mk-ref (react/useRef nil) :prog-ref (react/useRef nil)
+     :init?-ref (react/useRef false) :settled?-ref (react/useRef false)
+     :epoch-ref (react/useRef 0.0) :phase-ref (react/useRef 0.28)
+     :draw-phase-ref (react/useRef 0.0) :tukey-refs (use-tukey-refs)}))
 
 (defn- push-kde-slots!
   [st {:keys [n-slots]} curr rain? lay fm]
@@ -208,13 +241,25 @@
 (defn- deref-tukey [tr]
   (reduce-kv (fn [m k r] (assoc m k (j/get r :current))) {} tr))
 
+(defn- lane-depth
+  [spec]
+  (if (= :overlaid (:stat/layout-mode spec))
+    0.14
+    (if (= :grid (:stat/facet-mode spec)) 0.20 0.30)))
+
+(defn- push-progress-bar!
+  [st frac]
+  (when-let [^js pm (j/get (:prog-ref st) :current)]
+    (let [sc (max 0.02 (double frac))]
+      (r3f/set-scale! pm sc 1.0 1.0)
+      (r3f/set-position! pm (* -1.86 (- 1.0 sc)) 0.0 0.02))))
+
 (defn- push-aux-layers!
   [st pack curr spec active-slot]
   (let [pt (:stat/plot-type spec) ns (:n-slots pack)
         nb (:n-bins pack) nr (:n-rug pack)
-        hd (if (= :overlaid (:stat/layout-mode spec))
-             0.14 (if (= :grid (:stat/facet-mode spec)) 0.20 0.30))]
-    (when (= pt :histogram)
+        hd (lane-depth spec)]
+    (when (and (= pt :histogram) (= :off (:stat/draw-mode spec)))
       (morph/sync-hist-inst! (j/get (:hist-ref st) :current) (:dummy st)
                              (:hist curr) (* ns nb) hd active-slot nb))
     (when (and (:stat/show-markers? spec) (#{:density :histogram} pt))
@@ -238,23 +283,28 @@
                                (:box curr) (:slot-z curr) ns (= pt :raincloud)
                                active-slot (:outliers pack) kf))
     (push-aux-layers! st pack curr spec active-slot)
-    (when-let [^js pm (j/get (:prog-ref st) :current)]
-      (let [sc (max 0.02 (double ep))]
-        (r3f/set-scale! pm sc 1.0 1.0)
-        (r3f/set-position! pm (* -1.86 (- 1.0 sc)) 0.0 0.02)))))
+    (when (= :off (:stat/draw-mode spec))
+      (push-progress-bar! st ep))))
 
 (defn- use-color-init!
-  [st pack]
+  [st pack draw-pack]
   (react/useEffect
    (fn []
-     (let [scol (:scol st) tr (:tukey-refs st)]
+     (let [scol (:scol st) tr (:tukey-refs st)
+           leaf (j/get (:leaf-ref st) :current)]
        (init-cap-colors! (j/get (:hist-ref st) :current) morph/max-hist scol)
+       (init-cap-colors! leaf sdraw/max-draw-obs scol)
        (init-cap-colors! (j/get (:rug-ref st) :current) morph/max-rug scol)
        (doseq [k [:iqr :cap-lo :cap-hi]]
          (init-cap-colors! (j/get (get tr k) :current) morph/max-slots scol)))
      js/undefined)
    #js [])
-  (react/useEffect #(do (apply-pack-colors! st pack) js/undefined) #js [pack]))
+  (react/useEffect #(do (apply-pack-colors! st pack) js/undefined) #js [pack])
+  (react/useEffect
+   #(do (sdraw/color-draw-inst! (j/get (:leaf-ref st) :current)
+                                (:scol st) draw-pack)
+        js/undefined)
+   #js [draw-pack]))
 
 (defn- step-anim-epoch!
   [st pack cdt sp]
@@ -266,6 +316,25 @@
     (j/assoc! (:epoch-ref st) :current t)
     (morph/sample-pack-into! pack t (get-in st [:bufs :targ]))
     (j/assoc! (:settled?-ref st) :current false)))
+
+(defn- sync-draw-now!
+  [st draw-pack spec active-slot]
+  (let [dm (:stat/draw-mode spec)]
+    (when (not= dm :off)
+      (let [p (min 1.0 (double (j/get (:draw-phase-ref st) :current)))]
+        (sdraw/sync-draw-frame! (j/get (:leaf-ref st) :current)
+                                (j/get (:hist-ref st) :current)
+                                (:dummy st) draw-pack (:draw-scratch st)
+                                dm p (lane-depth spec) active-slot)
+        (when-not (:stat/animate-transition? spec)
+          (push-progress-bar! st p))))))
+
+(defn- step-draw-anim!
+  [st draw-pack spec cdt sp active-slot]
+  (let [ph (j/get (:draw-phase-ref st) :current)
+        nxt (mod (+ ph (* cdt sp 0.24)) 1.30)]
+    (j/assoc! (:draw-phase-ref st) :current nxt)
+    (sync-draw-now! st draw-pack spec active-slot)))
 
 (defn- sync-snap!
   [st pack spec paused? active-slot anim? ep]
@@ -280,29 +349,48 @@
       (j/assoc! (:init?-ref st) :current true))
     (j/assoc! (:settled?-ref st) :current snap?)))
 
+(defn- step-morph-frame!
+  [st pack spec cdt anim? sp active-slot]
+  (when anim? (step-anim-epoch! st pack cdt sp))
+  (when-not (j/get (:settled?-ref st) :current)
+    (let [md (morph/damp-all-bufs! pack (:bufs st)
+                                   (if anim? 18.0 9.0) cdt false)]
+      (push-active-layers! st pack (get-in st [:bufs :curr]) spec
+                           (j/get (:epoch-ref st) :current) active-slot)
+      (when (and (not anim?) (< md 0.0015))
+        (j/assoc! (:settled?-ref st) :current true)))))
+
+(defn- use-draw-reset!
+  [st draw-pack spec paused? active-slot dm]
+  (react/useEffect
+   #(do (j/assoc! (:draw-phase-ref st) :current (if paused? 0.72 0.0))
+        (sync-draw-now! st draw-pack spec active-slot)
+        js/undefined)
+   #js [draw-pack dm]))
+
 (defn- use-morph-sync!
-  [st pack spec paused? active-slot]
+  [st pack draw-pack spec paused? active-slot]
   (let [anim? (boolean (:stat/animate-transition? spec))
+        dm (:stat/draw-mode spec)
         ep (double (or (:stat/epoch spec) 0.0))
         sp (double (or (:stat/transition-speed spec) 1.0))]
-    (use-color-init! st pack)
+    (use-color-init! st pack draw-pack)
+    (use-draw-reset! st draw-pack spec paused? active-slot dm)
     (react/useEffect
-     #(do (sync-snap! st pack spec paused? active-slot anim? ep) js/undefined)
+     #(do (sync-snap! st pack spec paused? active-slot anim? ep)
+          (sync-draw-now! st draw-pack spec active-slot)
+          js/undefined)
      #js [pack spec paused? active-slot anim? ep])
     (r3f-lib/useFrame
      (fn [_ dt]
-       (let [cdt (min dt 0.05)]
-         (when (and anim? (not paused?)) (step-anim-epoch! st pack cdt sp))
-         (when (and (not paused?) (not (j/get (:settled?-ref st) :current)))
-           (let [md (morph/damp-all-bufs! pack (:bufs st)
-                                          (if anim? 18.0 9.0) cdt false)]
-             (push-active-layers! st pack (get-in st [:bufs :curr]) spec
-                                  (j/get (:epoch-ref st) :current) active-slot)
-             (when (and (not anim?) (< md 0.0015))
-               (j/assoc! (:settled?-ref st) :current true)))))))))
+       (when-not paused?
+         (let [cdt (min dt 0.05)]
+           (step-morph-frame! st pack spec cdt anim? sp active-slot)
+           (when (not= dm :off)
+             (step-draw-anim! st draw-pack spec cdt sp active-slot))))))))
 
 (defn- scene-plot-layers
-  [st pack spec textures hdr-texs ev pinned?]
+  [st pack draw-pack spec textures hdr-texs ev pinned?]
   (let [pt (:stat/plot-type spec)
         box? (boolean (#{:boxplot :raincloud} pt))]
     [:<> [stage/stage-lights]
@@ -310,7 +398,7 @@
      (ridge-layer st pack pt (:active-idx ev) ev)
      (box-instanced-nodes (:tukey-refs st) box? ev)
      (whisker-instanced-nodes (:tukey-refs st) box?)
-     (aux-instanced-nodes st pt spec (:n-bins pack) ev)
+     (aux-instanced-nodes st pt spec (:n-bins pack) draw-pack ev)
      (stage/stat-tooltip (when-let [si (:active-idx ev)]
                            (nth (:dist/groups spec) si nil))
                          (:stat/facet-mode spec) (:stat/unit spec) pinned?)]))
@@ -319,6 +407,7 @@
   [{:keys [params paused?]}]
   (let [spec (react/useMemo #(data/scene-spec params) #js [params])
         pack (react/useMemo #(morph/build-kf-pack spec) #js [spec])
+        draw-pack (react/useMemo #(sdraw/build-draw-pack spec) #js [spec])
         [hover-slot set-hover!] (react/useState nil)
         [pinned-slot set-pinned!] (react/useState nil)
         ev {:active-idx (or hover-slot pinned-slot) :on-hover set-hover!
@@ -330,8 +419,9 @@
     (react/useEffect #(do (set-pinned! nil) (set-hover! nil) js/undefined)
                      #js [(:stat/dataset spec) (:stat/group-count spec)
                           (:stat/facet-mode spec)])
-    (use-morph-sync! st pack spec paused? (:active-idx ev))
-    (scene-plot-layers st pack spec textures hdr-texs ev (some? pinned-slot))))
+    (use-morph-sync! st pack draw-pack spec paused? (:active-idx ev))
+    (scene-plot-layers st pack draw-pack spec textures hdr-texs ev
+                       (some? pinned-slot))))
 
 (defn scene
   "R3F scene component for Lesson 12: Faceted & Animated Distributions."

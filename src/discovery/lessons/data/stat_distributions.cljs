@@ -2,6 +2,7 @@
   "Pure ClojureScript datasets, defaults, clickable exercise presets, and
    compiled 3D distribution specs for Lesson 12. Zero host imports."
   (:require [discovery.distributions :as dist]
+            [discovery.distributions-draw :as draw]
             [discovery.distributions-facet :as facet]
             [discovery.math :as m]))
 
@@ -86,6 +87,8 @@
   {:stat/plot-type :density
    :stat/dataset :api-latency
    :stat/facet-mode :none
+   :stat/draw-mode :off
+   :stat/draw-seed 42
    :stat/animate-transition? false
    :stat/epoch 0.0
    :stat/transition-speed 1.0
@@ -100,34 +103,41 @@
   "Clickable exercise preset overrides keyed by :solution/id."
   {:stat-ex1-bimodal-kde
    {:stat/plot-type :density :stat/dataset :api-latency :stat/facet-mode :none
-    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
-    :stat/bandwidth-scale 0.75 :stat/layout-mode :ridgeline
+    :stat/draw-mode :off :stat/animate-transition? false :stat/epoch 0.0
+    :stat/group-count 5 :stat/bandwidth-scale 0.75 :stat/layout-mode :ridgeline
     :stat/show-rug? true :stat/show-markers? true}
    :stat-ex2-grouped-histograms
    {:stat/plot-type :histogram :stat/dataset :climate-temps
-    :stat/facet-mode :none :stat/animate-transition? false :stat/epoch 0.0
-    :stat/group-count 5 :stat/bin-count 24 :stat/layout-mode :ridgeline
-    :stat/show-rug? false :stat/show-markers? true}
+    :stat/facet-mode :none :stat/draw-mode :off :stat/animate-transition? false
+    :stat/epoch 0.0 :stat/group-count 5 :stat/bin-count 24
+    :stat/layout-mode :ridgeline :stat/show-rug? false :stat/show-markers? true}
    :stat-ex3-tukey-boxplots
    {:stat/plot-type :boxplot :stat/dataset :ab-conversion :stat/facet-mode :none
-    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
-    :stat/layout-mode :ridgeline :stat/show-rug? true :stat/show-markers? true}
+    :stat/draw-mode :off :stat/animate-transition? false :stat/epoch 0.0
+    :stat/group-count 5 :stat/layout-mode :ridgeline :stat/show-rug? true
+    :stat/show-markers? true}
    :stat-ex4-raincloud-composite
    {:stat/plot-type :raincloud :stat/dataset :api-latency :stat/facet-mode :none
-    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
-    :stat/bandwidth-scale 0.85 :stat/layout-mode :ridgeline
+    :stat/draw-mode :off :stat/animate-transition? false :stat/epoch 0.0
+    :stat/group-count 5 :stat/bandwidth-scale 0.85 :stat/layout-mode :ridgeline
     :stat/show-rug? true :stat/show-markers? true}
    :stat-ex5-faceted-grid
    {:stat/plot-type :density :stat/dataset :api-latency :stat/facet-mode :grid
-    :stat/animate-transition? false :stat/epoch 0.0 :stat/group-count 5
-    :stat/bandwidth-scale 0.85 :stat/layout-mode :ridgeline
+    :stat/draw-mode :off :stat/animate-transition? false :stat/epoch 0.0
+    :stat/group-count 5 :stat/bandwidth-scale 0.85 :stat/layout-mode :ridgeline
     :stat/show-rug? true :stat/show-markers? true}
    :stat-ex6-animated-transitions
    {:stat/plot-type :raincloud :stat/dataset :climate-temps
-    :stat/facet-mode :cols :stat/animate-transition? true :stat/epoch 0.0
-    :stat/transition-speed 1.2 :stat/group-count 4
+    :stat/facet-mode :cols :stat/draw-mode :off :stat/animate-transition? true
+    :stat/epoch 0.0 :stat/transition-speed 1.2 :stat/group-count 4
     :stat/bandwidth-scale 0.90 :stat/layout-mode :ridgeline
-    :stat/show-rug? true :stat/show-markers? true}})
+    :stat/show-rug? true :stat/show-markers? true}
+   :stat-ex7-random-draw-towers
+   {:stat/plot-type :histogram :stat/dataset :api-latency
+    :stat/facet-mode :none :stat/draw-mode :leaf-towers
+    :stat/animate-transition? false :stat/epoch 0.0 :stat/transition-speed 1.0
+    :stat/group-count 5 :stat/bin-count 20 :stat/layout-mode :ridgeline
+    :stat/show-rug? false :stat/show-markers? true}})
 
 (defn- valid-or [allowed v fallback]
   (if (contains? allowed v) v fallback))
@@ -140,6 +150,7 @@
     (assoc m
            :stat/epoch (m/clamp ep 0.0 1.0)
            :stat/transition-speed (m/clamp sp 0.2 2.5)
+           :stat/draw-seed (int (or (:stat/draw-seed m) 42))
            :stat/group-count (m/clamp (int (or (:stat/group-count m) 5)) 2 5)
            :stat/bandwidth-scale (m/clamp bw 0.4 2.0)
            :stat/bin-count
@@ -153,16 +164,28 @@
              (:stat/dataset merged) :api-latency)
         lay (valid-or #{:ridgeline :overlaid}
                       (:stat/layout-mode merged) :ridgeline)
-        fm (valid-or #{:none :cols :grid}
-                     (:stat/facet-mode merged) :none)]
+        fm (valid-or #{:none :cols :grid} (:stat/facet-mode merged) :none)
+        dm (valid-or #{:off :histogram-fill :leaf-towers}
+                     (:stat/draw-mode merged) :off)]
     (-> (sanitize-nums merged)
-        (assoc :stat/plot-type pt :stat/dataset ds
+        (assoc :stat/plot-type pt :stat/dataset ds :stat/draw-mode dm
                :stat/layout-mode lay :stat/facet-mode fm
                :stat/animate-transition?
                (boolean (:stat/animate-transition? merged))
                :stat/show-rug? (boolean (:stat/show-rug? merged))
                :stat/show-markers?
                (boolean (:stat/show-markers? merged))))))
+
+(defn- attach-draw-invariants
+  [spec c res]
+  (if (= :off (:stat/draw-mode c))
+    spec
+    (let [draws (draw/compile-all-draws (:dist/groups res) (:dist/domain res)
+                                        (:dist/max-density res)
+                                        (:stat/draw-seed c))]
+      (assoc spec :stat/draw-invariants
+             (draw/check-draw-invariants (:dist/groups res) draws
+                                         (:dist/max-density res))))))
 
 (defn scene-spec
   "Compiles Lesson 12 params into a faceted & transition-ready spec."
@@ -177,6 +200,8 @@
               :epoch (:stat/epoch c) :plot-type (:stat/plot-type c)
               :layout-mode (:stat/layout-mode c) :bin-count (:stat/bin-count c)
               :bandwidth-scale (:stat/bandwidth-scale c)})]
-    (merge c res {:stat/dataset-title (:dataset/title ds)
-                  :stat/unit (:dataset/unit ds)
-                  :stat/invariant-check (:dist/invariant-check res)})))
+    (attach-draw-invariants
+     (merge c res {:stat/dataset-title (:dataset/title ds)
+                   :stat/unit (:dataset/unit ds)
+                   :stat/invariant-check (:dist/invariant-check res)})
+     c res)))
