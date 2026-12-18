@@ -64,12 +64,18 @@
       [:box-geometry {:args [3.72 0.10 0.06]}]
       [:mesh-basic-material {:color "#38bdf8"}]]]))
 
+(defn- show-progress-rail?
+  [spec]
+  (or (:stat/animate-transition? spec)
+      (pos? (:stat/epoch spec))
+      (and (:stat/draw-mode spec)
+           (not= :off (:stat/draw-mode spec)))))
+
 (defn- stage-backdrop
   [spec {:keys [x-tex y-tex hud-tex]} prog-ref]
   (let [multi? (not= :none (:stat/facet-mode spec))
         hz (if multi? -2.85 -2.72)
-        hy (if multi? 2.48 2.34)
-        show? (or (:stat/animate-transition? spec) (pos? (:stat/epoch spec)))]
+        hy (if multi? 2.48 2.34)]
     (hiccup/normalize-r3f-tree
      [:<>
       [:mesh {:rotation [(- m/half-pi) 0 0] :receive-shadow true
@@ -83,7 +89,7 @@
       (tex-plane [(if multi? -4.05 -3.72) -0.10 (if multi? -1.45 -2.20)]
                  [0 0.42 0] [1.30 3.2] y-tex)
       (tex-plane [0 hy hz] [0 0 0] [4.6 1.15] hud-tex)
-      (epoch-bar hy hz prog-ref show?)])))
+      (epoch-bar hy hz prog-ref (show-progress-rail? spec))])))
 
 (defn stage-trays
   "Renders stage backdrop, epoch progress rail, and 1x1, 1x2, or 2x2 trays."

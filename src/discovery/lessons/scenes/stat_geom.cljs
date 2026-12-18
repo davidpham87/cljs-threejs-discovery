@@ -27,7 +27,12 @@
         lay (if (= :overlaid (:stat/layout-mode spec)) "TIGHT" "RIDGE")
         fm (case (:stat/facet-mode spec) :cols "1×2" :grid "2×2" "1×1")
         ep (.toFixed (double (or (:stat/epoch spec) 0.0)) 2)
-        tag (if (:stat/animate-transition? spec) "LIVE" (str "t=" ep))
+        dm (:stat/draw-mode spec)
+        tag (cond
+              (= dm :histogram-fill) "FILL HIST"
+              (= dm :leaf-towers) "LEAF TOWERS"
+              (:stat/animate-transition? spec) "LIVE"
+              :else (str "t=" ep))
         meta (case pt
                :density (str "KDE · "
                              (.toFixed (:stat/bandwidth-scale spec) 2) "×")

@@ -40,6 +40,11 @@
       :control/options [{:value :none :label "Single Panel"}
                         {:value :cols :label "2 Columns (1×2)"}
                         {:value :grid :label "2×2 Facet Grid"}]}
+     {:control/key :stat/draw-mode :control/label "Random Draw Animation"
+      :control/type :choice
+      :control/options [{:value :off :label "Off"}
+                        {:value :histogram-fill :label "Fill Histograms"}
+                        {:value :leaf-towers :label "Leaf Towers"}]}
      {:control/key :stat/animate-transition? :control/label "Animate Transition"
       :control/type :toggle}
      {:control/key :stat/epoch :control/label "Transition Epoch (t)"

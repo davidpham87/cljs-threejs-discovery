@@ -4,6 +4,7 @@
   (:require [cljs.test :refer [deftest is testing]]
             [discovery.catalog :as catalog]
             [discovery.distributions :as dist]
+            [discovery.distributions-draw :as draw]
             [discovery.lessons.data.stat-distributions :as d12]
             [discovery.lessons.solutions :as solutions]
             [discovery.state :as state]))
@@ -74,15 +75,16 @@
     (is (= :12-stat-distributions
            (state/parse-lesson-hash "#12_stat_distributions" catalog/valid-ids
                                     catalog/legacy-hash-aliases)))
-    (is (= 6 (count (get solutions/by-lesson :12-stat-distributions)))))
-  (testing "all 6 clickable Lesson 12 solutions produce valid specs"
+    (is (= 7 (count (get solutions/by-lesson :12-stat-distributions)))))
+  (testing "all 7 clickable Lesson 12 solutions produce valid specs"
     (doseq [[sid expected-pt expected-ds expected-nf]
             [[:stat-ex1-bimodal-kde :density :api-latency 1]
              [:stat-ex2-grouped-histograms :histogram :climate-temps 1]
              [:stat-ex3-tukey-boxplots :boxplot :ab-conversion 1]
              [:stat-ex4-raincloud-composite :raincloud :api-latency 1]
              [:stat-ex5-faceted-grid :density :api-latency 4]
-             [:stat-ex6-animated-transitions :raincloud :climate-temps 2]]]
+             [:stat-ex6-animated-transitions :raincloud :climate-temps 2]
+             [:stat-ex7-random-draw-towers :histogram :api-latency 1]]]
       (let [sp (d12/scene-spec {:lesson/solution sid})
             inv (:stat/invariant-check sp)]
         (is (= expected-pt (:stat/plot-type sp)))
@@ -134,3 +136,47 @@
           m0 (get-in s0 [:dist/groups 0 :group/summary :stat/median])
           m1 (get-in s1 [:dist/groups 0 :group/summary :stat/median])]
       (is (> (js/Math.abs (- m1 m0)) 0.5)))))
+
+(defn- assert-draw-invariants!
+  [dinv]
+  (is (true? (:draw/permutation-bijective? dinv)))
+  (is (true? (:draw/counts-conserved? dinv)))
+  (is (true? (:draw/stack-indices-contiguous? dinv)))
+  (is (true? (:draw/tower-heights-match-histogram? dinv)))
+  (is (true? (:draw/monotonic-accumulation? dinv))))
+
+(deftest random-draw-pbt-test
+  (testing "Fisher-Yates shuffle is a deterministic bijection across 30 seeds"
+    (dotimes [k 30]
+      (let [n (+ 8 (* k 5))
+            seed (+ 17 (* k 131))
+            p1 (draw/shuffled-indices seed n)
+            p2 (draw/shuffled-indices seed n)
+            p3 (draw/shuffled-indices (+ seed 999) n)]
+        (is (= p1 p2))
+        (is (= (vec (range n)) (vec (sort p1))))
+        (is (not= p1 p3)))))
+  (testing "random-draw fill & leaf-tower invariants hold across facets/bins"
+    (doseq [dm [:histogram-fill :leaf-towers]
+            fm [:none :cols :grid]
+            bc [8 16 24]]
+      (let [sp (d12/scene-spec {:stat/draw-mode dm :stat/facet-mode fm
+                                :stat/bin-count bc :stat/group-count 3
+                                :stat/plot-type :histogram})]
+        (is (= dm (:stat/draw-mode sp)))
+        (assert-draw-invariants! (:stat/draw-invariants sp)))))
+  (testing "progress 0.0 is empty and progress 1.0 lands 100% of observations"
+    (let [sp (d12/scene-spec {:stat/draw-mode :leaf-towers :stat/bin-count 16
+                              :stat/group-count 2})
+          g0 (first (:dist/groups sp))
+          draws (draw/compile-group-draws g0 (:dist/domain sp)
+                                          (:dist/max-density sp) 42)
+          b0 (draw/eval-group-bins-at draws 16 0.0 draw/default-fall-dur)
+          b1 (draw/eval-group-bins-at draws 16 1.0 draw/default-fall-dur)
+          o0 (first draws)
+          mid (+ (:obs/arrive-t o0) (* 0.5 draw/default-fall-dur))
+          st-mid (draw/eval-obs-at o0 mid 2.0 draw/default-fall-dur)]
+      (is (zero? (reduce + 0 (map :bin/landed b0))))
+      (is (= (count (:group/samples g0)) (reduce + 0 (map :bin/landed b1))))
+      (is (= :falling (:state st-mid)))
+      (is (< (:obs/target-y o0) (:y st-mid) 2.0)))))

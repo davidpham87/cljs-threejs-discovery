@@ -183,7 +183,9 @@
      {:title "Facet 5 Distributions Across a 2×2 Small-Multiple Grid"
       :prompt "Set Facet Mode to Grid (2x2) on ML Latency to inspect 20 simultaneous KDE ridges across Q1 Cold Start through Q4 Saturated under one shared Y density scale."}
      {:title "Animate Continuous Keyframe Transitions Across Split Cols"
-      :prompt "Enable Animate Transitions on Split Cols (1x2) Alpine Rainclouds to watch clouds, Tukey boxes, and sorted floor rug ticks morph continuously between Winter Freeze and Summer Heat."}]}
+      :prompt "Enable Animate Transitions on Split Cols (1x2) Alpine Rainclouds to watch clouds, Tukey boxes, and sorted floor rug ticks morph continuously between Winter Freeze and Summer Heat."}
+     {:title "Animate Random Observation Draws into Leaf-Plot Towers"
+      :prompt "Set Random Draw Animation to Leaf Towers (or Fill Histograms) to watch individual observations drop at random and build discrete leaf-plot towers or fill density-normalized histogram columns."}]}
 
    :13-unit-aggregation
    {:polya/summary

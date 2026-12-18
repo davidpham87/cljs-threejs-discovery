@@ -161,4 +161,33 @@
                        :stat/bandwidth-scale 0.90
                        :stat/layout-mode :ridgeline
                        :stat/show-rug? true
+                       :stat/show-markers? true}}
+
+    {:solution/id :stat-ex7-random-draw-towers
+     :solution/lesson-id :12-stat-distributions
+     :solution/exercise-index 6
+     :solution/title "Animate Random Observation Draws into Leaf-Plot Towers"
+     :solution/summary
+     (str "Draws individual observations in deterministic random order and "
+          "drops them into discrete stacked leaf-plot towers (or growing "
+          "histogram columns) whose heights converge to the density scale.")
+     :solution/watch-for
+     (str "Individual observation tiles fall from above in random order and "
+          "stack into miniature bin towers; switch Random Draw Animation to "
+          "Fill Histograms to watch solid bars grow incrementally instead.")
+     :solution/code
+     (str ";; discovery.distributions-draw/compile-group-draws\n"
+          "{:stat/draw-mode :leaf-towers :stat/plot-type :histogram\n"
+          " :stat/bin-count 20 :stat/transition-speed 1.0}")
+     :solution/params {:stat/plot-type :histogram
+                       :stat/dataset :api-latency
+                       :stat/facet-mode :none
+                       :stat/draw-mode :leaf-towers
+                       :stat/animate-transition? false
+                       :stat/epoch 0.0
+                       :stat/transition-speed 1.0
+                       :stat/group-count 5
+                       :stat/bin-count 20
+                       :stat/layout-mode :ridgeline
+                       :stat/show-rug? false
                        :stat/show-markers? true}}]})
