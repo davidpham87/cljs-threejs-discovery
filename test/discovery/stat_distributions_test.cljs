@@ -5,6 +5,7 @@
             [discovery.catalog :as catalog]
             [discovery.distributions :as dist]
             [discovery.distributions-draw :as draw]
+            [discovery.distributions-live :as live]
             [discovery.lessons.data.stat-distributions :as d12]
             [discovery.lessons.solutions :as solutions]
             [discovery.state :as state]))
@@ -180,3 +181,53 @@
       (is (= (count (:group/samples g0)) (reduce + 0 (map :bin/landed b1))))
       (is (= :falling (:state st-mid)))
       (is (< (:obs/target-y o0) (:y st-mid) 2.0)))))
+
+(defn- verify-live-steps!
+  [samples domain bw n-bins seed]
+  (let [{:rank/keys [sorted of-idx]} (live/compile-rank-index samples)
+        order (draw/shuffled-indices seed (count samples))
+        st0 (live/empty-live-state sorted domain bw n-bins 64)]
+    (loop [i 0 st st0 seen [] pk (mapv :kde/density (live/live-kde-curve st0))]
+      (if (>= i (count order))
+        [st seen]
+        (let [orig (nth order i) x (nth samples orig)
+              bi (draw/sample-bin-index x domain n-bins)
+              st' (live/push-observation st x (nth of-idx orig) bi)
+              seen' (conj seen x)
+              kde' (mapv :kde/density (live/live-kde-curve st'))]
+          (is (true? (live/summaries-match? (live/live-summary st')
+                                            (dist/tukey-summary seen') 1e-8)))
+          (is (every? true? (map <= pk kde')))
+          (recur (inc i) st' seen' kde'))))))
+
+(deftest live-bit-and-moments-pbt-test
+  (testing "BIT quantiles, whiskers, outliers, and Pebay moments match exactly"
+    (let [dupes (into [10.0 10.0 10.0 50.0 50.0 95.0 99.0]
+                      (dist/sample-normal 77 35 28.0 6.0 0.0 100.0))
+          skw (into (dist/sample-skew-right 99 38 14.0 11.0 0.9 0.0 100.0)
+                    [92.0 97.5])
+          bim (dist/sample-bimodal 123 40 0.5 20.0 3.5 72.0 4.5 0.0 100.0)]
+      (doseq [[idx xs] (map-indexed vector [dupes skw bim])]
+        (let [dom [0.0 100.0]
+              bw (dist/silverman-bandwidth xs (dist/tukey-summary xs) dom)
+              [st-end _] (verify-live-steps! xs dom bw 16 (+ 11 (* 29 idx)))
+              lk (live/live-kde-curve st-end)
+              ek (dist/kde-curve xs bw dom 64)]
+          (is (every? true?
+                      (map #(live/approx-eq? (:kde/density %1)
+                                             (:kde/density %2) 1e-4)
+                           lk ek)))))))
+  (testing "universal draw modes work across all 4 statistical plot types"
+    (doseq [pt [:density :histogram :boxplot :raincloud]
+            dm [:histogram-fill :leaf-towers]]
+      (let [sp (d12/scene-spec {:stat/plot-type pt :stat/draw-mode dm
+                                :stat/group-count 3 :stat/facet-mode :cols})
+            g0 (first (:dist/groups sp))
+            ds (draw/compile-group-draws g0 (:dist/domain sp)
+                                         (:dist/max-density sp) 42)]
+        (is (= pt (:stat/plot-type sp)))
+        (is (= dm (:stat/draw-mode sp)))
+        (is (every? #(and (number? (:obs/value %))
+                          (integer? (:obs/rank %))
+                          (number? (:obs/wx-raw %))) ds))
+        (assert-draw-invariants! (:stat/draw-invariants sp))))))

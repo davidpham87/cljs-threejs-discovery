@@ -138,17 +138,24 @@
 
 (defn- fmt [v] (.toFixed (double (or v 0.0)) 1))
 
+(defn- tooltip-count-label [s pinned?]
+  (if (:stat/live? s)
+    (str "LIVE n=" (:stat/n s) "/" (:stat/n-full s)
+         (when pinned? " · pinned"))
+    (str "n=" (:stat/n s) (when pinned? " · pinned"))))
+
 (defn- stat-tooltip-card
-  [grp facet-mode unit pinned?]
-  (let [s (:group/summary grp) col (:group/color grp)
+  [grp facet-mode unit pinned? live-sum]
+  (let [s (or live-sum (:group/summary grp)) col (:group/color grp)
         ttl (if (not= :none facet-mode)
               (str (:panel/label grp) " · " (:group/label grp))
-              (:group/label grp))]
+              (:group/label grp))
+        sk (.toFixed (double (or (:stat/skew s) 0.0)) 2)]
     [:div.viz3d-tooltip {:style {:border-top (str "3px solid " col)}}
      [:div.viz3d-tooltip-header
       [:span.viz3d-tooltip-title ttl]
       [:span.viz3d-tooltip-region {:style {:color col}}
-       (str "n=" (:stat/n s) (when pinned? " · pinned"))]]
+       (tooltip-count-label s pinned?)]]
      [:dl.viz3d-tooltip-stats
       [:dt "5-Num"] [:dd (str (fmt (:stat/min s)) " / " (fmt (:stat/q1 s))
                               " / " (fmt (:stat/median s)) " / "
@@ -156,16 +163,18 @@
                               " " unit)]
       [:dt "Mean / SD"] [:dd (str (fmt (:stat/mean s)) " ± "
                                   (fmt (:stat/sd s)) " " unit)]
-      [:dt "IQR / Skew"] [:dd (str (fmt (:stat/iqr s)) " · skew "
-                                   (.toFixed (:stat/skew s) 2))]]]))
+      [:dt "IQR / Skew"] [:dd (str (fmt (:stat/iqr s)) " · skew " sk)]]]))
 
 (defn stat-tooltip
   "Floating Html tooltip anchored above the hovered or pinned facet group."
-  [grp facet-mode unit pinned?]
-  (when grp
-    (let [med-wx (:box/med-wx (:group/box3d grp))
-          z (+ (:group/z grp) 0.16)]
-      [r3f/html {:position [med-wx (+ dist/floor-y 1.55) z]
-                 :center true :z-index-range [20 1]
-                 :pointer-events "none" :style {:pointer-events "none"}}
-       (r/as-element (stat-tooltip-card grp facet-mode unit pinned?))])))
+  ([grp facet-mode unit pinned?]
+   (stat-tooltip grp facet-mode unit pinned? nil))
+  ([grp facet-mode unit pinned? live-sum]
+   (when grp
+     (let [med-wx (:box/med-wx (:group/box3d grp))
+           z (+ (:group/z grp) 0.16)]
+       [r3f/html {:position [med-wx (+ dist/floor-y 1.55) z]
+                  :center true :z-index-range [20 1]
+                  :pointer-events "none" :style {:pointer-events "none"}}
+        (r/as-element
+         (stat-tooltip-card grp facet-mode unit pinned? live-sum))]))))
