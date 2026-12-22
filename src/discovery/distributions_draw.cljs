@@ -4,6 +4,8 @@
    stacking coordinates, incremental histogram filling, and invariants.
    Zero Three.js, React, Reagent, or DOM imports."
   (:require [discovery.distributions :as dist]
+            [discovery.distributions-facet :as facet]
+            [discovery.distributions-live :as live]
             [discovery.math :as m]))
 
 (def default-fall-dur 0.08)
@@ -37,8 +39,13 @@
                            (double (max 1e-6 global-max-d))))]
     (/ (double panel-max-h) denom)))
 
+(defn- obs-world-x [x domain grp]
+  (if-let [panel (:panel/bounds grp)]
+    (facet/local-domain->wx x domain panel)
+    (dist/domain->wx x domain)))
+
 (defn- build-obs-entry
-  [grp bin b-idx stack-idx draw-rank n unit-h]
+  [grp bin b-idx stack-idx draw-rank n unit-h x rank wx-raw]
   (let [span (- 1.0 default-fall-dur)
         arrive-t (* span (/ (double draw-rank) (double (max 1 n))))
         ty (+ dist/floor-y (* (+ (double stack-idx) 0.5) unit-h))]
@@ -46,6 +53,9 @@
      :obs/draw-rank draw-rank
      :obs/bin-idx b-idx
      :obs/stack-idx stack-idx
+     :obs/value (double x)
+     :obs/rank rank
+     :obs/wx-raw wx-raw
      :obs/wx (:bin/wx bin)
      :obs/target-y ty
      :obs/top-y (+ dist/floor-y (* (double (inc stack-idx)) unit-h))
@@ -55,24 +65,31 @@
      :obs/arrive-t arrive-t
      :obs/color (:group/color grp)}))
 
+(defn- make-obs-at
+  [grp xs bins rank-of domain k uh r counts order]
+  (let [orig-i (nth order r)
+        x (nth xs orig-i)
+        bi (sample-bin-index x domain k)
+        si (nth counts bi)
+        wx-raw (obs-world-x x domain grp)]
+    [bi (build-obs-entry grp (nth bins bi) bi si r (count xs) uh
+                         x (nth rank-of orig-i) wx-raw)]))
+
 (defn compile-group-draws
   "Compiles a group's samples into a randomly ordered vector of draw events."
   [grp domain global-max-d seed]
-  (let [xs (:group/samples grp)
-        bins (:group/bins grp)
-        n (count xs)
-        k (count bins)
+  (let [xs (:group/samples grp) bins (:group/bins grp)
+        n (count xs) k (count bins)
         bw (if-let [b (first bins)] (:bin/width b) 1.0)
         mh (get-in grp [:panel/bounds :panel/max-h] dist/max-h)
         uh (unit-leaf-height n bw mh global-max-d)
-        order (shuffled-indices seed n)]
+        order (shuffled-indices seed n)
+        rank-of (:rank/of-idx (live/compile-rank-index xs))]
     (loop [r 0 counts (vec (repeat k 0)) out []]
       (if (>= r n)
         out
-        (let [x (nth xs (nth order r))
-              bi (sample-bin-index x domain k)
-              si (nth counts bi)
-              entry (build-obs-entry grp (nth bins bi) bi si r n uh)]
+        (let [[bi entry] (make-obs-at grp xs bins rank-of domain k uh
+                                      r counts order)]
           (recur (inc r) (update counts bi inc) (conj out entry)))))))
 
 (defn compile-all-draws

@@ -166,19 +166,20 @@
     {:solution/id :stat-ex7-random-draw-towers
      :solution/lesson-id :12-stat-distributions
      :solution/exercise-index 6
-     :solution/title "Animate Random Observation Draws into Leaf-Plot Towers"
+     :solution/title "Animate Random Draws & Live Stats Across Plots"
      :solution/summary
-     (str "Draws individual observations in deterministic random order and "
-          "drops them into discrete stacked leaf-plot towers (or growing "
-          "histogram columns) whose heights converge to the density scale.")
+     (str "Draws observations in random order across Density, Histogram, "
+          "Box Plot, and Raincloud views, updating every statistic live via "
+          "a Fenwick BIT rank tree (O(log N)), Pebay moments (O(1)), and "
+          "local-support additive KDE with delta-only GPU updates.")
      :solution/watch-for
-     (str "Individual observation tiles fall from above in random order and "
-          "stack into miniature bin towers; switch Random Draw Animation to "
-          "Fill Histograms to watch solid bars grow incrementally instead.")
+     (str "Switch Plot Type while animating to watch live KDE ridges rise, "
+          "Tukey boxes/whiskers/outliers shift, and hover any group for live "
+          "n=k/N quantiles, mean±SD, IQR, and skewness.")
      :solution/code
-     (str ";; discovery.distributions-draw/compile-group-draws\n"
-          "{:stat/draw-mode :leaf-towers :stat/plot-type :histogram\n"
-          " :stat/bin-count 20 :stat/transition-speed 1.0}")
+     (str ";; discovery.distributions-live (O(log N) BIT + O(1) Pebay):\n"
+          "(live/push-observation st x rank bin-idx)\n"
+          "(live/live-summary st)")
      :solution/params {:stat/plot-type :histogram
                        :stat/dataset :api-latency
                        :stat/facet-mode :none
