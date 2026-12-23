@@ -297,7 +297,7 @@ Goal: isolate build-tool migration from React/Reagent upgrades.
 2. Update `shadow-cljs.edn`: replace `:source-paths` and `:dependencies`
    with `:deps {:aliases [:test]}`.
 3. Update `.github/workflows/deploy-pages.yml` to install Clojure CLI
-   (`DeLaGuardo/setup-clojure@12.5`) and cache `~/.m2/repository`,
+   (`DeLaGuardo/setup-clojure@13.8.0`) and cache `~/.m2/repository`,
    `~/.gitlibs`, `~/.deps.clj`, `.cpcache`.
 4. Verify: `npm test && npm run release` produces equivalent bundle.
 
