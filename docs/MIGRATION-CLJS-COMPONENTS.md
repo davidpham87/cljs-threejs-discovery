@@ -196,18 +196,18 @@ and `test/` was inspected directly.
   listeners with cleanup. StrictMode-safe.
 - **`src/discovery/ui/stage.cljs:146-153`**: `.stage-r3f-host` (`display:none`
   for Cosmos) + `.stage-cosmos-host`. Preserve mount topology in Phase 3.
-- **`src/discovery/ui/controls.cljs:1-111`**: Range/toggle/choice renderer;
+- **`src/discovery/ui/controls.cljs:1-110`**: Range/toggle/choice renderer;
   zero React imports. Phase 3: adapt to `cc.ui.controls/controls-panel`
   (controlled `:controls/params` mode).
-- **`src/discovery/ui/sidebar.cljs:1-27`**: `<ol>` nav with
+- **`src/discovery/ui/sidebar.cljs:1-26`**: `<ol>` nav with
   `aria-current="page"`; zero React imports. Phase 3: adapt to
   `cc.ui.sidebar`.
-- **`src/discovery/ui/code_view.cljs:1-27`**: Maps `:tok/kind` to `.tok-*`
+- **`src/discovery/ui/code_view.cljs:1-26`**: Maps `:tok/kind` to `.tok-*`
   spans. Phase 3: adapt to `cc.ui.code-view/code-pre` + CSS var mapping.
 - **`src/discovery/ui/guide_panel.cljs:298-320`**: `react/useRef` tablist,
   `[:f> guide-panel-inner]`, bounded EDN pprint, controls tab. Phase 3: adopt
   `cc.ui.tabs`, `cc.ui.inspector/edn-inspector`, and `cc.ui.controls`.
-- **`src/discovery/ui/fullscreen_overlay.cljs:1-153`**: Normal mini-actions +
+- **`src/discovery/ui/fullscreen_overlay.cljs:1-152`**: Normal mini-actions +
   floating toolbar/drawer. Phase 3: adapt to
   `cc.ui.overlay/fullscreen-overlay` (reuses `controls-panel`).
 
@@ -224,8 +224,10 @@ and `test/` was inspected directly.
 
 ### 4.4 Scene Modules (`src/discovery/lessons/scenes/*`)
 
-All 15 scenes use `[:f> ...]` and raw `react/*` hooks (183 hook calls total:
-`useMemo`, `useRef`, `useEffect`, `useState`, plus 2 `createRef` sites).
+14 of 15 lessons use `[:f> ...]` and raw `react/*` hooks (`l01_stage.cljs`
+has zero): 175 `useMemo`/`useRef`/`useEffect`/`useState` calls in
+`src/discovery/lessons/scenes/` (186 non-guide `src/`, 192 incl. guides),
+plus 2 `createRef` sites.
 
 - **`scenes/l03_motion.cljs:95-100`**: Callback ref returns
   `(aset (.-current pivot-refs) idx el)` (non-function, non-`undefined`).
@@ -272,7 +274,7 @@ All 15 scenes use `[:f> ...]` and raw `react/*` hooks (183 hook calls total:
   after every phase.
 - **`README.md:92`**: Mentions "React 18" in Quickstart comment. Update to
   React 19 / Reagent 2 / `deps.edn` in Phase 2/3.
-- **`.github/workflows/deploy-pages.yml:1-60`**: Missing `pull_request`
+- **`.github/workflows/deploy-pages.yml:1-59`**: Missing `pull_request`
   trigger, `setup-clojure`, Maven/gitlibs cache, and Playwright smoke test.
   Uses `actions/checkout@v4`, `setup-java@v4`, `setup-node@v4`,
   `upload-pages-artifact@v3`, `deploy-pages@v4`.
