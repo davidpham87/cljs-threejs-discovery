@@ -294,11 +294,11 @@ Keep each check verified before moving to the next wave.
 - [x] Gate (PBT): no sibling overlap, parent containment, area conservation.
 
 ### Wave 4 — Networks (`d3graph`, `elasticgraph`, `radialgraph`)
-- [ ] Implement pure `.cljc` BFS hop rings, connected components, degree,
+- [x] Implement pure `.cljc` BFS hop rings, connected components, degree,
   closeness, betweenness, PageRank, HITS, and convex hull.
-- [ ] Wire `d3graph`/`elasticgraph`/`radialgraph` to `@cosmograph/cosmos` and
+- [x] Wire `d3graph`/`elasticgraph`/`radialgraph` to `@cosmograph/cosmos` and
   R3F drag-pinning.
-- [ ] Gate (PBT): centrality/PageRank sum invariants and finite coordinates.
+- [x] Gate (PBT): centrality/PageRank sum invariants and finite coordinates.
 
 ### Wave 5 — Diagrams & Walkthrough (`sequence`, `erd`, `flowgraph`)
 - [ ] Add SDF text renderer (`troika-three-text`) + `.cljc` text-width helper.

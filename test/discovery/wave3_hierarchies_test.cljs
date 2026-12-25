@@ -247,8 +247,8 @@
       (is (= 1.0 (.-value (.-uIsRing (.-uniforms m-ring)))))
       (.dispose m-disc)
       (.dispose m-ring)))
-  (testing "all 14 catalog blocks validate & match across SVG/2D/3D"
-    (is (= 14 (count bcat/blocks)))
+  (testing "all 14+ catalog blocks validate & match across SVG/2D/3D"
+    (is (>= (count bcat/blocks) 14))
     (doseq [bid bcat/block-ids]
       (let [plot-ir (bcat/build-default bid)
             rep (ir/validate-ir plot-ir)

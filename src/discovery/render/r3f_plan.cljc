@@ -89,8 +89,6 @@
         r (* (max 0.002 (safe-num (:mark/r m) 0.012)) (min vw vh))
         hex (or (:mark/fill m) (:mark/color m) "#38bdf8")
         shp (:mark/point-shape m :circle)
-        sdf? (boolean (#{:sdf-disc :sdf-ring} shp))
-        sw (max 0.0 (safe-num (:mark/stroke-width m) 0.0))
         op (color/clamp01 (safe-num (:mark/opacity m) 1.0))
         d (if (= engine :r3f-2d) 0.0
               (* (max 0.0 (safe-num (:mark/depth m) 0.0)) vd))]
@@ -98,9 +96,12 @@
      :from (opt-world-pt (:mark/from m) vp engine)
      :to (opt-world-pt (:mark/to m) vp engine)
      :rgb (color/hex->rgb hex) :hex hex :fill hex
-     :stroke (:mark/stroke m) :stroke-width sw
-     :sdf-circle? sdf? :shape shp :shape-code (point-shape-code shp)
-     :opacity op}))
+     :stroke (:mark/stroke m)
+     :stroke-width (max 0.0 (safe-num (:mark/stroke-width m) 0.0))
+     :sdf-circle? (boolean (#{:sdf-disc :sdf-ring} shp))
+     :shape shp :shape-code (point-shape-code shp)
+     :node-id (get-in m [:mark/meta :node/id])
+     :pinned? (boolean (get-in m [:mark/meta :node/pinned?])) :opacity op}))
 
 (defn- convert-rect
   [m vp engine]
@@ -217,6 +218,7 @@
                 (* (max 0.0 (safe-num (:mark/depth m) 0.0)) vd))
        :fill (or (:mark/fill m) (:mark/color m) "#38bdf8")
        :stroke (:mark/stroke m)
+       :stroke-width (max 0.0 (safe-num (:mark/stroke-width m) 0.0))
        :opacity (color/clamp01 (or (:mark/opacity m) 0.8))})))
 
 (defn- axis-ticks-plan

@@ -1,14 +1,17 @@
 (ns discovery.blocks.catalog
   "Open pure .cljc registry and multimethod dispatch for IR chart blocks.
-   Registers Wave 1 (6), Wave 2 (4), and Wave 3 (4) blocks: 14 total."
+   Registers Wave 1 (6), Wave 2 (4), Wave 3 (4), and Wave 4 (3): 17 total."
   (:require [discovery.blocks.chord :as chord]
             [discovery.blocks.circlepacking :as circlepacking]
+            [discovery.blocks.d3graph :as d3graph]
+            [discovery.blocks.elasticgraph :as elasticgraph]
             [discovery.blocks.heatmap :as heatmap]
             [discovery.blocks.imageslider :as imageslider]
             [discovery.blocks.maps :as maps]
             [discovery.blocks.matrix :as matrix]
             [discovery.blocks.movingbubbles :as movingbubbles]
             [discovery.blocks.particles :as particles]
+            [discovery.blocks.radialgraph :as radialgraph]
             [discovery.blocks.sankey :as sankey]
             [discovery.blocks.scatter :as scatter]
             [discovery.blocks.timeseries :as timeseries]
@@ -117,7 +120,31 @@
     :block/category :temporal
     :block/description "Timeline state foci transitions with scrubber."
     :block/default-engine :r3f-2d
-    :block/default-data movingbubbles/default-data}])
+    :block/default-data movingbubbles/default-data}
+   {:block/id :d3graph
+    :block/title "D3 Graph"
+    :block/wave 4
+    :block/category :network
+    :block/description
+    "Force network with drag-pinning and @cosmograph/cosmos backend hint."
+    :block/default-engine :r3f-2d
+    :block/default-data d3graph/default-data}
+   {:block/id :elasticgraph
+    :block/title "Elastic Graph"
+    :block/wave 4
+    :block/category :network
+    :block/description
+    "Grouped network with collapsible supernodes and convex hulls."
+    :block/default-engine :r3f-2d
+    :block/default-data elasticgraph/default-data}
+   {:block/id :radialgraph
+    :block/title "Radial Graph"
+    :block/wave 4
+    :block/category :network
+    :block/description
+    "Concentric BFS hop rings re-rootable by focus and centrality metric."
+    :block/default-engine :r3f-2d
+    :block/default-data radialgraph/default-data}])
 
 (def by-id
   "Lookup map from :block/id keyword to block descriptor map."
@@ -149,6 +176,11 @@
   (circlepacking/build-ir data opts))
 (defmethod build-block :movingbubbles [_ data opts]
   (movingbubbles/build-ir data opts))
+(defmethod build-block :d3graph [_ data opts] (d3graph/build-ir data opts))
+(defmethod build-block :elasticgraph [_ data opts]
+  (elasticgraph/build-ir data opts))
+(defmethod build-block :radialgraph [_ data opts]
+  (radialgraph/build-ir data opts))
 
 (defmethod build-block :default
   [block-id _ _]

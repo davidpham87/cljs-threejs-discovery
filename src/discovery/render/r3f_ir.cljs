@@ -5,6 +5,7 @@
             ["three" :as THREE]
             [applied-science.js-interop :as j]
             [discovery.blocks.particles :as particles]
+            [discovery.layouts.graph-layout :as gl]
             [discovery.platform :as p]
             [discovery.r3f :as r3f]
             [discovery.render.r3f-plan :as plan]
@@ -191,19 +192,32 @@ void main() {
     ^{:key id} [:f> thick-polyline-mesh ln vp]
     ^{:key id} [:f> thin-polyline-el ln]))
 
+(defn- poly-outline
+  [points z depth stroke]
+  (when (and (string? stroke) (seq stroke) (>= (count points) 3))
+    (let [closed (conj (vec points) (first points))
+          top-z (+ (or z 0.0) (or depth 0.0) 0.002)
+          lifted (mapv (fn [[x y]] [x y top-z]) closed)]
+      [:f> thin-polyline-el {:points lifted :stroke stroke :opacity 0.62}])))
+
 (defn- poly-mesh
-  [{:keys [points z depth fill opacity]}]
+  [{:keys [points z depth fill stroke opacity]}]
   (let [geom (react/useMemo
               #(when (>= (count points) 3)
                  (wgeom/build-polygon-geom points {:z z :depth depth}))
-              #js [points z depth])]
+              #js [points z depth])
+        trans? (< opacity 0.99)]
     (r3f/use-dispose! geom)
     (when geom
-      [:mesh {:geometry geom}
-       [:meshStandardMaterial {:color fill :side THREE/DoubleSide
-                               :roughness 0.5 :metalness 0.08
-                               :transparent (< opacity 0.99)
-                               :opacity opacity}]])))
+      [:<>
+       [:mesh {:geometry geom}
+        [:meshStandardMaterial {:color fill :side THREE/DoubleSide
+                                :roughness 0.5 :metalness 0.08
+                                :transparent trans?
+                                :depthWrite (not trans?)
+                                :opacity opacity}]]
+       (when (and trans? stroke)
+         (poly-outline points z depth stroke))])))
 
 (defn- arc-mesh
   [{:keys [pos r-outer r-inner start-angle end-angle depth fill opacity]}]
@@ -359,6 +373,94 @@ void main() {
      (when (seq sdf-pts)
        (wsdf/sdf-circles-batch sdf-pts (= engine :r3f-2d)))]))
 
+(defn- ray->plane-xy
+  [ray z-plane]
+  (let [o (and ray (j/get ray :origin))
+        d (and ray (j/get ray :direction))
+        oz (when o (j/get o :z))
+        dz (when d (j/get d :z))]
+    (when (and (p/finite? oz) (p/finite? dz) (> (p/abs dz) 1e-6))
+      (let [t (/ (- (double z-plane) oz) dz)
+            px (+ (j/get o :x) (* t (j/get d :x)))
+            py (+ (j/get o :y) (* t (j/get d :y)))]
+        (when (and (p/finite? t) (p/finite? px) (p/finite? py))
+          [px py])))))
+
+(defn- event->xy
+  [^js e z-plane]
+  (if-let [ray (and e (.-ray e))]
+    (ray->plane-xy ray z-plane)
+    (when-let [pt (and e (.-point e))]
+      [(j/get pt :x) (j/get pt :y)])))
+
+(defn- world->unit-2d
+  [[px py] vp engine]
+  (let [[vw vh _] vp]
+    (when (and (p/finite? vw) (p/finite? vh)
+               (pos? (p/abs vw)) (pos? (p/abs vh))
+               (p/finite? px) (p/finite? py))
+      (let [ux (if (= engine :r3f-2d) (/ px vw) (+ 0.5 (/ px vw)))
+            uy (if (= engine :r3f-2d) (/ py vh) (+ 0.5 (/ py vh)))]
+        (when (and (p/finite? ux) (p/finite? uy))
+          (gl/clamp-pin [ux uy] 0.06))))))
+
+(defn- set-hit-capture!
+  [^js e capture?]
+  (when-let [^js t (and e (.-target e))]
+    (let [pid (.-pointerId e)]
+      (when (some? pid)
+        (if (and capture? (fn? (.-setPointerCapture t)))
+          (.setPointerCapture t pid)
+          (when (and (not capture?) (fn? (.-releasePointerCapture t)))
+            (.releasePointerCapture t pid)))))))
+
+(defn- hit-pointer-props
+  [node-id node-z drag-ref vp engine on-pin-node]
+  (let [pin! (fn [^js e]
+               (when-let [u (world->unit-2d (event->xy e node-z) vp engine)]
+                 (on-pin-node node-id u)))
+        end! (fn [^js e]
+               (when (= (.-current drag-ref) node-id)
+                 (set-hit-capture! e false)
+                 (set! (.-current drag-ref) nil)))]
+    {:on-pointer-down (fn [^js e]
+                        (.stopPropagation e)
+                        (set! (.-current drag-ref) node-id)
+                        (set-hit-capture! e true)
+                        (pin! e))
+     :on-pointer-move (fn [^js e]
+                        (when (= (.-current drag-ref) node-id)
+                          (.stopPropagation e)
+                          (pin! e)))
+     :on-pointer-up end!
+     :on-pointer-cancel end!}))
+
+(defn- node-hit-handles-layer
+  [{:keys [points vp engine on-pin-node]}]
+  (let [geom (react/useMemo #(THREE/CircleGeometry. 1.0 12) #js [])
+        mat (react/useMemo
+             #(THREE/MeshBasicMaterial.
+               #js {:transparent true :opacity 0.0 :depthWrite false})
+             #js [])
+        drag-ref (react/useRef nil)]
+    (r3f/use-dispose! geom)
+    (r3f/use-dispose! mat)
+    (into [:<>]
+          (for [{:keys [id node-id pos r]} points :when node-id
+                :let [s (max 0.03 (* 1.6 r)) [px py pz] pos]]
+            ^{:key (str "hit-" id)}
+            [:mesh (merge {:position [px py (+ pz 0.01)]
+                           :scale [s s 1.0]
+                           :geometry geom :material mat}
+                          (hit-pointer-props node-id pz drag-ref vp engine
+                                             on-pin-node))]))))
+
+(defn- node-hit-handles
+  [points vp engine on-pin-node]
+  (when on-pin-node
+    [:f> node-hit-handles-layer
+     {:points points :vp vp :engine engine :on-pin-node on-pin-node}]))
+
 (defn- render-batches
   [plan plot-ir opts]
   (let [{:keys [points rects arcs ribbons lines beziers polys axes labels
@@ -376,6 +478,7 @@ void main() {
      (for [bz beziers] (polyline-el bz vp))
      (for [ax axes] (axis-el ax vp))
      (for [im images] (image-el im opts has-div?))
+     (node-hit-handles points vp engine (:on-pin-node opts))
      (when (not= false (:show-labels? opts))
        (for [lb labels] (label-el lb (= engine :r3f-2d))))]))
 

@@ -4,6 +4,7 @@
   (:require ["react" :as react]
             [discovery.blocks.catalog :as bcat]
             [discovery.blocks.tree :as tree-block]
+            [discovery.blocks.viewer-networks :as vnet]
             [discovery.ir :as ir]
             [discovery.layouts.movingbubbles :as mb-layout]
             [discovery.layouts.tree :as tree-layout]
@@ -29,30 +30,38 @@
            :bubble-playing? false
            :tree-orient :vertical
            :tree-collapsed #{}
+           :net-metric :pagerank
+           :net-pinned {}
+           :elastic-collapsed #{}
+           :elastic-hulls? true
+           :radial-focus nil
            :contours? true
            :ramp :viridis
            :show-labels? true
            :stage-mode :normal
            :view-reset-token 0}))
 
+(defn- block-extra-opts
+  [bid st]
+  (case bid
+    (:heatmap :matrix :maps)
+    {:ramp (or (:ramp st) (if (= bid :matrix) :rd-bu :viridis))}
+    :movingbubbles {:time (:bubble-time st)}
+    :tree {:orientation (:tree-orient st) :collapsed (:tree-collapsed st)}
+    :d3graph {:metric (:net-metric st) :pinned (:net-pinned st)}
+    :elasticgraph {:collapsed-groups (:elastic-collapsed st)
+                   :show-hulls? (:elastic-hulls? st)}
+    :radialgraph {:focus (:radial-focus st) :metric (:net-metric st)}
+    {}))
+
 (defn- build-opts
   [st]
-  (let [bid (:block-id st)
-        base {:contours? (:contours? st)
-              :morph-t (:morph-t st)
-              :focus-t (:focus-t st)
-              :show-labels? (:show-labels? st)
-              :split (:split st)}]
-    (cond
-      (#{:heatmap :matrix :maps} bid)
-      (assoc base :ramp (or (:ramp st)
-                            (if (= bid :matrix) :rd-bu :viridis)))
-      (= bid :movingbubbles)
-      (assoc base :time (:bubble-time st))
-      (= bid :tree)
-      (assoc base :orientation (:tree-orient st)
-             :collapsed (:tree-collapsed st))
-      :else base)))
+  (merge {:contours? (:contours? st)
+          :morph-t (:morph-t st)
+          :focus-t (:focus-t st)
+          :show-labels? (:show-labels? st)
+          :split (:split st)}
+         (block-extra-opts (:block-id st) st)))
 
 (defn- svg-block-view
   [plot-ir]
@@ -74,7 +83,12 @@
                               {:engine backend
                                :morph-t (:morph-t params)
                                :split (:split params)
-                               :show-labels? (:show-labels? params)}))))
+                               :show-labels? (:show-labels? params)
+                               :on-pin-node (when (= (:block-id params)
+                                                     :d3graph)
+                                              #(swap! !viewer update
+                                                      :net-pinned assoc
+                                                      %1 %2))}))))
 
 (defn- make-stage-lesson
   [spec engine]
@@ -231,9 +245,40 @@
      :on-click #(swap! !viewer update :bubble-playing? not)}
     (if playing? "Pause Timeline" "Play Timeline")]])
 
+(defn- toggle-set
+  [s item]
+  (if (contains? s item) (disj s item) (conj (or s #{}) item)))
+
+(defn- d3graph-panel
+  [st plot-ir]
+  [vnet/d3graph-controls
+   {:metric (:net-metric st)
+    :pinned-ids (keys (:net-pinned st))
+    :on-metric #(swap! !viewer assoc :net-metric %)
+    :on-pin #(swap! !viewer update :net-pinned assoc %1 %2)
+    :on-clear-pins #(swap! !viewer assoc :net-pinned {})}
+   plot-ir])
+
+(defn- elasticgraph-panel
+  [st plot-ir]
+  [vnet/elasticgraph-controls
+   {:collapsed-groups (:elastic-collapsed st)
+    :show-hulls? (:elastic-hulls? st)
+    :on-toggle-group #(swap! !viewer update :elastic-collapsed toggle-set %)
+    :on-toggle-hulls #(swap! !viewer assoc :elastic-hulls? %)}
+   plot-ir])
+
+(defn- radialgraph-panel
+  [st plot-ir]
+  [vnet/radialgraph-controls
+   {:metric (:net-metric st)
+    :on-metric #(swap! !viewer assoc :net-metric %)
+    :on-focus #(swap! !viewer assoc :radial-focus %)}
+   plot-ir])
+
 (defn- block-specific-control
   [{:keys [block-id split morph-t focus-t bubble-time bubble-playing?
-           tree-orient tree-collapsed contours? ramp]} plot-ir]
+           tree-orient tree-collapsed contours? ramp] :as st} plot-ir]
   (case block-id
     :imageslider [range-control "ir-split" "Split Wipe" split 0.0 1.0 0.02
                   #(swap! !viewer assoc :split %)]
@@ -245,6 +290,9 @@
                      [:f> bubble-scrubber-controls
                       bubble-time bubble-playing? lo hi])
     :tree [tree-controls tree-orient tree-collapsed]
+    :d3graph [d3graph-panel st plot-ir]
+    :elasticgraph [elasticgraph-panel st plot-ir]
+    :radialgraph [radialgraph-panel st plot-ir]
     :scatter [toggle-control "KDE Contours" contours?
               #(swap! !viewer assoc :contours? %)]
     (when (#{:heatmap :matrix :maps} block-id) [ramp-switcher ramp])))

@@ -120,23 +120,26 @@
   (let [cut (double (or min-cos 0.7))]
     (filterv (fn [[_ _ w]] (>= (double w) cut)) edges)))
 
+(defn- clamp-finite
+  [v fallback lo hi]
+  (let [x (if (and (number? v) (p/finite? v)) (double v) (double fallback))]
+    (m/clamp x (double lo) (double hi))))
+
 (defn- clamp-unit
   [v fallback]
-  (m/clamp (double (if (number? v) v fallback)) 0.0 1.0))
+  (clamp-finite v fallback 0.0 1.0))
 
 (defn- config-forces
   [params]
   (let [dense? (= (:cosmos/dataset params) :embeddinggemma-10k)
         dim3? (= (:cosmos/space-mode params) :3d)]
-    {:simulationRepulsion (m/clamp (double (or (:cosmos/repulsion params) 1.2))
-                                   0.2 3.0)
+    {:simulationRepulsion (clamp-finite (:cosmos/repulsion params) 1.2 0.2 3.0)
      :simulationRepulsionSamples (if dense? 8 (if dim3? 16 32))
      :simulationRepulsionQuality (if (or dense? dim3?) "fast" "auto")
      :simulationGravity 0.2
      :simulationCenter 0.05
-     :simulationLinkSpring (m/clamp
-                            (double (or (:cosmos/link-spring params) 1.0))
-                            0.2 2.5)
+     :simulationLinkSpring (clamp-finite (:cosmos/link-spring params)
+                                         1.0 0.2 2.5)
      :simulationLinkDistance (if dim3? 38 24)
      :simulationFriction 0.85
      :simulationDecay 3200}))
@@ -150,8 +153,7 @@
 
 (defn- config-space-3d
   [params]
-  (let [fov-raw (:cosmos/camera-fov params)
-        fov (m/clamp (double (if (number? fov-raw) fov-raw 45.0)) 25.0 85.0)]
+  (let [fov (clamp-finite (:cosmos/camera-fov params) 45.0 25.0 85.0)]
     {:spaceDimensions (if (= :3d (:cosmos/space-mode params)) 3 2)
      :pointSphereShading (boolean (:cosmos/sphere-shading? params))
      :pointDepthFade (clamp-unit (:cosmos/depth-fade params) 0.35)
@@ -181,10 +183,9 @@
         dense? (and (= (:cosmos/dataset params) :embeddinggemma-10k)
                     (not curved?)
                     (>= link-op 0.99))
-        cdist (m/clamp (double (or (:cosmos/curve-distance params) 0.5))
-                       0.0 1.5)
-        cw (m/clamp (double (or (:cosmos/curve-weight params) 0.8)) 0.1 2.0)
-        csegs (m/clamp (int (or (:cosmos/curve-segments params) 19)) 5 25)]
+        cdist (clamp-finite (:cosmos/curve-distance params) 0.5 0.0 1.5)
+        cw (clamp-finite (:cosmos/curve-weight params) 0.8 0.1 2.0)
+        csegs (int (clamp-finite (:cosmos/curve-segments params) 19 5 25))]
     {:renderLinks true :linkDefaultWidth 1.0 :linkOpacity link-op
      :linkDefaultStyle (get link-style-codes (:cosmos/link-style params) 0)
      :linkColorInterpolateFromEndpoints true :linkBlending (not dense?)
