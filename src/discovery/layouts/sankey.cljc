@@ -141,24 +141,26 @@
   [links max-v norm-sum]
   (let [raw-sum (reduce + 0.0 (map :value links))]
     (if (p/finite? raw-sum)
-      raw-sum
+      [raw-sum false]
       (let [scaled (* norm-sum max-v)]
-        (if (p/finite? scaled) scaled norm-sum)))))
+        [(if (p/finite? scaled) scaled norm-sum) true]))))
 
 (defn- node-values
   [nodes in-adj out-adj max-v]
-  (into {}
-        (map (fn [{:keys [id]}]
-               (let [ins (get in-adj id)
-                     outs (get out-adj id)
-                     nw-in (reduce + 0.0 (map :weight ins))
-                     nw-out (reduce + 0.0 (map :weight outs))
-                     rv-in (raw-or-norm-sum ins max-v nw-in)
-                     rv-out (raw-or-norm-sum outs max-v nw-out)]
-                 [id {:in nw-in :out nw-out :val (max nw-in nw-out)
-                      :raw-in rv-in :raw-out rv-out
-                      :raw-val (max rv-in rv-out)}])))
-        nodes))
+  (reduce
+   (fn [[acc ov?] {:keys [id]}]
+     (let [ins (get in-adj id)
+           outs (get out-adj id)
+           nw-in (reduce + 0.0 (map :weight ins))
+           nw-out (reduce + 0.0 (map :weight outs))
+           [rv-in ov-in?] (raw-or-norm-sum ins max-v nw-in)
+           [rv-out ov-out?] (raw-or-norm-sum outs max-v nw-out)]
+       [(assoc acc id {:in nw-in :out nw-out :val (max nw-in nw-out)
+                       :raw-in rv-in :raw-out rv-out
+                       :raw-val (max rv-in rv-out)})
+        (or ov? ov-in? ov-out?)]))
+   [{} false]
+   nodes))
 
 (defn- effective-pad
   [cols pad-y req-pad]
@@ -356,7 +358,7 @@
         [max-v links] (normalize-link-weights raw-links)
         {:keys [out in]} (build-adj node-ids links)
         [depth n-cols cyclic? cols] (layout-columns node-ids out in opts)
-        vals-m (node-values nodes in out max-v)
+        [vals-m overflow?] (node-values nodes in out max-v)
         eff-pad (effective-pad cols pad-y req-pad)
         ky (compute-ky cols vals-m pad-y eff-pad)
         hs (into {} (map (fn [{:keys [id]}]
@@ -367,7 +369,7 @@
         n-by-id (into {} (map (juxt :id identity)) pnodes)]
     {:layout/nodes pnodes :layout/links (pack-links links n-by-id in out ky)
      :layout/columns n-cols :layout/scale ky :layout/scale-base max-v
-     :layout/cyclic? cyclic?}))
+     :layout/cyclic? cyclic? :layout/overflow? (boolean overflow?)}))
 
 (defn compute-sankey
   "Computes normalized [0..1] Sankey node rects and flow link bands.
@@ -379,5 +381,5 @@
          links (sanitize-links (:links data) node-ids)]
      (if (empty? nodes)
        {:layout/nodes [] :layout/links [] :layout/columns 0
-        :layout/scale 0.0 :layout/cyclic? false}
+        :layout/scale 0.0 :layout/cyclic? false :layout/overflow? false}
        (compute-sankey-body nodes node-ids links opts)))))

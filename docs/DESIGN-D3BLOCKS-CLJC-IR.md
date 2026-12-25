@@ -289,9 +289,9 @@ Keep each check verified before moving to the next wave.
   non-negative widths, deterministic ordering.
 
 ### Wave 3 — Hierarchies & Time (`tree`, `treemap`, `circlepacking`, `movingbubbles`)
-- [ ] Implement pure `.cljc` Reingold-Tilford, Squarify, and Front-chain pack.
-- [ ] Add SDF circle shader (`circlepacking`) and timeline foci scrubber.
-- [ ] Gate (PBT): no sibling overlap, parent containment, area conservation.
+- [x] Implement pure `.cljc` Reingold-Tilford, Squarify, and Front-chain pack.
+- [x] Add SDF circle shader (`circlepacking`) and timeline foci scrubber.
+- [x] Gate (PBT): no sibling overlap, parent containment, area conservation.
 
 ### Wave 4 — Networks (`d3graph`, `elasticgraph`, `radialgraph`)
 - [ ] Implement pure `.cljc` BFS hop rings, connected components, degree,

@@ -1,8 +1,12 @@
 (ns discovery.blocks.viewer
   "Interactive Reagent viewer for canonical Plot IR blocks across :svg,
    :r3f-2d (Ortho WebGL), and :r3f-3d (Persp WebGL) using discovery.ui.stage."
-  (:require [discovery.blocks.catalog :as bcat]
+  (:require ["react" :as react]
+            [discovery.blocks.catalog :as bcat]
+            [discovery.blocks.tree :as tree-block]
             [discovery.ir :as ir]
+            [discovery.layouts.movingbubbles :as mb-layout]
+            [discovery.layouts.tree :as tree-layout]
             [discovery.platform :as p]
             [discovery.render.r3f-ir :as r3f-ir]
             [discovery.render.svg :as svg]
@@ -13,12 +17,18 @@
 (def ^:private engines [:svg :r3f-2d :r3f-3d])
 (def ^:private ramps [:viridis :plasma :turbo :rd-bu])
 
+(def ^:private tree-orients [:vertical :horizontal :radial])
+
 (defonce ^:private !viewer
   (r/atom {:block-id :violin
            :engine :r3f-3d
            :split 0.5
            :morph-t 0.35
            :focus-t 50.0
+           :bubble-time 24.0
+           :bubble-playing? false
+           :tree-orient :vertical
+           :tree-collapsed #{}
            :contours? true
            :ramp :viridis
            :show-labels? true
@@ -31,12 +41,18 @@
         base {:contours? (:contours? st)
               :morph-t (:morph-t st)
               :focus-t (:focus-t st)
-              :split (:split st)
-              :show-labels? (:show-labels? st)}]
-    (if (#{:heatmap :matrix :maps} bid)
+              :show-labels? (:show-labels? st)
+              :split (:split st)}]
+    (cond
+      (#{:heatmap :matrix :maps} bid)
       (assoc base :ramp (or (:ramp st)
                             (if (= bid :matrix) :rd-bu :viridis)))
-      base)))
+      (= bid :movingbubbles)
+      (assoc base :time (:bubble-time st))
+      (= bid :tree)
+      (assoc base :orientation (:tree-orient st)
+             :collapsed (:tree-collapsed st))
+      :else base)))
 
 (defn- svg-block-view
   [plot-ir]
@@ -76,6 +92,18 @@
                                  (:block/description spec))
    :lesson/scene ir-scene-component})
 
+(defn- select-block!
+  [id]
+  (swap! !viewer
+         (fn [s]
+           (let [spec (get bcat/by-id id)]
+             (cond-> (assoc s :block-id id
+                            :ramp (if (= id :matrix) :rd-bu :viridis)
+                            :engine (or (:block/default-engine spec)
+                                        (:engine s)))
+               (not= id :movingbubbles)
+               (assoc :bubble-playing? false))))))
+
 (defn- block-sidebar
   [active-id]
   [:nav.studio-sidebar {:aria-label "IR Blocks"}
@@ -86,14 +114,7 @@
        [:button.lesson-btn
         {:type "button"
          :aria-current (when (= id active-id) "page")
-         :on-click #(swap! !viewer
-                           (fn [s]
-                             (let [spec (get bcat/by-id id)]
-                               (assoc s :block-id id
-                                      :ramp (if (= id :matrix)
-                                              :rd-bu :viridis)
-                                      :engine (or (:block/default-engine spec)
-                                                  (:engine s))))))}
+         :on-click #(select-block! id)}
         [:span.lesson-title (str title)]
         [:span.level-pill (str "W" wave " · " (name category))]]])]])
 
@@ -139,26 +160,102 @@
         :on-click #(swap! !viewer assoc :ramp rp)}
        (name rp)])]])
 
+(defn- first-expandable-tree-node
+  [root]
+  (first (keep (fn [ch]
+                 (when (and (map? ch) (seq (:children ch)))
+                   (let [nid (str (or (:id ch) (:name ch)))]
+                     {:id nid
+                      :label (str (or (:label ch) (:name ch) nid))})))
+               (when (map? root) (:children root)))))
+
+(defn- bubble-domain-from-ir
+  [plot-ir]
+  (let [sc (get-in plot-ir [:ir/meta :movingbubbles/scrubber])
+        lo (:t-min sc)
+        hi (:t-max sc)]
+    (if (and (p/finite? lo) (p/finite? hi) (> hi lo))
+      [(double lo) (double hi)]
+      [0.0 100.0])))
+
+(defn- tree-collapse-btn
+  [collapsed {:keys [id label]}]
+  (when id
+    [:button.choice-btn
+     {:type "button"
+      :aria-pressed (contains? collapsed id)
+      :on-click #(swap! !viewer update :tree-collapsed
+                        tree-layout/toggle-collapsed id)}
+     (if (contains? collapsed id)
+       (str "Expand " label)
+       (str "Collapse " label))]))
+
+(defn- tree-controls
+  [orient collapsed]
+  [:div.control-group
+   [:span.control-label "Tree Orientation"]
+   [:div.choice-row {:role "group" :aria-label "Tree orientation"}
+    (for [o tree-orients]
+      ^{:key o}
+      [:button.choice-btn
+       {:type "button"
+        :aria-pressed (= o orient)
+        :on-click #(swap! !viewer assoc :tree-orient o)}
+       (name o)])]
+   [tree-collapse-btn collapsed
+    (first-expandable-tree-node tree-block/default-data)]])
+
+(defn- advance-bubble-time
+  [t lo hi]
+  (let [step (max 1.0 (/ (- hi lo) 48.0))]
+    (:time (mb-layout/step-scrubber
+            (mb-layout/make-scrubber lo hi {:time t}) step true))))
+
+(defn- bubble-scrubber-controls
+  [bubble-time playing? lo hi]
+  (react/useEffect
+   (fn []
+     (if playing?
+       (let [id (js/setInterval
+                 #(swap! !viewer update :bubble-time
+                         advance-bubble-time lo hi)
+                 120)]
+         #(js/clearInterval id))
+       js/undefined))
+   #js [playing? lo hi])
+  [:div.control-group
+   [range-control "ir-bubble-t" "Timeline t" (int bubble-time) lo hi 1
+    #(swap! !viewer assoc :bubble-time %)]
+   [:button.choice-btn
+    {:type "button" :aria-pressed playing?
+     :on-click #(swap! !viewer update :bubble-playing? not)}
+    (if playing? "Pause Timeline" "Play Timeline")]])
+
+(defn- block-specific-control
+  [{:keys [block-id split morph-t focus-t bubble-time bubble-playing?
+           tree-orient tree-collapsed contours? ramp]} plot-ir]
+  (case block-id
+    :imageslider [range-control "ir-split" "Split Wipe" split 0.0 1.0 0.02
+                  #(swap! !viewer assoc :split %)]
+    :particles [range-control "ir-morph" "Morph t" morph-t 0.0 1.0 0.02
+                #(swap! !viewer assoc :morph-t %)]
+    :timeseries [range-control "ir-focus" "Focus t" focus-t 0.0 100.0 2.0
+                 #(swap! !viewer assoc :focus-t %)]
+    :movingbubbles (let [[lo hi] (bubble-domain-from-ir plot-ir)]
+                     [:f> bubble-scrubber-controls
+                      bubble-time bubble-playing? lo hi])
+    :tree [tree-controls tree-orient tree-collapsed]
+    :scatter [toggle-control "KDE Contours" contours?
+              #(swap! !viewer assoc :contours? %)]
+    (when (#{:heatmap :matrix :maps} block-id) [ramp-switcher ramp])))
+
 (defn- block-controls
-  [{:keys [block-id engine split morph-t focus-t contours? ramp show-labels?]}]
+  [{:keys [engine show-labels?] :as st} plot-ir]
   [:div.ir-block-controls
    [engine-switcher engine]
    [toggle-control "Show Labels" show-labels?
     #(swap! !viewer assoc :show-labels? %)]
-   (when (= block-id :imageslider)
-     [range-control "ir-split" "Split Wipe" split 0.0 1.0 0.02
-      #(swap! !viewer assoc :split %)])
-   (when (= block-id :particles)
-     [range-control "ir-morph" "Morph t" morph-t 0.0 1.0 0.02
-      #(swap! !viewer assoc :morph-t %)])
-   (when (= block-id :timeseries)
-     [range-control "ir-focus" "Focus t" focus-t 0.0 100.0 2.0
-      #(swap! !viewer assoc :focus-t %)])
-   (when (= block-id :scatter)
-     [toggle-control "KDE Contours" contours?
-      #(swap! !viewer assoc :contours? %)])
-   (when (#{:heatmap :matrix :maps} block-id)
-     [ramp-switcher ramp])])
+   (block-specific-control st plot-ir)])
 
 (defn- ir-report-summary
   [plot-ir]
@@ -201,5 +298,5 @@
        [stage/stage (viewer-stage-props st lesson plot-ir shell-opts)]]
       [:aside.studio-panel {:aria-label "IR Block Controls"}
        [:div.panel-body
-        [block-controls st]
+        [block-controls st plot-ir]
         [ir-report-summary plot-ir]]]])))

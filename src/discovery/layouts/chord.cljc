@@ -58,9 +58,9 @@
   [raw-row norm-row max-e]
   (let [raw-sum (row-sum raw-row)]
     (if (p/finite? raw-sum)
-      raw-sum
+      [raw-sum false]
       (let [scaled (* norm-row max-e)]
-        (if (p/finite? scaled) scaled norm-row)))))
+        [(if (p/finite? scaled) scaled norm-row) true]))))
 
 (defn- group-spans
   [n totals raw-totals max-e pad start-a]
@@ -147,25 +147,30 @@
                :when c]
            c))))
 
+(defn- safe-row-totals
+  [mat totals max-e]
+  (let [pairs (mapv #(safe-raw-row-sum (nth mat %) (nth totals %) max-e)
+                    (range (count mat)))]
+    [(mapv first pairs) (boolean (some second pairs))]))
+
 (defn- compute-chord-body
   [mat opts]
   (let [n (count mat)
         [max-e wmat] (scale-matrix mat)
         totals (mapv row-sum wmat)
-        raw-totals (mapv #(safe-raw-row-sum (nth mat %) (nth totals %) max-e)
-                         (range n))
+        [raw-totals row-ov?] (safe-row-totals mat totals max-e)
         pad (effective-pad n (or (:pad-angle opts) 0.04))
         start-a (safe-start-angle (:start-angle opts))
         spans (group-spans n totals raw-totals max-e pad start-a)
         groups (decorate-groups spans (:labels opts) (:colors opts))
         slots (subarc-slots wmat groups)
         norm-tot (reduce + 0.0 totals)
-        scaled-tot (* norm-tot max-e)]
-    {:layout/groups groups
-     :layout/chords (build-chords mat slots groups)
-     :layout/pad-angle pad
-     :layout/scale-base max-e
-     :layout/total (if (p/finite? scaled-tot) scaled-tot norm-tot)}))
+        scaled-tot (* norm-tot max-e)
+        tot-ov? (not (p/finite? scaled-tot))]
+    {:layout/groups groups :layout/chords (build-chords mat slots groups)
+     :layout/pad-angle pad :layout/scale-base max-e
+     :layout/total (if tot-ov? norm-tot scaled-tot)
+     :layout/overflow? (or row-ov? tot-ov?)}))
 
 (defn compute-chord
   "Computes outer arc spans and sub-arc ribbon slots for a flow matrix.
@@ -175,5 +180,5 @@
    (let [mat (normalize-matrix matrix)]
      (if (empty? mat)
        {:layout/groups [] :layout/chords [] :layout/pad-angle 0.0
-        :layout/scale-base 1.0 :layout/total 0.0}
+        :layout/scale-base 1.0 :layout/total 0.0 :layout/overflow? false}
        (compute-chord-body mat opts)))))

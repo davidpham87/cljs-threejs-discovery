@@ -10,6 +10,7 @@
             [discovery.render.r3f-plan :as plan]
             [discovery.render.svg-xml :as xml]
             [discovery.render.webgl-geom :as wgeom]
+            [discovery.render.webgl-sdf :as wsdf]
             [reagent.core :as r]))
 
 (def ir->render-plan
@@ -348,6 +349,16 @@ void main() {
     (particles/ease-in-out (:morph-t opts))
     (get-in plot-ir [:ir/meta :particles/eased-t] 1.0)))
 
+(defn- render-points-layer
+  [points engine morph-u]
+  (let [sdf-pts (filterv :sdf-circle? points)
+        reg-pts (filterv (complement :sdf-circle?) points)]
+    [:<>
+     (when (seq reg-pts)
+       [:f> points-batch {:items reg-pts :engine engine :morph-t morph-u}])
+     (when (seq sdf-pts)
+       (wsdf/sdf-circles-batch sdf-pts (= engine :r3f-2d)))]))
+
 (defn- render-batches
   [plan plot-ir opts]
   (let [{:keys [points rects arcs ribbons lines beziers polys axes labels
@@ -356,8 +367,7 @@ void main() {
         morph-u (effective-morph-u plot-ir opts)
         has-div? (boolean (some #(= "divider" (:id %)) lines))]
     [:group {:name (str "ir-" (:ir-id plan))}
-     (when (seq points)
-       [:f> points-batch {:items points :engine engine :morph-t morph-u}])
+     (when (seq points) (render-points-layer points engine morph-u))
      (for [rt rects] (rect-mesh rt))
      (for [pl polys] ^{:key (:id pl)} [:f> poly-mesh pl])
      (for [ac arcs] ^{:key (:id ac)} [:f> arc-mesh ac])

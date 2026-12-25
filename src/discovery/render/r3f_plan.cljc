@@ -7,6 +7,7 @@
             [discovery.render.svg-xml :as xml]))
 
 (def default-viewport-3d [6.0 4.2 1.8])
+(def square-viewport-3d [4.2 4.2 1.8])
 (def default-viewport-2d [1.0 1.0 0.0])
 
 (defn- safe-num
@@ -17,14 +18,21 @@
   [engine]
   (if (= engine :r3f-2d) :r3f-2d :r3f-3d))
 
+(defn- valid-vp-vec
+  [vp engine]
+  (when (and (sequential? vp) (>= (count vp) 2))
+    [(max 0.1 (safe-num (nth vp 0) 1.0))
+     (max 0.1 (safe-num (nth vp 1) 1.0))
+     (if (= engine :r3f-2d) 0.0 (max 0.0 (safe-num (nth vp 2 1.8) 1.8)))]))
+
 (defn- viewport-for
-  [engine opts]
-  (let [vp (:viewport opts)]
-    (if (and (sequential? vp) (>= (count vp) 2))
-      [(max 0.1 (safe-num (nth vp 0) 1.0))
-       (max 0.1 (safe-num (nth vp 1) 1.0))
-       (if (= engine :r3f-2d) 0.0 (max 0.0 (safe-num (nth vp 2 1.8) 1.8)))]
-      (if (= engine :r3f-2d) default-viewport-2d default-viewport-3d))))
+  [plot-ir engine opts]
+  (or (valid-vp-vec (:viewport opts) engine)
+      (valid-vp-vec (:ir/viewport plot-ir) engine)
+      (cond
+        (= engine :r3f-2d) default-viewport-2d
+        (= :square (:ir/aspect plot-ir)) square-viewport-3d
+        :else default-viewport-3d)))
 
 (defn- world-pt
   [[vw vh vd] engine x y z]
@@ -69,22 +77,30 @@
     :image :images
     nil))
 
+(defn- opt-world-pt
+  [raw vp engine]
+  (when-let [[x y z] (ir/point-coords raw)]
+    (world-pt vp engine x y z)))
+
 (defn- convert-point
   [m vp engine]
-  (let [[vw vh _] vp
+  (let [[vw vh vd] vp
         pos (world-pt vp engine (:mark/x m) (:mark/y m) (:mark/z m))
-        from (when-let [[fx fy fz] (ir/point-coords (:mark/from m))]
-               (world-pt vp engine fx fy fz))
-        to (when-let [[tx ty tz] (ir/point-coords (:mark/to m))]
-             (world-pt vp engine tx ty tz))
         r (* (max 0.002 (safe-num (:mark/r m) 0.012)) (min vw vh))
-        hex (or (:mark/fill m) (:mark/color m) "#38bdf8")]
-    {:id (ir/canonical-id (:mark/id m))
-     :pos pos :from from :to to :r r
-     :rgb (color/hex->rgb hex) :hex hex
-     :shape (:mark/point-shape m :circle)
-     :shape-code (point-shape-code (:mark/point-shape m))
-     :opacity (color/clamp01 (or (:mark/opacity m) 1.0))}))
+        hex (or (:mark/fill m) (:mark/color m) "#38bdf8")
+        shp (:mark/point-shape m :circle)
+        sdf? (boolean (#{:sdf-disc :sdf-ring} shp))
+        sw (max 0.0 (safe-num (:mark/stroke-width m) 0.0))
+        op (color/clamp01 (safe-num (:mark/opacity m) 1.0))
+        d (if (= engine :r3f-2d) 0.0
+              (* (max 0.0 (safe-num (:mark/depth m) 0.0)) vd))]
+    {:id (ir/canonical-id (:mark/id m)) :pos pos :r r :depth d
+     :from (opt-world-pt (:mark/from m) vp engine)
+     :to (opt-world-pt (:mark/to m) vp engine)
+     :rgb (color/hex->rgb hex) :hex hex :fill hex
+     :stroke (:mark/stroke m) :stroke-width sw
+     :sdf-circle? sdf? :shape shp :shape-code (point-shape-code shp)
+     :opacity op}))
 
 (defn- convert-rect
   [m vp engine]
@@ -288,9 +304,13 @@
     (if (= kind :group)
       (cond-> state cid (update :emitted-ids conj cid))
       (if-let [bk (batch-key-for kind)]
-        (if-let [item (convert-mark m vp engine)]
-          (cond-> (update-in state [:batches bk] conj item)
-            cid (update :emitted-ids conj cid))
+        (if-let [raw-item (convert-mark m vp engine)]
+          (let [ord (:next-order state 0)
+                item (if (= bk :points) (assoc raw-item :order ord) raw-item)]
+            (cond-> (-> state
+                        (update-in [:batches bk] conj item)
+                        (assoc :next-order (inc ord)))
+              cid (update :emitted-ids conj cid)))
           state)
         state))))
 
@@ -300,11 +320,11 @@
   ([plot-ir] (ir->render-plan plot-ir {}))
   ([plot-ir opts]
    (let [engine (normalize-engine (:engine opts))
-         vp (viewport-for engine opts)
+         vp (viewport-for plot-ir engine opts)
          all-marks (ir/flatten-marks (:ir/marks plot-ir))
          {:keys [batches emitted-ids]}
          (reduce #(add-to-plan %1 %2 vp engine)
-                 {:batches empty-batches :emitted-ids []}
+                 {:batches empty-batches :emitted-ids [] :next-order 0}
                  all-marks)]
      {:engine engine
       :ir-id (ir/canonical-id (:ir/id plot-ir))

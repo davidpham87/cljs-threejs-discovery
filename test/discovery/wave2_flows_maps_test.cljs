@@ -236,8 +236,8 @@
         (.dispose g)))))
 
 (deftest all-10-blocks-dual-target-parity-test
-  (testing "catalog holds all 10 Wave 1 + Wave 2 blocks"
-    (is (= 10 (count bcat/blocks)))
+  (testing "catalog holds all 10 Wave 1 + Wave 2 blocks (accretion-safe)"
+    (is (>= (count bcat/blocks) 10))
     (is (every? (set bcat/block-ids)
                 [:violin :scatter :heatmap :matrix :particles :imageslider
                  :timeseries :chord :sankey :maps])))

@@ -265,10 +265,10 @@
              (p/finite? ny))
     (let [rows (double (count values))
           cols (double (count (first values)))
-          nx* (long (min (double nx) cols 256.0))
-          ny* (long (min (double ny) rows 256.0))]
-      (when (and (>= nx* 2) (>= ny* 2))
-        [nx* ny*]))))
+          nx-d (min (double nx) cols 256.0)
+          ny-d (min (double ny) rows 256.0)]
+      (when (and (>= nx-d 2.0) (>= ny-d 2.0))
+        [(long nx-d) (long ny-d)]))))
 
 (defn extract-contours
   "Extracts normalized [0..1] marching-squares contour polylines at relative

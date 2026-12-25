@@ -1,15 +1,19 @@
 (ns discovery.blocks.catalog
   "Open pure .cljc registry and multimethod dispatch for IR chart blocks.
-   Registers Wave 1 (6) and Wave 2 (4) clean-room blocks: 10 total."
+   Registers Wave 1 (6), Wave 2 (4), and Wave 3 (4) blocks: 14 total."
   (:require [discovery.blocks.chord :as chord]
+            [discovery.blocks.circlepacking :as circlepacking]
             [discovery.blocks.heatmap :as heatmap]
             [discovery.blocks.imageslider :as imageslider]
             [discovery.blocks.maps :as maps]
             [discovery.blocks.matrix :as matrix]
+            [discovery.blocks.movingbubbles :as movingbubbles]
             [discovery.blocks.particles :as particles]
             [discovery.blocks.sankey :as sankey]
             [discovery.blocks.scatter :as scatter]
             [discovery.blocks.timeseries :as timeseries]
+            [discovery.blocks.tree :as tree]
+            [discovery.blocks.treemap :as treemap]
             [discovery.blocks.violin :as violin]))
 
 (def blocks
@@ -84,7 +88,36 @@
     :block/category :geo
     :block/description "Mercator choropleth with ear-clipped 3D extrusion."
     :block/default-engine :r3f-3d
-    :block/default-data maps/default-data}])
+    :block/default-data maps/default-data}
+   {:block/id :tree
+    :block/title "Tree"
+    :block/wave 3
+    :block/category :hierarchy
+    :block/description "Reingold-Tilford tidy tree (H/V/radial + collapse)."
+    :block/default-engine :r3f-2d
+    :block/default-data tree/default-data}
+   {:block/id :treemap
+    :block/title "Treemap"
+    :block/wave 3
+    :block/category :hierarchy
+    :block/description "Squarify treemap with containment & 3D extrusion."
+    :block/default-engine :r3f-3d
+    :block/default-data treemap/default-data}
+   {:block/id :circlepacking
+    :block/title "Circle Packing"
+    :block/wave 3
+    :block/category :hierarchy
+    :block/description
+    "Deterministic tangent-pair packing with SDF circle shader."
+    :block/default-engine :r3f-2d
+    :block/default-data circlepacking/default-data}
+   {:block/id :movingbubbles
+    :block/title "Moving Bubbles"
+    :block/wave 3
+    :block/category :temporal
+    :block/description "Timeline state foci transitions with scrubber."
+    :block/default-engine :r3f-2d
+    :block/default-data movingbubbles/default-data}])
 
 (def by-id
   "Lookup map from :block/id keyword to block descriptor map."
@@ -110,6 +143,12 @@
 (defmethod build-block :chord [_ data opts] (chord/build-ir data opts))
 (defmethod build-block :sankey [_ data opts] (sankey/build-ir data opts))
 (defmethod build-block :maps [_ data opts] (maps/build-ir data opts))
+(defmethod build-block :tree [_ data opts] (tree/build-ir data opts))
+(defmethod build-block :treemap [_ data opts] (treemap/build-ir data opts))
+(defmethod build-block :circlepacking [_ data opts]
+  (circlepacking/build-ir data opts))
+(defmethod build-block :movingbubbles [_ data opts]
+  (movingbubbles/build-ir data opts))
 
 (defmethod build-block :default
   [block-id _ _]
