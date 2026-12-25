@@ -1,9 +1,10 @@
 (ns discovery.cosmograph-spec
-  "Pure ClojureScript Cosmograph & @cosmograph/cosmos specification compiler,
-   2D/3D coordinate projector, typed-palette helper, and topology invariant
-   verifier. Zero host, DOM, React, Three.js, or @cosmograph/cosmos imports."
-  (:require [clojure.string :as str]
-            [discovery.math :as m]))
+  "Pure cross-platform (.cljc) Cosmograph & @cosmograph/cosmos specification
+   compiler, 2D/3D coordinate projector, and topology invariant verifier.
+   Zero host, DOM, React, Three.js, or @cosmograph/cosmos imports."
+  (:require [discovery.color :as color]
+            [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (def default-space-size
   "Canonical cosmos.gl world coordinate span [0, 4096]."
@@ -54,15 +55,7 @@
 (defn hex->rgba-unit
   "Converts '#rrggbb' hex string and alpha [0..1] to normalized [r g b a]."
   [hex alpha]
-  (let [s (str/replace (or hex "#94a3b8") #"^#" "")
-        r (/ (js/parseInt (subs s 0 2) 16) 255.0)
-        g (/ (js/parseInt (subs s 2 4) 16) 255.0)
-        b (/ (js/parseInt (subs s 4 6) 16) 255.0)
-        a (m/clamp (double (or alpha 1.0)) 0.0 1.0)]
-    [(if (js/Number.isNaN r) 0.58 r)
-     (if (js/Number.isNaN g) 0.64 g)
-     (if (js/Number.isNaN b) 0.72 b)
-     a]))
+  (color/hex->rgba-unit hex alpha))
 
 (defn scale-coord
   "Maps centered [-bound, +bound] coordinate into [0, spaceSize] world units."
@@ -102,8 +95,8 @@
         rad (* 0.56 c)]
     (mapv (fn [k]
             (let [ang (* m/two-pi (/ (double k) (double n)))]
-              [(+ c (* rad (js/Math.cos ang)))
-               (+ c (* rad (js/Math.sin ang)))]))
+              [(+ c (* rad (p/cos ang)))
+               (+ c (* rad (p/sin ang)))]))
           (range n))))
 
 (defn cluster-anchors-3d
@@ -116,8 +109,8 @@
     (mapv (fn [k]
             (let [ang (* m/two-pi (/ (double k) (double n)))
                   z-dir (if (even? k) z-off (- z-off))]
-              [(+ c (* r-xy (js/Math.cos ang)))
-               (+ c (* r-xy (js/Math.sin ang)))
+              [(+ c (* r-xy (p/cos ang)))
+               (+ c (* r-xy (p/sin ang)))
                (+ c z-dir)]))
           (range n))))
 

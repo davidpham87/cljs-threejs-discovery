@@ -1,9 +1,10 @@
 (ns discovery.aggregation-scale
-  "Pure CLJS statistical & Hamilton-apportioned aggregation compiler for
-   high-volume unit point clouds (4,000 and 1,000,000 points).
+  "Pure cross-platform (.cljc) statistical & Hamilton-apportioned aggregation
+   compiler for high-volume unit point clouds (4,000 and 1,000,000 points).
    Zero Three.js, React, or DOM imports."
   (:require [discovery.aggregation :as agg]
-            [discovery.math :as m]))
+            [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (def ^:private region-freqs
   {:asia (/ 5.0 16.0) :europe (/ 4.0 16.0)
@@ -31,11 +32,11 @@
                             q [:q4 :q3 :q2 :q1]
                             t [:core :pro :enterprise]]
                         [r s q t]))]
-     (let [p (* (region-freqs r) (sector-freqs s)
-                (quarter-freqs q) (tier-freqs t))
+     (let [pr (* (region-freqs r) (sector-freqs s)
+                 (quarter-freqs q) (tier-freqs t))
            mean-u (m/clamp (+ 0.86 (reg-bonus r) (sec-bonus s)) 0.65 2.25)]
        {:id idx :region r :sector s :quarter q :tier t
-        :prob p :mean-units mean-u}))))
+        :prob pr :mean-units mean-u}))))
 
 (defn exact-joint-buckets
   "Distributes exact integer total-n across 192 joint categorical buckets via
@@ -44,7 +45,7 @@
   (let [n (max 1 (long total-n))
         with-q (mapv (fn [b]
                        (let [exact (* n (:prob b))
-                             fl (long (js/Math.floor exact))]
+                             fl (long (p/floor exact))]
                          (assoc b :base fl :rem (- exact fl))))
                      bucket-specs)
         rem-n (- n (reduce + 0 (map :base with-q)))
@@ -105,12 +106,13 @@
 
 (defn- radial-sub-pos
   [cell idx k d-eff]
-  (let [cx (:cell/x cell) cz (:cell/z cell)]
+  (let [cx (:cell/x cell)
+        cz (:cell/z cell)]
     (if (zero? idx)
       [cx cz]
       (let [r (agg/sub-cluster-radius k d-eff)
             ang (+ (/ m/pi 3.0) (* m/two-pi (/ (double (dec idx)) (dec k))))]
-        [(+ cx (* r (js/Math.cos ang))) (+ cz (* r (js/Math.sin ang)))]))))
+        [(+ cx (* r (p/cos ang))) (+ cz (* r (p/sin ang)))]))))
 
 (defn- build-cluster-segments
   [cell groups opts scale d-eff]
@@ -150,13 +152,13 @@
 
 (defn- attach-point-ranges
   [segments]
-  (loop [i 0 p 0 out []]
+  (loop [i 0 pt 0 out []]
     (if (>= i (count segments))
       out
       (let [s (nth segments i)
             cnt (:seg/count s)]
-        (recur (inc i) (+ p cnt)
-               (conj out (assoc s :seg/idx i :seg/point-start p
+        (recur (inc i) (+ pt cnt)
+               (conj out (assoc s :seg/idx i :seg/point-start pt
                                 :seg/point-count cnt)))))))
 
 (defn- segs-strictly-stacked?
@@ -176,7 +178,7 @@
                     cs (first (filter #(zero? (:seg/sub-rank %)) segs))
                     mx (reduce max 0.0 (map :seg/total segs))]
                 (and cs
-                     (< (js/Math.abs (- (:cell/x c) (:seg/x cs))) 1e-6)
+                     (< (p/abs (- (:cell/x c) (:seg/x cs))) 1e-6)
                      (>= (:seg/total cs) (- mx 1e-9)))))
             (group-by :seg/cell-id segments))))
 
@@ -186,39 +188,47 @@
         min-sq (* min-d min-d)]
     (every? identity
             (for [i (range n) j (range (inc i) n)]
-              (let [a (nth occ i) b (nth occ j)
+              (let [a (nth occ i)
+                    b (nth occ j)
                     dx (- (:cell/x a) (:cell/x b))
                     dz (- (:cell/z a) (:cell/z b))]
                 (>= (+ (* dx dx) (* dz dz)) (- min-sq 1e-7)))))))
 
-(defn- check-scale-invariants
-  [n cells segments resolved shape-spec stack-mode]
+(defn- scale-core-invs
+  [n cells segments resolved stack-mode occ]
   (let [tok-n (reduce + 0 (map :seg/point-count segments))
         cell-sum (reduce + 0.0 (map :cell/total cells))
-        seg-sum (reduce + 0.0 (map :seg/total segments))
-        by-stk (vals (group-by :seg/stack-key segments))
-        occ (filterv #(pos? (:cell/count %)) cells)
-        diam (:shape/diameter shape-spec)
-        min-d (if (= stack-mode :radial-cluster)
-                (let [de (* 0.5 diam)]
-                  (* 1.20 (+ (* 2.0 (agg/sub-cluster-radius 4 de)) de)))
-                (* 1.35 diam))]
+        seg-sum (reduce + 0.0 (map :seg/total segments))]
     {:point-count n :obs-count n :token-count tok-n
      :segment-count (count segments) :cell-count (count occ)
      :resolved-layout resolved :stack-mode stack-mode :grand-total seg-sum
-     :sum-conserved? (< (js/Math.abs (- cell-sum seg-sum)) 1e-4)
+     :sum-conserved? (< (p/abs (- cell-sum seg-sum)) 1e-4)
      :count-conserved? (and (= n tok-n)
-                            (= n (reduce + 0 (map :seg/count segments))))
-     :strictly-stacked? (segs-strictly-stacked? segments)
-     :same-color-stacks? (or (not= stack-mode :radial-cluster)
-                             (every? #(= 1 (count (distinct (map :seg/color-val %))))
-                                     by-stk))
-     :center-is-max? (or (not= stack-mode :radial-cluster)
-                         (center-seg-is-max? occ segments))
-     :non-overlapping-cells? (pairwise-cell-sep? occ min-d)
-     :finite-bounded? (every? #(and (pos? (- (:seg/y-max %) (:seg/y-min %)))
-                                    (<= (:seg/y-max %) 4.3))
-                              segments)}))
+                            (= n (reduce + 0 (map :seg/count segments))))}))
+
+(defn- scale-min-sep
+  [shape-spec stack-mode]
+  (let [diam (:shape/diameter shape-spec)]
+    (if (= stack-mode :radial-cluster)
+      (let [de (* 0.5 diam)]
+        (* 1.20 (+ (* 2.0 (agg/sub-cluster-radius 4 de)) de)))
+      (* 1.35 diam))))
+
+(defn- check-scale-invariants
+  [n cells segments resolved shape-spec stack-mode]
+  (let [by-stk (vals (group-by :seg/stack-key segments))
+        occ (filterv #(pos? (:cell/count %)) cells)
+        cluster? (= stack-mode :radial-cluster)
+        same-c? #(every? (fn [g] (= 1 (count (distinct (map :seg/color-val g))))) %)]
+    (merge
+     (scale-core-invs n cells segments resolved stack-mode occ)
+     {:strictly-stacked? (segs-strictly-stacked? segments)
+      :same-color-stacks? (or (not cluster?) (same-c? by-stk))
+      :center-is-max? (or (not cluster?) (center-seg-is-max? occ segments))
+      :non-overlapping-cells? (pairwise-cell-sep? occ (scale-min-sep shape-spec stack-mode))
+      :finite-bounded? (every? #(and (pos? (- (:seg/y-max %) (:seg/y-min %)))
+                                     (<= (:seg/y-max %) 4.3))
+                               segments)})))
 
 (defn- place-scale-cells
   [cells resolved {:keys [col-dim row-dim col-order row-order dim-labels]}
@@ -242,20 +252,26 @@
                      (build-stacked-segments cell groups opts s-fac))))
          vec attach-point-ranges)))
 
-(defn compile-scale-aggregation
-  "Compiles N (e.g. 4,000 or 1,000,000) statistical observations into
-   non-overlapping cells and <= 64 compact GPU-ready segments."
+(defn- prepare-scale-layout
   [n opts]
   (let [shape-id (or (:shape opts) :disc)
         shape-spec (get agg/shape-specs shape-id (:disc agg/shape-specs))
         stack-mode (or (:stack-mode opts) :stacked)
-        sm-spec (agg/stack-mode-spec stack-mode)
         opts* (assoc opts :stack-mode stack-mode :shape-spec shape-spec)
         cells (group-scale-cells (exact-joint-buckets n) opts*)
         grand-tot (reduce + 0.0 (map :cell/total cells))
         occ (count (filter #(pos? (:cell/count %)) cells))
         res (agg/resolve-layout-mode (:layout-mode opts*) grand-tot occ opts*)
-        placed (place-scale-cells cells res opts* sm-spec)
+        placed (place-scale-cells cells res opts* (agg/stack-mode-spec stack-mode))]
+    {:shape-id shape-id :shape-spec shape-spec :stack-mode stack-mode
+     :opts* opts* :grand-tot grand-tot :occ occ :res res :placed placed}))
+
+(defn compile-scale-aggregation
+  "Compiles N (e.g. 4,000 or 1,000,000) statistical observations into
+   non-overlapping cells and <= 64 compact GPU-ready segments."
+  [n opts]
+  (let [{:keys [shape-id shape-spec stack-mode opts* grand-tot occ res placed]}
+        (prepare-scale-layout n opts)
         c-groups (for [c (:cells placed) :when (pos? (:cell/count c))]
                    {:cell c :groups (bucket-color-groups c opts*)})
         m-w (max-stack-weight c-groups stack-mode)
@@ -267,7 +283,6 @@
      :agg/shape shape-id :agg/shape-spec shape-spec
      :agg/metric (or (:metric opts*) :sum) :agg/grand-total grand-tot
      :agg/cell-count occ :agg/height-scale (/ 3.50 m-w) :agg/cells clean
-     :agg/tokens [] :agg/segments segs
-     :agg/col-headers (:col-headers placed)
+     :agg/tokens [] :agg/segments segs :agg/col-headers (:col-headers placed)
      :agg/row-headers (:row-headers placed)
      :agg/radial-rings (:radial-rings placed) :agg/invariant-check inv}))

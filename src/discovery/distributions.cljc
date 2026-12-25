@@ -1,9 +1,9 @@
 (ns discovery.distributions
-  "Pure ClojureScript statistical distribution engine: deterministic sampling,
-   order statistics & Tukey summaries, Silverman KDE, density-normalized
-   histograms, 3D lane coordinates, and mathematical invariant checks.
-   Zero Three.js, React, Reagent, or DOM imports."
-  (:require [discovery.math :as m]))
+  "Pure cross-platform (.cljc) statistical distribution engine: deterministic
+   sampling, Tukey summaries, Silverman KDE, density histograms, 3D lanes,
+   and invariant checks. Zero Three.js, React, Reagent, or DOM imports."
+  (:require [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (def default-domain [0.0 100.0])
 (def x-span 6.4)
@@ -22,8 +22,8 @@
   (let [[s1 u1r] (next-rng seed)
         [s2 u2] (next-rng s1)
         u1 (max 1e-9 u1r)
-        r (js/Math.sqrt (* -2.0 (js/Math.log u1)))]
-    [s2 (* r (js/Math.cos (* m/two-pi u2)))]))
+        r (p/sqrt (* -2.0 (p/log u1)))]
+    [s2 (* r (p/cos (* m/two-pi u2)))]))
 
 (defn sample-normal
   "Draws n clamped normal values around mu with spread sd."
@@ -43,7 +43,7 @@
       out
       (let [[s1 u] (next-rng s)
             [s2 z] (gaussian s1)
-            expo (js/Math.pow (- (js/Math.log (max 1e-9 u))) shape)
+            expo (p/pow (- (p/log (max 1e-9 u))) shape)
             v (+ loc (* scale expo) (* 0.25 scale z))]
         (recur s2 (inc i) (conj out (m/clamp v dmin dmax)))))))
 
@@ -67,12 +67,12 @@
 
 (defn quantile
   "Hyndman-Fan type-7 linear quantile for pre-sorted non-empty vector."
-  [sorted-xs p]
+  [sorted-xs prob]
   (let [n (count sorted-xs)]
     (if (<= n 1)
       (double (or (first sorted-xs) 0.0))
-      (let [idx (* (m/clamp (double p) 0.0 1.0) (dec n))
-            lo (int (js/Math.floor idx))
+      (let [idx (* (m/clamp (double prob) 0.0 1.0) (dec n))
+            lo (int (p/floor idx))
             hi (min (dec n) (inc lo))]
         (m/lerp (nth sorted-xs lo) (nth sorted-xs hi) (- idx lo))))))
 
@@ -88,7 +88,7 @@
     (if (<= n 1)
       0.0
       (let [ss (reduce #(+ %1 (let [d (- %2 mu)] (* d d))) 0.0 xs)]
-        (js/Math.sqrt (/ ss (double (dec n))))))))
+        (p/sqrt (/ ss (double (dec n))))))))
 
 (defn skewness
   "Sample skewness (Fisher moment coefficient)."
@@ -96,13 +96,14 @@
   (let [n (count xs)]
     (if (or (< n 3) (<= sd 1e-9))
       0.0
-      (/ (reduce #(+ %1 (js/Math.pow (/ (- %2 mu) sd) 3)) 0.0 xs)
+      (/ (reduce #(+ %1 (p/pow (/ (- %2 mu) sd) 3)) 0.0 xs)
          (double n)))))
 
 (defn tukey-summary
   "Computes exact 5-number summary, IQR fences, moments, and outliers."
   [xs]
-  (let [s (vec (sort xs)) n (count s)]
+  (let [s (vec (sort xs))
+        n (count s)]
     (if (zero? n)
       {:stat/n 0 :stat/min 0.0 :stat/q1 0.0 :stat/median 0.0 :stat/q3 0.0
        :stat/max 0.0 :stat/iqr 0.0 :stat/mean 0.0 :stat/sd 0.0 :stat/skew 0.0
@@ -129,7 +130,7 @@
                      (pos? sd) sd
                      (pos? iqr-s) iqr-s
                      :else 0.0)
-        raw (* 0.9 spread (js/Math.pow (double n) -0.2))
+        raw (* 0.9 spread (p/pow (double n) -0.2))
         span (max 1e-6 (- (double dmax) (double dmin)))]
     (max (max 1e-3 (* 0.04 span)) raw)))
 
@@ -137,7 +138,7 @@
   [xs bw inv-norm x]
   (let [s (reduce (fn [acc xi]
                     (let [z (/ (- (double x) (double xi)) bw)]
-                      (+ acc (js/Math.exp (* -0.5 z z)))))
+                      (+ acc (p/exp (* -0.5 z z)))))
                   0.0 xs)]
     {:kde/x (double x) :kde/density (* inv-norm s)}))
 
@@ -145,13 +146,13 @@
   "Evaluates Gaussian KDE over n-grid uniform points in [dmin, dmax]."
   ([xs bw domain] (kde-curve xs bw domain 64))
   ([xs bw [dmin dmax] n-grid]
-   (let [m (max 8 (int n-grid))
+   (let [m-cnt (max 8 (int n-grid))
          n (max 1 (count xs))
-         inv (/ 1.0 (* (double n) bw (js/Math.sqrt m/two-pi)))
+         inv (/ 1.0 (* (double n) bw (p/sqrt m/two-pi)))
          span (max 1e-6 (- (double dmax) (double dmin)))]
      (mapv (fn [k]
-             (kde-at-x xs bw inv (+ dmin (* span (/ (double k) (dec m))))))
-           (range m)))))
+             (kde-at-x xs bw inv (+ dmin (* span (/ (double k) (dec m-cnt))))))
+           (range m-cnt)))))
 
 (defn trapezoid-area
   "Computes trapezoidal integral over a KDE curve."
@@ -167,7 +168,7 @@
 (defn- bin-counts
   [xs dmin bw k]
   (reduce (fn [arr x]
-            (let [idx (m/clamp (int (js/Math.floor (/ (- (double x) dmin) bw)))
+            (let [idx (m/clamp (int (p/floor (/ (- (double x) dmin) bw)))
                                0 (dec k))]
               (update arr idx inc)))
           (vec (repeat k 0))
@@ -182,7 +183,8 @@
         bw (/ span k)
         cnts (bin-counts xs dmin bw k)]
     (mapv (fn [i]
-            (let [x0 (+ dmin (* i bw)) c (nth cnts i)]
+            (let [x0 (+ dmin (* i bw))
+                  c (nth cnts i)]
               {:bin/index i :bin/x0 x0 :bin/x1 (+ x0 bw)
                :bin/cx (+ x0 (* 0.5 bw)) :bin/width bw
                :bin/count c :bin/density (/ (double c) (* (double n) bw))}))
@@ -277,7 +279,7 @@
                                           (map (fn [b] (* (:bin/density b)
                                                           (:bin/width b)))
                                                (:group/bins %)))]
-                            (<= (js/Math.abs (- a 1.0)) 1e-4))
+                            (<= (p/abs (- a 1.0)) 1e-4))
                          groups)
         kde-pos? (every? (fn [g] (every? #(>= (:kde/density %) 0.0)
                                          (:group/kde-points g)))

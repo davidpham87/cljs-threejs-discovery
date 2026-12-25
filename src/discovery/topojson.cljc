@@ -1,7 +1,8 @@
 (ns discovery.topojson
-  "Pure ClojureScript TopoJSON v1 decoder and spherical projection helpers.
+  "Pure cross-platform (.cljc) TopoJSON v1 decoder and spherical projections.
    Zero Three.js, React, Reagent, or DOM imports."
-  (:require [discovery.math :as m]))
+  (:require [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (def sample-topology
   "Compact valid TopoJSON topology for instant boot and Node unit testing."
@@ -25,11 +26,14 @@
 (defn decode-arc
   "Decodes a delta-encoded TopoJSON arc into [[lon lat] ...] degrees."
   [raw-arc [sx sy] [tx ty]]
-  (let [sx (double (or sx 1.0)) sy (double (or sy 1.0))
-        tx (double (or tx 0.0)) ty (double (or ty 0.0))]
+  (let [sx (double (or sx 1.0))
+        sy (double (or sy 1.0))
+        tx (double (or tx 0.0))
+        ty (double (or ty 0.0))]
     (loop [pts (seq raw-arc) ax 0.0 ay 0.0 out (transient [])]
       (if-let [[dx dy] (first pts)]
-        (let [nx (+ ax (double dx)) ny (+ ay (double dy))]
+        (let [nx (+ ax (double dx))
+              ny (+ ay (double dy))]
           (recur (next pts) nx ny
                  (conj! out [(+ (* nx sx) tx) (+ (* ny sy) ty)])))
         (persistent! out)))))
@@ -57,7 +61,7 @@
             (let [pts (resolve-arc-ref decoded-arcs idx)]
               (cond (empty? pts) acc
                     (empty? acc) (into acc pts)
-                    :else        (into acc (subvec pts 1)))))
+                    :else (into acc (subvec pts 1)))))
           [] arc-indices))
 
 (defn geometry->rings
@@ -83,9 +87,9 @@
   [prev lon]
   (loop [u (double lon)]
     (let [d (- u prev)]
-      (cond (> d 180.0)  (recur (- u 360.0))
+      (cond (> d 180.0) (recur (- u 360.0))
             (< d -180.0) (recur (+ u 360.0))
-            :else        u))))
+            :else u))))
 
 (defn unwrap-ring
   "Unwraps consecutive ring longitudes so adjacent steps span <= 180 deg."
@@ -115,23 +119,23 @@
     []
     (let [pts (unwrap-ring ring)
           span (- (double (first (peek pts))) (double (ffirst pts)))]
-      (if (> (js/Math.abs span) 180.0)
+      (if (> (p/abs span) 180.0)
         [(close-circumpolar pts)]
         (let [lons (map first pts)]
           (cond-> [pts]
             (< (apply min lons) -180.0) (conj (shift-ring pts 360.0))
-            (> (apply max lons) 180.0)  (conj (shift-ring pts -360.0))))))))
+            (> (apply max lons) 180.0) (conj (shift-ring pts -360.0))))))))
 
 (defn lon-lat->sphere-xyz
   "Maps [lon-deg lat-deg] at radius r to Three.js SphereGeometry XYZ."
   [lon-deg lat-deg r]
   (let [phi (m/deg->rad (+ (double lon-deg) 180.0))
         lat (m/deg->rad (double lat-deg))
-        clat (js/Math.cos lat)
+        clat (p/cos lat)
         rad (double r)]
-    [(- (* rad (js/Math.cos phi) clat))
-     (* rad (js/Math.sin lat))
-     (* rad (js/Math.sin phi) clat)]))
+    [(- (* rad (p/cos phi) clat))
+     (* rad (p/sin lat))
+     (* rad (p/sin phi) clat)]))
 
 (defn- append-arc-segments!
   [out arc radius]
@@ -139,7 +143,7 @@
     (if-let [[lon1 lat1 :as p1] (first pts)]
       (let [next-acc
             (if-let [[lon0 lat0] prev]
-              (if (> (js/Math.abs (- (double lon1) (double lon0))) 180.0)
+              (if (> (p/abs (- (double lon1) (double lon0))) 180.0)
                 acc
                 (let [[x0 y0 z0] (lon-lat->sphere-xyz lon0 lat0 radius)
                       [x1 y1 z1] (lon-lat->sphere-xyz lon1 lat1 radius)]

@@ -1,12 +1,12 @@
 (ns discovery.distributions-draw
-  "Pure ClojureScript random-draw sampling engine for Lesson 12:
-   deterministic Fisher-Yates observation shuffling, per-bin leaf-plot
-   stacking coordinates, incremental histogram filling, and invariants.
-   Zero Three.js, React, Reagent, or DOM imports."
+  "Pure cross-platform (.cljc) random-draw sampling engine for Lesson 12:
+   deterministic Fisher-Yates shuffling, leaf-plot stacking, incremental
+   histogram filling, and invariants. Zero Three.js, React, or DOM imports."
   (:require [discovery.distributions :as dist]
             [discovery.distributions-facet :as facet]
             [discovery.distributions-live :as live]
-            [discovery.math :as m]))
+            [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (def default-fall-dur 0.08)
 
@@ -18,7 +18,7 @@
       (if (<= i 0)
         v
         (let [[ns u] (dist/next-rng s)
-              j (min i (int (js/Math.floor (* u (inc i)))))
+              j (min i (int (p/floor (* u (inc i)))))
               vi (nth v i)
               vj (nth v j)]
           (recur (dec i) ns (-> v (assoc i vj) (assoc j vi))))))))
@@ -28,7 +28,7 @@
   [x [dmin dmax] k]
   (let [span (max 1e-6 (- (double dmax) (double dmin)))
         bw (/ span (double (max 1 k)))]
-    (m/clamp (int (js/Math.floor (/ (- (double x) (double dmin)) bw)))
+    (m/clamp (int (p/floor (/ (- (double x) (double dmin)) bw)))
              0 (dec (max 1 k)))))
 
 (defn unit-leaf-height
@@ -78,8 +78,10 @@
 (defn compile-group-draws
   "Compiles a group's samples into a randomly ordered vector of draw events."
   [grp domain global-max-d seed]
-  (let [xs (:group/samples grp) bins (:group/bins grp)
-        n (count xs) k (count bins)
+  (let [xs (:group/samples grp)
+        bins (:group/bins grp)
+        n (count xs)
+        k (count bins)
         bw (if-let [b (first bins)] (:bin/width b) 1.0)
         mh (get-in grp [:panel/bounds :panel/max-h] dist/max-h)
         uh (unit-leaf-height n bw mh global-max-d)
@@ -112,25 +114,25 @@
 (defn eval-obs-at
   "Evaluates one observation's state (:pending | :falling | :landed) and Y."
   [obs progress drop-y fall-dur]
-  (let [p (m/clamp (double (or progress 0.0)) 0.0 1.0)
+  (let [pt (m/clamp (double (or progress 0.0)) 0.0 1.0)
         fd (max 1e-4 (double (or fall-dur default-fall-dur)))
         t0 (:obs/arrive-t obs)
         t1 (+ t0 fd)
         ty (:obs/target-y obs)]
     (cond
-      (<= p t0) {:state :pending :y drop-y :alpha 0.0}
-      (< p t1) (let [u (ease-out-quad (/ (- p t0) fd))]
-                 {:state :falling :y (m/lerp drop-y ty u) :alpha u})
+      (<= pt t0) {:state :pending :y drop-y :alpha 0.0}
+      (< pt t1) (let [u (ease-out-quad (/ (- pt t0) fd))]
+                  {:state :falling :y (m/lerp drop-y ty u) :alpha u})
       :else {:state :landed :y ty :alpha 1.0})))
 
 (defn eval-group-bins-at
   "Computes incremental landed bin counts & bar heights at progress in [0..1]."
   [group-draws n-bins progress fall-dur]
-  (let [p (m/clamp (double (or progress 0.0)) 0.0 1.0)
+  (let [pt (m/clamp (double (or progress 0.0)) 0.0 1.0)
         fd (max 1e-4 (double (or fall-dur default-fall-dur)))
         uh (if-let [o (first group-draws)] (:obs/unit-h o) 0.02)
         cnts (reduce (fn [acc o]
-                       (if (>= p (+ (:obs/arrive-t o) fd))
+                       (if (>= pt (+ (:obs/arrive-t o) fd))
                          (update acc (:obs/bin-idx o) inc)
                          acc))
                      (vec (repeat n-bins 0))
@@ -163,7 +165,7 @@
     (every? (fn [b]
               (let [expected (* mh (/ (:bin/density b) (max 1e-6 global-max-d)))
                     actual (* (double (:bin/count b)) uh)]
-                (<= (js/Math.abs (- expected actual)) 1e-4)))
+                (<= (p/abs (- expected actual)) 1e-4)))
             bins)))
 
 (defn- group-monotonic?

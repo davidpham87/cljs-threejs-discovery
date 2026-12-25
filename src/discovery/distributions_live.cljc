@@ -1,11 +1,9 @@
 (ns discovery.distributions-live
-  "Pure ClojureScript online statistical engine for universal live animation:
-   coordinate-compressed Fenwick tree (BIT) for O(log N) exact ranks,
-   order statistics, Hyndman-Fan type-7 quantiles, and Tukey whiskers;
-   Pebay/Welford O(1) central moments (mean, Bessel SD, Fisher skewness);
-   local-support additive Gaussian KDE; and strict invariant checks.
-   Zero Three.js, React, Reagent, or DOM imports."
-  (:require [discovery.math :as m]))
+  "Pure cross-platform (.cljc) online statistical engine for live animation:
+   Fenwick tree (BIT) ranks, Hyndman-Fan type-7 quantiles, Tukey whiskers,
+   Pebay/Welford central moments, and local-support Gaussian KDE."
+  (:require [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (defn compile-rank-index
   "Assigns every sample index [0..n-1] a unique sorted rank [0..n-1]
@@ -48,8 +46,8 @@
         (recur (- i (bit-lsb i)) (+ acc (nth bit i)))))))
 
 (defn- highest-pow2 [n]
-  (loop [p 1]
-    (if (> (* 2 p) n) p (recur (* 2 p)))))
+  (loop [pw 1]
+    (if (> (* 2 pw) n) pw (recur (* 2 pw)))))
 
 (defn bit-select
   "Binary lifting on BIT returning smallest 0-based rank with prefix > k
@@ -68,13 +66,13 @@
 
 (defn bit-quantile
   "Exact Hyndman-Fan type-7 quantile over BIT in O(log N) time."
-  [bit sorted-vals n p]
+  [bit sorted-vals n prob]
   (cond
     (<= n 0) 0.0
     (= n 1) (double (nth sorted-vals (bit-select bit 0)))
     :else
-    (let [idx (* (m/clamp (double p) 0.0 1.0) (dec n))
-          lo (int (js/Math.floor idx))
+    (let [idx (* (m/clamp (double prob) 0.0 1.0) (dec n))
+          lo (int (p/floor idx))
           hi (min (dec n) (inc lo))
           vlo (nth sorted-vals (bit-select bit lo))
           vhi (if (= lo hi) vlo (nth sorted-vals (bit-select bit hi)))]
@@ -121,23 +119,23 @@
 (defn moments->stats
   "Converts Pebay central moments into exact mean, Bessel SD, Fisher skew."
   [{:m/keys [n mean m2 m3]}]
-  (let [sd (if (<= n 1) 0.0 (js/Math.sqrt (/ (max 0.0 m2) (double (dec n)))))
+  (let [sd (if (<= n 1) 0.0 (p/sqrt (/ (max 0.0 m2) (double (dec n)))))
         sk (if (or (< n 3) (<= sd 1e-9))
              0.0
-             (/ m3 (* (double n) (js/Math.pow sd 3))))]
+             (/ m3 (* (double n) (p/pow sd 3))))]
     {:stat/n n :stat/mean mean :stat/sd sd :stat/skew sk}))
 
 (defn- kde-grid-xs [[dmin dmax] n-grid]
-  (let [m (max 8 (int n-grid))
+  (let [m-cnt (max 8 (int n-grid))
         span (max 1e-6 (- (double dmax) (double dmin)))]
-    (mapv #(+ (double dmin) (* span (/ (double %) (dec m)))) (range m))))
+    (mapv #(+ (double dmin) (* span (/ (double %) (dec m-cnt)))) (range m-cnt))))
 
 (defn empty-live-state
   "Creates an empty online state tracker for a group's streaming observations."
   [sorted-vals domain bw n-bins n-grid]
   (let [n (count sorted-vals)
         bw-pos (max 1e-6 (double bw))
-        inv (/ 1.0 (* (double (max 1 n)) bw-pos (js/Math.sqrt m/two-pi)))]
+        inv (/ 1.0 (* (double (max 1 n)) bw-pos (p/sqrt m/two-pi)))]
     {:live/bit (bit-empty n)
      :live/sorted sorted-vals
      :live/moments empty-moments
@@ -156,11 +154,11 @@
         xi (double x)]
     (reduce-kv (fn [acc k xk]
                  (let [dx (- (double xk) xi)]
-                   (if (> (js/Math.abs dx) cutoff)
+                   (if (> (p/abs dx) cutoff)
                      acc
                      (let [z (* dx inv-bw)]
                        (assoc acc k (+ (nth acc k)
-                                       (js/Math.exp (* -0.5 z z))))))))
+                                       (p/exp (* -0.5 z z))))))))
                sums xs)))
 
 (defn push-observation
@@ -223,7 +221,7 @@
 (defn approx-eq?
   "Tolerance helper for floating-point parity assertions."
   [a b tol]
-  (<= (js/Math.abs (- (double a) (double b))) tol))
+  (<= (p/abs (- (double a) (double b))) tol))
 
 (defn summaries-match?
   "Checks exact parity between live BIT/Pebay summary and dist/tukey-summary."

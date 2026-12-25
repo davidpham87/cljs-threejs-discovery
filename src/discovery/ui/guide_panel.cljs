@@ -93,7 +93,8 @@
   (when-let [data-fn (:lesson/data-fn lesson)]
     (try
       (let [spec (data-fn params)]
-        (or (:tower/invariant-check spec)
+        (or (:ir/invariant-check spec)
+            (:tower/invariant-check spec)
             (:flex/invariant-check spec)
             (:globe/invariant-check spec)
             (:viz/invariant-check spec)

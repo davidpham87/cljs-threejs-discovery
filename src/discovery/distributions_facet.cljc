@@ -1,8 +1,9 @@
 (ns discovery.distributions-facet
-  "Pure ClojureScript 3D small-multiple faceting and continuous epoch
+  "Pure cross-platform (.cljc) 3D small-multiple faceting and continuous epoch
    transition compiler over statistical distributions. Zero host imports."
   (:require [discovery.distributions :as dist]
-            [discovery.math :as m]))
+            [discovery.math :as m]
+            [discovery.platform :as p]))
 
 (defn facet-panels
   "Returns strictly non-overlapping 3D panel bounds for :none, :cols, or :grid."
@@ -75,9 +76,9 @@
 (defn facet-configs-for-dataset
   "Returns ordered facet metadata + regime shift configs for dataset and mode."
   [dataset-id facet-mode]
-  (let [m (if (#{:cols :grid} facet-mode) facet-mode :none)
+  (let [fm (if (#{:cols :grid} facet-mode) facet-mode :none)
         d (if (contains? facet-catalog dataset-id) dataset-id :api-latency)]
-    (get-in facet-catalog [d m])))
+    (get-in facet-catalog [d fm])))
 
 (defn shift-samples
   "Deterministically transforms group samples for a (facet, epoch, group-idx)
@@ -174,9 +175,9 @@
   [groups panels cfgs domain opts]
   (let [n-grp (count groups)]
     (vec
-     (for [[fi p cf] (map vector (range) panels cfgs)
+     (for [[fi pt cf] (map vector (range) panels cfgs)
            [gi g] (map-indexed vector groups)]
-       (analyze-facet-group g (assoc cf :panel p) fi gi n-grp domain opts)))))
+       (analyze-facet-group g (assoc cf :panel pt) fi gi n-grp domain opts)))))
 
 (defn- raw-peak-density
   [entries]
@@ -211,11 +212,11 @@
 
 (defn- lerp-kde-and-bins
   [ga gb a]
-  (let [kdes (mapv (fn [p q]
-                     (assoc p
-                            :kde/density (m/lerp (:kde/density p)
+  (let [kdes (mapv (fn [pt q]
+                     (assoc pt
+                            :kde/density (m/lerp (:kde/density pt)
                                                  (:kde/density q) a)
-                            :kde/wy (m/lerp (:kde/wy p) (:kde/wy q) a)))
+                            :kde/wy (m/lerp (:kde/wy pt) (:kde/wy q) a)))
                    (:group/kde-points ga) (:group/kde-points gb))
         bins (mapv (fn [x y]
                      (assoc x
@@ -232,7 +233,8 @@
   [ga gb a]
   (let [alpha (m/clamp (double a) 0.0 1.0)
         {:keys [kdes bins]} (lerp-kde-and-bins ga gb alpha)
-        sa (:group/summary ga) sb (:group/summary gb)]
+        sa (:group/summary ga)
+        sb (:group/summary gb)]
     (assoc ga
            :group/summary (lerp-summary sa sb alpha)
            :group/bandwidth (m/lerp (:group/bandwidth ga)
@@ -267,9 +269,10 @@
     true
     (every? true?
             (for [i (range (count panels)) j (range (inc i) (count panels))
-                  :let [a (nth panels i) b (nth panels j)
-                        dx (js/Math.abs (- (:panel/cx a) (:panel/cx b)))
-                        dz (js/Math.abs (- (:panel/cz a) (:panel/cz b)))
+                  :let [a (nth panels i)
+                        b (nth panels j)
+                        dx (p/abs (- (:panel/cx a) (:panel/cx b)))
+                        dz (p/abs (- (:panel/cz a) (:panel/cz b)))
                         sx (* 0.5 (+ (:panel/x-span a) (:panel/x-span b)))
                         sz (* 0.5 (+ (:panel/z-span a) (:panel/z-span b)))]]
               (or (>= dx (+ sx 0.25)) (>= dz (+ sz 0.25)))))))
@@ -298,7 +301,7 @@
   (let [cnt-ok? (every? #(let [n (:stat/n (:group/summary %))
                                s (reduce + 0.0 (map :bin/count
                                                     (:group/bins %)))]
-                           (<= (js/Math.abs (- s n)) 1e-3))
+                           (<= (p/abs (- s n)) 1e-3))
                         entries)
         base (dist/check-invariants kf-entries (:plot-type opts)
                                     (:layout-mode opts))]
@@ -319,7 +322,8 @@
         r2 (raw-entries-at-epoch groups panels cfgs dom (assoc opts :epoch 1.0))
         max-d (max (raw-peak-density r0) (raw-peak-density r1)
                    (raw-peak-density r2))
-        n-grp (count groups) lay (:layout-mode opts)]
+        n-grp (count groups)
+        lay (:layout-mode opts)]
     [max-d [(project-frame r0 dom lay n-grp max-d)
             (project-frame r1 dom lay n-grp max-d)
             (project-frame r2 dom lay n-grp max-d)]]))

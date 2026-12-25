@@ -5,44 +5,93 @@
             ["react" :as react]
             [applied-science.js-interop :as j]
             [discovery.r3f :as r3f]
+            [discovery.stage-contract :as sc]
             [discovery.ui.fullscreen-overlay :as fs-overlay]
             [reagent.core :as r]))
 
+(def resolve-backend sc/resolve-backend)
+(def backend-ids sc/backend-ids)
+(def fit-ortho-bounds sc/fit-ortho-bounds)
+
 (defn- apply-fov!
   [^js cam fov]
-  (when (and cam (number? fov))
+  (when (and cam (number? fov) (not (j/get cam :isOrthographicCamera)))
     (j/assoc! cam :fov fov)
     (.updateProjectionMatrix ^js cam)))
 
+(defn- reset-ortho-camera!
+  [^js cam bounds size padding controls-ref]
+  (when cam
+    (let [vp {:width (or (j/get size :width) 800)
+              :height (or (j/get size :height) 500)}
+          {:keys [center zoom]} (sc/fit-ortho-bounds bounds vp padding)
+          [cx cy] center]
+      (r3f/set-position! cam cx cy 10.0)
+      (j/assoc! cam :zoom zoom)
+      (.updateProjectionMatrix cam)
+      (when-let [^js controls (when controls-ref (j/get controls-ref :current))]
+        (when-let [^js ctrl-target (j/get controls :target)]
+          (.set ctrl-target cx cy 0.0))
+        (.update controls)))))
+
 (defn- reset-camera-and-controls!
   [cam camera target fov-override controls-ref]
-  (when cam
-    (let [[px py pz] (:position camera)]
-      (r3f/set-position! cam px py pz)
-      (apply-fov! cam (or fov-override (:fov camera)))))
+  (when (and cam camera)
+    (when-let [[px py pz] (:position camera)]
+      (r3f/set-position! cam px py pz))
+    (apply-fov! cam (or fov-override (:fov camera))))
   (when-let [^js controls (when controls-ref (j/get controls-ref :current))]
-    (let [[tx ty tz] target]
+    (when-let [[tx ty tz] target]
       (when-let [^js ctrl-target (j/get controls :target)]
-        (.set ctrl-target tx ty tz))
-      (.update controls))))
+        (.set ctrl-target tx ty tz)))
+    (.update controls)))
+
+(defn- sync-camera-now!
+  [ortho? cam bounds size pad camera target fov-override controls-ref]
+  (if ortho?
+    (reset-ortho-camera! cam bounds size pad controls-ref)
+    (reset-camera-and-controls! cam camera target fov-override controls-ref)))
+
+(defn- use-ortho-resize-sync!
+  [ortho? cam bounds size pad controls-ref]
+  (let [{:keys [min-x max-x min-y max-y]} bounds
+        sw (j/get size :width)
+        sh (j/get size :height)]
+    (react/useEffect
+     (fn []
+       (when (and ortho? cam)
+         (reset-ortho-camera! cam bounds size pad controls-ref))
+       js/undefined)
+     #js [ortho? cam sw sh min-x max-x min-y max-y pad])))
+
+(defn- use-fov-sync!
+  [cam ortho? fov-override]
+  (react/useEffect
+   (fn []
+     (when (and cam (not ortho?) (number? fov-override))
+       (apply-fov! cam fov-override))
+     js/undefined)
+   #js [fov-override ortho? cam]))
 
 (defn- camera-sync
-  "Syncs the persistent Three.js camera, FOV, and OrbitControls target."
-  [{:keys [lesson-id camera target controls-ref
+  "Syncs the persistent Three.js camera (ortho 2D or persp 3D) and controls."
+  [{:keys [lesson-id backend camera target bounds ortho-padding controls-ref
            view-reset-token fov-override]}]
-  (let [cam (r3f-lib/useThree (fn [^js s] (j/get s :camera)))]
+  (let [cam (r3f-lib/useThree (fn [^js s] (j/get s :camera)))
+        size (r3f-lib/useThree (fn [^js s] (j/get s :size)))
+        ortho? (= backend :r3f-2d)
+        pad (or ortho-padding 32.0)
+        {:keys [min-x max-x min-y max-y]} bounds
+        [px py pz] (:position camera)
+        [tx ty tz] target]
     (react/useEffect
-     (fn []
-       (reset-camera-and-controls!
-        cam camera target fov-override controls-ref)
-       js/undefined)
-     #js [lesson-id view-reset-token cam])
-    (react/useEffect
-     (fn []
-       (when (and cam (number? fov-override))
-         (apply-fov! cam fov-override))
-       js/undefined)
-     #js [fov-override cam])
+     #(do (sync-camera-now! ortho? cam bounds size pad camera target
+                            fov-override controls-ref)
+          js/undefined)
+     #js [lesson-id backend view-reset-token cam px py pz (:fov camera)
+          tx ty tz min-x max-x min-y max-y pad])
+    (use-ortho-resize-sync! ortho? cam bounds size pad controls-ref)
+    (use-fov-sync! cam ortho? fov-override)
     nil))
 
 (def ^:private webgl-fallback-msg
@@ -50,29 +99,58 @@
        "and EDN Inspector tabs to study the lesson math and data specs."))
 
 (defn- canvas-props
-  [cosmos?]
-  {:shadows true
-   :frameloop (if cosmos? "never" "always")
-   :dpr [1 2]
-   :camera {:position [3.4 2.6 4.2] :fov 45 :near 0.1 :far 100}
-   :fallback (r/as-element [:p.stage-figcaption webgl-fallback-msg])})
+  [backend]
+  (let [ortho? (= backend :r3f-2d)
+        cosmos? (= backend :cosmos-gl)]
+    {:shadows (not ortho?)
+     :orthographic ortho?
+     :frameloop (if cosmos? "never" "always")
+     :dpr [1 2]
+     :camera (if ortho?
+               {:position [0.5 0.5 10] :zoom 400 :near 0.1 :far 100}
+               {:position [3.4 2.6 4.2] :fov 45 :near 0.1 :far 100})
+     :fallback (r/as-element [:p.stage-figcaption webgl-fallback-msg])}))
+
+(def ^:private unit-ortho-bounds
+  {:min-x 0.0 :max-x 1.0 :min-y 0.0 :max-y 1.0})
+
+(def ^:private ortho-mouse-buttons
+  ;; Three.js MOUSE enum: LEFT=0 (ROTATE), MIDDLE=1 (DOLLY), RIGHT=2 (PAN)
+  #js {:LEFT 2 :MIDDLE 1 :RIGHT 2})
+
+(defn- orbit-control-props
+  [controls-ref ortho?]
+  (cond-> {:ref controls-ref :makeDefault true
+           :enableRotate (not ortho?) :enablePan true
+           :enableZoom true :enableDamping true
+           :dampingFactor 0.08}
+    ortho? (assoc :mouseButtons ortho-mouse-buttons)))
+
+(defn- camera-sync-props
+  [lesson backend bounds controls-ref view-reset-token params]
+  {:lesson-id (:lesson/id lesson) :backend backend
+   :camera (:lesson/camera lesson) :target (:lesson/target lesson)
+   :bounds bounds :ortho-padding (:lesson/ortho-padding lesson)
+   :controls-ref controls-ref :view-reset-token view-reset-token
+   :fov-override (:stage/fov params)})
 
 (defn- canvas-stage
-  [{:keys [lesson params paused? view-reset-token cosmos?]}]
+  [{:keys [lesson params paused? view-reset-token backend]}]
   (let [controls-ref (react/useRef nil)
-        lesson-id (:lesson/id lesson)
-        scene-comp (:lesson/scene lesson)]
-    [r3f/canvas (canvas-props cosmos?)
-     [:color {:attach "background" :args [(:lesson/background lesson)]}]
-     [:f> camera-sync
-      {:lesson-id lesson-id :camera (:lesson/camera lesson)
-       :target (:lesson/target lesson) :controls-ref controls-ref
-       :view-reset-token view-reset-token :fov-override (:stage/fov params)}]
-     [r3f/orbit-controls {:ref controls-ref :makeDefault true
-                          :enableDamping true :dampingFactor 0.08}]
-     (when (not cosmos?)
-       ^{:key lesson-id}
-       [scene-comp {:params params :paused? paused?}])]))
+        lid (:lesson/id lesson)
+        scene-comp (:lesson/scene lesson)
+        ortho? (= backend :r3f-2d)
+        bounds (or (:lesson/ortho-bounds lesson) unit-ortho-bounds)
+        bg (or (:lesson/background lesson) "#050814")]
+    ^{:key (if ortho? :ortho :persp)}
+    [r3f/canvas (canvas-props backend)
+     [:color {:attach "background" :args [bg]}]
+     [:f> camera-sync (camera-sync-props lesson backend bounds controls-ref
+                                         view-reset-token params)]
+     [r3f/orbit-controls (orbit-control-props controls-ref ortho?)]
+     (when (and scene-comp (contains? #{:r3f-2d :r3f-3d} backend))
+       ^{:key lid}
+       [scene-comp {:params params :paused? paused? :backend backend}])]))
 
 (defn- stage-badge-text
   [lesson paused? active-solution]
@@ -138,24 +216,58 @@
      #js [stage-mode])
     (use-fullscreen-listeners! mode-ref on-set-stage-mode)))
 
-(defn- stage-hosts
-  [cosmos? {:keys [lesson params paused? view-reset-token] :as props}]
+(defn- svg-host
+  [{:keys [lesson params paused? view-reset-token]}]
+  (let [scene-comp (:lesson/scene lesson)
+        lid (:lesson/id lesson)]
+    [:<>
+     (when scene-comp
+       ^{:key lid}
+       [:div.stage-svg-host
+        [scene-comp {:params params :paused? paused?
+                     :view-reset-token view-reset-token
+                     :backend :svg}]])
+     nil]))
+
+(defn- r3f-host
+  [backend props]
+  [:<>
+   [:div.stage-r3f-host
+    {:style {:display "block"}}
+    [:f> canvas-stage (assoc props :backend backend)]]
+   nil])
+
+(defn- cosmos-host
+  [{:keys [lesson params paused? view-reset-token] :as props}]
   (let [scene-comp (:lesson/scene lesson)
         lid (:lesson/id lesson)]
     [:<>
      [:div.stage-r3f-host
-      {:style {:display (if cosmos? "none" "block")}}
-      [:f> canvas-stage (assoc props :cosmos? cosmos?)]]
-     (when cosmos?
+      {:style {:display "none"}}
+      [:f> canvas-stage (assoc props :backend :cosmos-gl)]]
+     (when scene-comp
        ^{:key lid}
        [:div.stage-cosmos-host
         [scene-comp {:params params :paused? paused?
-                     :view-reset-token view-reset-token}]])]))
+                     :view-reset-token view-reset-token
+                     :backend :cosmos-gl}]])]))
+
+(def stage-backends
+  "Data-driven map from backend id to stage host render function."
+  {:svg svg-host
+   :r3f-2d (fn [props] (r3f-host :r3f-2d props))
+   :r3f-3d (fn [props] (r3f-host :r3f-3d props))
+   :cosmos-gl cosmos-host})
+
+(defn- stage-hosts
+  [backend props]
+  (let [host-fn (get stage-backends backend (:r3f-3d stage-backends))]
+    (host-fn props)))
 
 (defn- stage-inner
   [{:keys [lesson paused? active-solution stage-mode on-set-stage-mode]
     :as props}]
-  (let [cosmos? (= :cosmos-gl (:lesson/stage-engine lesson))
+  (let [backend (sc/resolve-backend lesson)
         wrap-ref (react/useRef nil)
         mode (or stage-mode :normal)]
     (use-fullscreen-bridge! wrap-ref mode on-set-stage-mode)
@@ -164,12 +276,13 @@
       {:ref wrap-ref
        :class (when (not= mode :normal) "is-fullscreen")}
       [:span.stage-badge (stage-badge-text lesson paused? active-solution)]
-      [stage-hosts cosmos? props]
+      [stage-hosts backend props]
       [fs-overlay/fullscreen-overlay props]]
      [:figcaption.stage-figcaption
       (:lesson/aria-description lesson)]]))
 
 (defn stage
-  "Renders the WebGL stage figure (persistent R3F or DOM WebGL2 host)."
+  "Renders the stage figure via the resolved backend
+   (:svg :r3f-2d :r3f-3d :cosmos-gl)."
   [props]
   [:f> stage-inner props])
