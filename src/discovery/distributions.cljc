@@ -102,7 +102,7 @@
 (defn tukey-summary
   "Computes exact 5-number summary, IQR fences, moments, and outliers."
   [xs]
-  (let [s (vec (sort xs))
+  (let [s (vec (sort (filter p/finite? xs)))
         n (count s)]
     (if (zero? n)
       {:stat/n 0 :stat/min 0.0 :stat/q1 0.0 :stat/median 0.0 :stat/q3 0.0
@@ -112,13 +112,13 @@
       (let [q1 (quantile s 0.25) med (quantile s 0.5) q3 (quantile s 0.75)
             iqr (- q3 q1) lf (- q1 (* 1.5 iqr)) uf (+ q3 (* 1.5 iqr))
             inf (let [v (filterv #(<= lf % uf) s)] (if (seq v) v [med]))
-            wlo (first inf) whi (peek inf) mu (mean s) sd (std-dev s mu)]
+            wlo (min q1 (first inf)) whi (max q3 (peek inf))
+            mu (mean s) sd (std-dev s mu)]
         {:stat/n n :stat/min (first s) :stat/whisker-low wlo
          :stat/q1 q1 :stat/median med :stat/q3 q3 :stat/whisker-high whi
          :stat/max (peek s) :stat/iqr iqr :stat/mean mu :stat/sd sd
-         :stat/skew (skewness s mu sd) :stat/lower-fence lf
-         :stat/upper-fence uf
-         :stat/outliers (filterv #(or (< % wlo) (> % whi)) s)}))))
+         :stat/skew (skewness s mu sd) :stat/lower-fence lf :stat/upper-fence uf
+         :stat/outliers (filterv #(or (< % lf) (> % uf)) s)}))))
 
 (defn silverman-bandwidth
   "Silverman's rule-of-thumb Gaussian KDE bandwidth with positive floor."

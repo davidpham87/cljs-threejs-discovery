@@ -2,6 +2,7 @@
   "Application entrypoint assembling the single Reagent state atom, URL hash &
    reduced-motion integration, accessible landmarks, and studio shell."
   (:require ["react" :as react]
+            [discovery.blocks.viewer :as blocks-viewer]
             [discovery.catalog :as catalog]
             [discovery.lessons.solutions :as solutions]
             [discovery.state :as state]
@@ -54,15 +55,17 @@
     (sync-url-hash! lesson-id)))
 
 (defn- use-lesson-title!
-  [lesson]
+  [mode lesson]
   (react/useEffect
    (fn []
      (when (exists? js/document)
        (set! (.-title js/document)
-             (str (:lesson/number lesson) ". " (:lesson/title lesson)
-                  " — CLJS × Three.js Discovery")))
+             (if (= mode :ir-blocks)
+               "IR Blocks — CLJS × Three.js Discovery"
+               (str (:lesson/number lesson) ". " (:lesson/title lesson)
+                    " — CLJS × Three.js Discovery"))))
      js/undefined)
-   #js [(:lesson/id lesson)]))
+   #js [mode (:lesson/id lesson)]))
 
 (defn- skip-link
   []
@@ -78,28 +81,44 @@
   [attrs label]
   [:button.action-btn (merge {:type "button"} attrs) label])
 
+(defn- mode-toggle-btns
+  [mode]
+  [:div.mode-toggle {:role "group" :aria-label "Studio view"}
+   [hdr-btn {:aria-pressed (= mode :lessons)
+             :on-click #(swap! !db assoc :app/mode :lessons)}
+    "Lessons"]
+   [hdr-btn {:aria-pressed (= mode :ir-blocks)
+             :on-click #(swap! !db assoc :app/mode :ir-blocks)}
+    "IR Blocks"]])
+
 (defn- header-actions
-  [lesson paused?]
+  [lesson paused? mode]
   [:div.header-actions
-   [hdr-btn {:aria-pressed paused?
-             :on-click #(swap! !db state/toggle-paused)}
-    "Pause animation"]
-   [hdr-btn {:on-click #(swap! !db update :app/view-reset-token (fnil inc 0))}
-    "Reset View"]
-   [hdr-btn {:on-click #(swap! !db state/reset-lesson-params
-                               (:lesson/defaults lesson))}
-    "Reset Params"]
-   [hdr-btn {:aria-label "Enter fullscreen stage"
-             :on-click #(swap! !db state/set-stage-mode :fullscreen)}
-    "Fullscreen"]])
+   [mode-toggle-btns mode]
+   (when (= mode :lessons)
+     [:<>
+      [hdr-btn {:aria-pressed paused?
+                :on-click #(swap! !db state/toggle-paused)}
+       "Pause animation"]
+      [hdr-btn {:on-click
+                #(swap! !db update :app/view-reset-token (fnil inc 0))}
+       "Reset View"]
+      [hdr-btn {:on-click #(swap! !db state/reset-lesson-params
+                                  (:lesson/defaults lesson))}
+       "Reset Params"]
+      [hdr-btn {:aria-label "Enter fullscreen stage"
+                :on-click #(swap! !db state/set-stage-mode :fullscreen)}
+       "Fullscreen"]])])
 
 (defn- studio-header
-  [lesson paused?]
+  [lesson paused? mode]
   [:header.studio-header
    [:div.studio-brand
     [:h1 "CLJS × Three.js Discovery Studio"]
-    [:span (str (:lesson/number lesson) ". " (:lesson/title lesson))]]
-   [header-actions lesson paused?]])
+    [:span (if (= mode :ir-blocks)
+             "Wave 1 Canonical Plot IR Blocks"
+             (str (:lesson/number lesson) ". " (:lesson/title lesson)))]]
+   [header-actions lesson paused? mode]])
 
 (defn- stage-callbacks
   [lesson]
@@ -157,26 +176,36 @@
      (fn [] (set-bg-inert! false)))
    #js [expanded?]))
 
+(defn- lessons-shell
+  [s lesson params paused? sol]
+  [:<>
+   [sidebar/sidebar {:lessons catalog/lessons
+                     :active-lesson-id (:lesson/id lesson)
+                     :on-select-lesson select-lesson!}]
+   [:main#lesson-stage.studio-stage {:tab-index -1}
+    [stage/stage (stage-props s lesson params paused? sol)]]
+   [guide-panel/guide-panel (guide-panel-props s lesson params sol)]])
+
 (defn- studio-app-view
   []
   (let [s @!db
+        mode (:app/mode s :lessons)
         lesson (get catalog/by-id (:app/lesson-id s) (first catalog/lessons))
         lid (:lesson/id lesson)
         sol-id (state/active-solution-id s lid)
         sol (when sol-id (get solutions/by-id sol-id))
         params (state/effective-lesson-params s lid)
         paused? (boolean (:app/paused? s))]
-    (use-lesson-title! lesson)
+    (use-lesson-title! mode lesson)
     (use-fullscreen-inert! (state/stage-expanded? s))
     [:div.studio-shell
      [skip-link]
-     [studio-header lesson paused?]
-     [sidebar/sidebar {:lessons catalog/lessons
-                       :active-lesson-id lid
-                       :on-select-lesson select-lesson!}]
-     [:main#lesson-stage.studio-stage {:tab-index -1}
-      [stage/stage (stage-props s lesson params paused? sol)]]
-     [guide-panel/guide-panel (guide-panel-props s lesson params sol)]]))
+     [studio-header lesson paused? mode]
+     (if (= mode :ir-blocks)
+       [blocks-viewer/viewer-shell
+        {:stage-mode (:app/stage-mode s :normal)
+         :on-set-stage-mode #(swap! !db state/set-stage-mode %)}]
+       [lessons-shell s lesson params paused? sol])]))
 
 (defn studio-app
   []

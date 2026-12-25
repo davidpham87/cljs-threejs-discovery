@@ -182,7 +182,7 @@ Every feature from `docs/DESIGN-D3BLOCKS-CLJC-IR.md` is assigned a milestone (no
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
 | M0 | Wave 0 — `.cljc` Foundation | `npm ci`, `platform`, `color`, `scales`, `ir`, `render/svg`, `stage_contract`, migrate 12 pure modules + split `aggregation`, `ui/stage.cljs` backend map + 2D Ortho, `guide_panel.cljs` `:ir/invariant-check` | none | DONE (81 tests / 34,504 assertions / 0 warnings; JVM 20/20 load; Simplicity 91–93/100; Auditor CLEAN — commit pending Wave 1 Step 0) |
-| M1 | Wave 1 — Fast Wins | `kde2d`, `r3f_ir` base, `blocks/catalog`, `viewer`, `violin`, `scatter`, `heatmap`, `matrix`, `particles`, `imageslider` | M0 | PLANNED |
+| M1 | Wave 1 — Fast Wins | `kde2d`, `r3f_ir` base, `blocks/catalog`, `viewer`, `violin`, `scatter`, `heatmap`, `matrix`, `particles`, `imageslider` | M0 | DONE (6 blocks: violin, scatter, heatmap, matrix, particles, imageslider; 102 tests / 35,392 asserts / 0 warnings; Simplicity 94/100; Auditor CLEAN) |
 | M2 | Wave 2 — Flows, Curves & Maps | `webgl_geom` (thick polylines, ribbons, polygons), `sankey`, `chord`, `geo_mercator`, `timeseries`, `maps` | M1 | PLANNED |
 | M3 | Wave 3 — Hierarchies & Time | `tree`, `treemap`, `circlepack`, `movingbubbles` layouts + blocks + SDF circle shader + timeline scrubber | M2 | PLANNED |
 | M4 | Wave 4 — Networks | `graph_metrics` (BFS, components, degree, closeness, betweenness, PageRank, HITS, convex hull, supernodes), `cosmos_ir`, `d3graph`, `elasticgraph`, `radialgraph` | M3 | PLANNED |

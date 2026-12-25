@@ -276,10 +276,10 @@ Keep each check verified before moving to the next wave.
 - [x] Gate: JVM/Babashka AND Node tests pass on pure `.cljc` namespaces.
 
 ### Wave 1 — Fast Wins (`violin`, `scatter`, `heatmap`, `matrix`, `particles`, `imageslider`)
-- [ ] Convert `violin` & `scatter` using existing Lessons 12–13 logic.
-- [ ] Build shared matrix renderer for `heatmap` and `matrix`.
-- [ ] Build `particles` (GPU `Points` spring morph) and `imageslider`.
-- [ ] Gate: each block renders in **2D SVG** and **2D/3D WebGL** from one IR.
+- [x] Convert `violin` & `scatter` using existing Lessons 12–13 logic.
+- [x] Build shared matrix renderer for `heatmap` and `matrix`.
+- [x] Build `particles` (GPU `Points` spring morph) and `imageslider`.
+- [x] Gate: each block renders in **2D SVG** and **2D/3D WebGL** from one IR.
 
 ### Wave 2 — Flows, Curves & Maps (`timeseries`, `chord`, `sankey`, `maps`)
 - [ ] Add thick instanced polylines and Bézier ribbon strip `BufferGeometry`.

@@ -191,8 +191,10 @@
         cnt-below (bit-sum bit (dec (lower-bound sv lf)))
         cnt-up (bit-sum bit (dec (upper-bound sv uf)))
         in-cnt (- cnt-up cnt-below)
-        wlo (if (pos? in-cnt) (nth sv (bit-select bit cnt-below)) med)
-        whi (if (pos? in-cnt) (nth sv (bit-select bit (dec cnt-up))) med)]
+        wlo (min q1 (if (pos? in-cnt)
+                      (nth sv (bit-select bit cnt-below)) med))
+        whi (max q3 (if (pos? in-cnt)
+                      (nth sv (bit-select bit (dec cnt-up))) med))]
     {:stat/iqr iqr :stat/lower-fence lf :stat/upper-fence uf
      :stat/whisker-low wlo :stat/whisker-high whi
      :stat/outliers (extract-outliers bit sv cnt-below cnt-up n)}))

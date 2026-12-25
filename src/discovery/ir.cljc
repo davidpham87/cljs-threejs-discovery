@@ -33,15 +33,23 @@
      meta (assoc :ir/meta meta))))
 
 (defn flatten-marks
-  "Recursively flattens :mark/children into a pre-order vector of all marks."
+  "Iteratively flattens :mark/children into a pre-order vector of all marks."
   [marks]
-  (reduce (fn [acc m]
-            (let [acc* (conj acc m)]
-              (if-let [children (seq (:mark/children m))]
-                (into acc* (flatten-marks children))
-                acc*)))
-          []
-          marks))
+  (if-not (sequential? marks)
+    []
+    (loop [stack (vec (reverse marks))
+           acc []]
+      (if (empty? stack)
+        acc
+        (let [m (peek stack)
+              rest-s (pop stack)]
+          (if-not (map? m)
+            (recur rest-s acc)
+            (let [ch (:mark/children m)
+                  next-s (if (and (sequential? ch) (seq ch))
+                           (into rest-s (reverse ch))
+                           rest-s)]
+              (recur next-s (conj acc m)))))))))
 
 (defn canonical-id
   "Normalizes a mark or IR id to a canonical string, preserving namespace."
@@ -169,10 +177,24 @@
 
 (defn- ribbon-raw-values
   [rib]
-  (when (map? rib)
+  (cond
+    (nil? rib) nil
+    (not (map? rib)) [nil]
+    :else
     (concat (when (contains? rib :source) (point-raw-values (:source rib)))
             (when (contains? rib :target) (point-raw-values (:target rib)))
             (when (contains? rib :width) [(:width rib)]))))
+
+(defn- ticks-raw-values
+  [ticks]
+  (cond
+    (nil? ticks) nil
+    (not (sequential? ticks)) [nil]
+    :else (map (fn [tk]
+                 (if (map? tk)
+                   (if (contains? tk :tick/coord) (:tick/coord tk) 0.0)
+                   nil))
+               ticks)))
 
 (defn- mark-numeric-coords
   [m]
@@ -184,7 +206,12 @@
         scalars (filter some? (map #(get m %) keys-list))
         pts (concat (points-raw-values (:mark/points m))
                     (points-raw-values (:mark/curve m))
-                    (ribbon-raw-values (:mark/ribbon m)))]
+                    (ribbon-raw-values (:mark/ribbon m))
+                    (when (contains? m :mark/from)
+                      (point-raw-values (:mark/from m)))
+                    (when (contains? m :mark/to)
+                      (point-raw-values (:mark/to m)))
+                    (ticks-raw-values (:mark/ticks m)))]
     (concat scalars pts)))
 
 (defn- mark-in-unit-bounds?
@@ -219,6 +246,30 @@
   (let [d (:ir/depth ir)]
     (or (nil? d) (and (p/finite? d) (>= (double d) 0.0)))))
 
+(defn- mark-seq-fields-ok?
+  [m]
+  (every? (fn [k]
+            (let [v (get m k)]
+              (or (nil? v) (sequential? v))))
+          [:mark/children :mark/points :mark/curve :mark/ticks]))
+
+(defn- structure-valid?
+  [ir]
+  (let [root (:ir/marks ir)]
+    (cond
+      (nil? root) true
+      (not (sequential? root)) false
+      :else
+      (loop [stack (vec root)]
+        (if (empty? stack)
+          true
+          (let [m (peek stack)
+                rest-s (pop stack)]
+            (if-not (and (map? m) (mark-seq-fields-ok? m))
+              false
+              (let [ch (:mark/children m)]
+                (recur (if (seq ch) (into rest-s ch) rest-s))))))))))
+
 (defn- collect-ir-errors
   [flags ir]
   (cond-> []
@@ -228,6 +279,7 @@
     (not (and (p/finite? (:ir/height ir)) (pos? (double (:ir/height ir 0)))))
     (conj ":ir/height must be positive and finite")
     (not (valid-optional-depth? ir)) (conj ":ir/depth must be >= 0 and finite")
+    (not (:valid-structure? flags)) (conj "Malformed marks collection or entry")
     (not (:known-kinds? flags)) (conj "Unknown :mark/kind value present")
     (not (:unique-ids? flags)) (conj "Duplicate or missing :mark/id present")
     (not (:finite-coords? flags)) (conj "Non-finite coordinate or attribute")
@@ -235,20 +287,25 @@
     (not (:non-negative-sizes? flags)) (conj "Invalid mark size or opacity")
     (not (:required-pos? flags)) (conj "Missing :mark/x or :mark/y")))
 
+(defn- ir-validation-flags
+  [ir all-marks]
+  (let [cids (mapv #(canonical-id (:mark/id %)) all-marks)]
+    {:valid-structure? (if (map? ir) (structure-valid? ir) false)
+     :finite-coords? (every? #(every? p/finite? (mark-numeric-coords %))
+                             all-marks)
+     :in-unit-bounds? (every? #(mark-in-unit-bounds? % 1e-6) all-marks)
+     :non-negative-sizes? (every? mark-sizes-non-neg? all-marks)
+     :unique-ids? (and (every? some? cids)
+                       (= (count cids) (count (distinct cids))))
+     :known-kinds? (every? #(contains? valid-mark-kinds (:mark/kind %))
+                           all-marks)
+     :required-pos? (every? mark-has-required-pos? all-marks)}))
+
 (defn validate-ir
   "Validates a canonical Plot IR map, returning a structured invariant report."
   [ir]
   (let [all-marks (flatten-marks (:ir/marks ir))
-        cids (mapv #(canonical-id (:mark/id %)) all-marks)
-        fin? (every? #(every? p/finite? (mark-numeric-coords %)) all-marks)
-        in-b? (every? #(mark-in-unit-bounds? % 1e-6) all-marks)
-        sz-ok? (every? mark-sizes-non-neg? all-marks)
-        pos-ok? (every? mark-has-required-pos? all-marks)
-        uniq? (and (every? some? cids) (= (count cids) (count (distinct cids))))
-        kinds? (every? #(contains? valid-mark-kinds (:mark/kind %)) all-marks)
-        flags {:finite-coords? fin? :in-unit-bounds? in-b?
-               :non-negative-sizes? sz-ok? :unique-ids? uniq?
-               :known-kinds? kinds? :required-pos? pos-ok?}
+        flags (ir-validation-flags ir all-marks)
         errors (collect-ir-errors flags ir)]
     (assoc flags
            :valid? (empty? errors)

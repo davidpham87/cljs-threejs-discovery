@@ -169,6 +169,7 @@
 (defmethod sample-ramp :turbo [_ t] (turbo t))
 (defmethod sample-ramp :plasma [_ t] (plasma t))
 (defmethod sample-ramp :rd-bu [_ t] (rd-bu t))
+(defmethod sample-ramp :rdbu [_ t] (rd-bu t))
 (defmethod sample-ramp :category10 [_ t]
   (let [n (count category10)
         idx (min (dec n) (int (p/floor (* (clamp01 t) n))))]
