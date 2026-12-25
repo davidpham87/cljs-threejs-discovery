@@ -24,11 +24,16 @@
   "Sanitizes an SVG image href against unsafe schemes and control chars."
   xml/safe-href)
 
+(defn- safe-opacity
+  [v]
+  (max 0.0 (min 1.0 (sp/safe-num v 1.0))))
+
 (defn- base-mark-attrs
   [m]
   (cond-> {:data-mark-id (ir/canonical-id (:mark/id m))
            :data-mark-kind (name (:mark/kind m))}
-    (some? (:mark/opacity m)) (assoc :opacity (sp/fmt-num (:mark/opacity m)))
+    (some? (:mark/opacity m))
+    (assoc :opacity (sp/fmt-num (safe-opacity (:mark/opacity m))))
     (some? (:mark/fill m)) (assoc :fill (:mark/fill m))
     (some? (:mark/stroke m)) (assoc :stroke (:mark/stroke m))
     (some? (:mark/stroke-width m))

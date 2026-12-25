@@ -116,20 +116,36 @@
         axis (if (>= sx sy) first second)]
     [(apply min-key axis nhull) (apply max-key axis nhull)]))
 
+(defn- edge-signed-dists
+  [npt nhull]
+  (let [n (count nhull)]
+    (keep (fn [i]
+            (let [[ax ay :as a] (nth nhull i)
+                  [bx by :as b] (nth nhull (mod (inc i) n))
+                  dx (- bx ax)
+                  dy (- by ay)
+                  len (p/sqrt (+ (* dx dx) (* dy dy)))]
+              (when (> len 1e-15)
+                (/ (cross-2d a b npt) len))))
+          (range n))))
+
+(defn- hull-cross-contains?
+  [npt nhull n-eps]
+  (let [dists (edge-signed-dists npt nhull)]
+    (boolean (and (seq dists)
+                  (or (every? #(>= % (- n-eps)) dists)
+                      (every? #(<= % n-eps) dists))))))
+
 (defn- norm-point-in-hull?
   [[px py :as npt] nhull n-eps]
   (if-not (and (p/finite? px) (p/finite? py))
     false
     (let [n (count nhull)
-          [e0 e1] (extreme-endpoints nhull)]
-      (if (or (= n 2)
-              (every? #(<= (p/abs (cross-2d e0 e1 %)) 1e-12) nhull))
+          [e0 e1] (extreme-endpoints nhull)
+          max-w (reduce max 0.0 (map #(p/abs (cross-2d e0 e1 %)) nhull))]
+      (if (or (= n 2) (<= max-w 1e-12))
         (point-on-segment? npt e0 e1 n-eps)
-        (every? (fn [i]
-                  (let [a (nth nhull i)
-                        b (nth nhull (mod (inc i) n))]
-                    (>= (cross-2d a b npt) (- n-eps))))
-                (range n))))))
+        (hull-cross-contains? npt nhull n-eps)))))
 
 (defn- clean-hull-points
   [hull]
@@ -245,6 +261,25 @@
   [group-id]
   (str "group:" (gc/canon-id group-id)))
 
+(defn- type-rank
+  [x]
+  (cond
+    (nil? x) 0
+    (number? x) 1
+    (string? x) 2
+    (keyword? x) 3
+    :else 4))
+
+(defn- safe-cmp
+  [a b]
+  (let [ra (type-rank a) rb (type-rank b)]
+    (cond
+      (not= ra rb) (compare ra rb)
+      (nil? a) 0
+      :else (try (compare a b)
+                 (catch #?(:clj ClassCastException :cljs :default) _
+                   (compare (str a) (str b)))))))
+
 (defn- disambiguate-supernode-ids
   [collapsed uncollapsed-ids]
   (first
@@ -257,29 +292,29 @@
                              (if (contains? used cand) (recur (inc i)) cand))))]
                [(assoc gmap gid sid) (conj used sid)]))
            [{} uncollapsed-ids]
-           (sort collapsed))))
+           (sort safe-cmp collapsed))))
 
 (defn- group-summary
   [gid sid members]
   (let [cnt (count members)
-        first-m (first (sort-by :id members))]
+        first-m (first (sort-by :id safe-cmp members))]
     {:id sid
      :group gid
      :label (str gid " (" cnt ")")
      :color (:color first-m)
      :supernode? true
      :member-count cnt
-     :member-ids (vec (sort (map :id members)))}))
+     :member-ids (vec (sort safe-cmp (map :id members)))}))
 
 (defn- build-collapsed-nodes
   [nodes collapsed group->sid]
-  (let [by-grp (group-by :group nodes)
+  (let [by-grp (group-by #(gc/canon-id (:group %)) nodes)
         kept (->> nodes
-                  (remove #(contains? collapsed (:group %)))
-                  (sort-by :id)
+                  (remove #(contains? collapsed (gc/canon-id (:group %))))
+                  (sort-by :id safe-cmp)
                   (map-indexed (fn [i nd] (assoc nd :order i)))
                   vec)
-        supers (->> (sort (keys by-grp))
+        supers (->> (sort safe-cmp (keys by-grp))
                     (filter #(contains? collapsed %))
                     (mapv #(group-summary % (get group->sid %)
                                           (get by-grp %))))]
@@ -306,9 +341,10 @@
   [nodes collapsed group->sid]
   (into {}
         (map (fn [{:keys [id group]}]
-               [id (if (contains? collapsed group)
-                     (get group->sid group)
-                     id)]))
+               (let [cg (gc/canon-id group)]
+                 [id (if (contains? collapsed cg)
+                       (get group->sid cg)
+                       id)])))
         nodes))
 
 (defn- normalize-collapsed-set
@@ -316,15 +352,21 @@
   (let [raw (if (and (coll? collapsed-groups) (not (map? collapsed-groups)))
               collapsed-groups
               #{})]
-    (into (sorted-set)
+    (into (sorted-set-by safe-cmp)
           (comp (keep gc/canon-id)
                 (filter #(contains? all-groups %)))
           raw)))
 
+(defn- safe-pair-cmp
+  [[a1 a2] [b1 b2]]
+  (let [c (safe-cmp a1 b1)]
+    (if (zero? c) (safe-cmp a2 b2) c)))
+
 (defn- collapse-target-lookup
   [nodes collapsed]
   (let [keep-ids (into #{}
-                       (comp (remove #(contains? collapsed (:group %)))
+                       (comp (remove #(contains? collapsed
+                                                 (gc/canon-id (:group %))))
                              (map :id))
                        nodes)
         group->sid (disambiguate-supernode-ids collapsed keep-ids)]
@@ -335,15 +377,16 @@
    supernodes, aggregating inter-group edge weights safely."
   [g collapsed-groups]
   (let [nodes (:nodes g [])
-        all-groups (set (map :group nodes))
+        all-groups (into #{} (keep (comp gc/canon-id :group)) nodes)
         collapsed (normalize-collapsed-set collapsed-groups all-groups)
         [group->sid node->tgt] (collapse-target-lookup nodes collapsed)
         {:keys [total inter intra agg]} (remap-edges (:edges g []) node->tgt)
-        out-edges (->> (sort-by key agg)
+        out-edges (->> (sort-by key safe-pair-cmp agg)
                        (mapv (fn [[[u v] w]] {:source u :target v :weight w})))]
     {:nodes (build-collapsed-nodes nodes collapsed group->sid)
      :edges out-edges
      :collapsed-groups collapsed
-     :expanded-groups (into (sorted-set) (remove collapsed all-groups))
+     :expanded-groups (into (sorted-set-by safe-cmp)
+                            (remove collapsed all-groups))
      :total-weight total :inter-weight inter :intra-weight intra
      :node->target node->tgt}))

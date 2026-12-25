@@ -5,10 +5,11 @@
             ["three" :as THREE]
             [applied-science.js-interop :as j]
             [discovery.blocks.particles :as particles]
-            [discovery.layouts.graph-layout :as gl]
             [discovery.platform :as p]
             [discovery.r3f :as r3f]
+            [discovery.render.r3f-hit :as rhit]
             [discovery.render.r3f-plan :as plan]
+            [discovery.render.r3f-sdf-text :as sdf-text]
             [discovery.render.svg-xml :as xml]
             [discovery.render.webgl-geom :as wgeom]
             [discovery.render.webgl-sdf :as wsdf]
@@ -373,93 +374,12 @@ void main() {
      (when (seq sdf-pts)
        (wsdf/sdf-circles-batch sdf-pts (= engine :r3f-2d)))]))
 
-(defn- ray->plane-xy
-  [ray z-plane]
-  (let [o (and ray (j/get ray :origin))
-        d (and ray (j/get ray :direction))
-        oz (when o (j/get o :z))
-        dz (when d (j/get d :z))]
-    (when (and (p/finite? oz) (p/finite? dz) (> (p/abs dz) 1e-6))
-      (let [t (/ (- (double z-plane) oz) dz)
-            px (+ (j/get o :x) (* t (j/get d :x)))
-            py (+ (j/get o :y) (* t (j/get d :y)))]
-        (when (and (p/finite? t) (p/finite? px) (p/finite? py))
-          [px py])))))
-
-(defn- event->xy
-  [^js e z-plane]
-  (if-let [ray (and e (.-ray e))]
-    (ray->plane-xy ray z-plane)
-    (when-let [pt (and e (.-point e))]
-      [(j/get pt :x) (j/get pt :y)])))
-
-(defn- world->unit-2d
-  [[px py] vp engine]
-  (let [[vw vh _] vp]
-    (when (and (p/finite? vw) (p/finite? vh)
-               (pos? (p/abs vw)) (pos? (p/abs vh))
-               (p/finite? px) (p/finite? py))
-      (let [ux (if (= engine :r3f-2d) (/ px vw) (+ 0.5 (/ px vw)))
-            uy (if (= engine :r3f-2d) (/ py vh) (+ 0.5 (/ py vh)))]
-        (when (and (p/finite? ux) (p/finite? uy))
-          (gl/clamp-pin [ux uy] 0.06))))))
-
-(defn- set-hit-capture!
-  [^js e capture?]
-  (when-let [^js t (and e (.-target e))]
-    (let [pid (.-pointerId e)]
-      (when (some? pid)
-        (if (and capture? (fn? (.-setPointerCapture t)))
-          (.setPointerCapture t pid)
-          (when (and (not capture?) (fn? (.-releasePointerCapture t)))
-            (.releasePointerCapture t pid)))))))
-
-(defn- hit-pointer-props
-  [node-id node-z drag-ref vp engine on-pin-node]
-  (let [pin! (fn [^js e]
-               (when-let [u (world->unit-2d (event->xy e node-z) vp engine)]
-                 (on-pin-node node-id u)))
-        end! (fn [^js e]
-               (when (= (.-current drag-ref) node-id)
-                 (set-hit-capture! e false)
-                 (set! (.-current drag-ref) nil)))]
-    {:on-pointer-down (fn [^js e]
-                        (.stopPropagation e)
-                        (set! (.-current drag-ref) node-id)
-                        (set-hit-capture! e true)
-                        (pin! e))
-     :on-pointer-move (fn [^js e]
-                        (when (= (.-current drag-ref) node-id)
-                          (.stopPropagation e)
-                          (pin! e)))
-     :on-pointer-up end!
-     :on-pointer-cancel end!}))
-
-(defn- node-hit-handles-layer
-  [{:keys [points vp engine on-pin-node]}]
-  (let [geom (react/useMemo #(THREE/CircleGeometry. 1.0 12) #js [])
-        mat (react/useMemo
-             #(THREE/MeshBasicMaterial.
-               #js {:transparent true :opacity 0.0 :depthWrite false})
-             #js [])
-        drag-ref (react/useRef nil)]
-    (r3f/use-dispose! geom)
-    (r3f/use-dispose! mat)
-    (into [:<>]
-          (for [{:keys [id node-id pos r]} points :when node-id
-                :let [s (max 0.03 (* 1.6 r)) [px py pz] pos]]
-            ^{:key (str "hit-" id)}
-            [:mesh (merge {:position [px py (+ pz 0.01)]
-                           :scale [s s 1.0]
-                           :geometry geom :material mat}
-                          (hit-pointer-props node-id pz drag-ref vp engine
-                                             on-pin-node))]))))
-
-(defn- node-hit-handles
-  [points vp engine on-pin-node]
-  (when on-pin-node
-    [:f> node-hit-handles-layer
-     {:points points :vp vp :engine engine :on-pin-node on-pin-node}]))
+(defn- render-labels-layer
+  [labels engine opts]
+  (when (not= false (:show-labels? opts))
+    (if (= :html (:label-mode opts))
+      (for [lb labels] (label-el lb (= engine :r3f-2d)))
+      (sdf-text/sdf-labels-batch labels (= engine :r3f-2d)))))
 
 (defn- render-batches
   [plan plot-ir opts]
@@ -478,9 +398,8 @@ void main() {
      (for [bz beziers] (polyline-el bz vp))
      (for [ax axes] (axis-el ax vp))
      (for [im images] (image-el im opts has-div?))
-     (node-hit-handles points vp engine (:on-pin-node opts))
-     (when (not= false (:show-labels? opts))
-       (for [lb labels] (label-el lb (= engine :r3f-2d))))]))
+     (rhit/node-hit-handles points vp engine (:on-pin-node opts))
+     (render-labels-layer labels engine opts)]))
 
 (defn render-ir-scene
   "Renders a canonical Plot IR map into an R3F Hiccup subtree."

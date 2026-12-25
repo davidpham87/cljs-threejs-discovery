@@ -1,10 +1,13 @@
 (ns discovery.blocks.catalog
   "Open pure .cljc registry and multimethod dispatch for IR chart blocks.
-   Registers Wave 1 (6), Wave 2 (4), Wave 3 (4), and Wave 4 (3): 17 total."
+   Registers Wave 1 (6), Wave 2 (4), Wave 3 (4), Wave 4 (3),
+   and Wave 5 (3): 20 total."
   (:require [discovery.blocks.chord :as chord]
             [discovery.blocks.circlepacking :as circlepacking]
             [discovery.blocks.d3graph :as d3graph]
             [discovery.blocks.elasticgraph :as elasticgraph]
+            [discovery.blocks.erd :as erd]
+            [discovery.blocks.flowgraph :as flowgraph]
             [discovery.blocks.heatmap :as heatmap]
             [discovery.blocks.imageslider :as imageslider]
             [discovery.blocks.maps :as maps]
@@ -14,6 +17,7 @@
             [discovery.blocks.radialgraph :as radialgraph]
             [discovery.blocks.sankey :as sankey]
             [discovery.blocks.scatter :as scatter]
+            [discovery.blocks.sequence :as sequence]
             [discovery.blocks.timeseries :as timeseries]
             [discovery.blocks.tree :as tree]
             [discovery.blocks.treemap :as treemap]
@@ -144,7 +148,31 @@
     :block/description
     "Concentric BFS hop rings re-rootable by focus and centrality metric."
     :block/default-engine :r3f-2d
-    :block/default-data radialgraph/default-data}])
+    :block/default-data radialgraph/default-data}
+   {:block/id :sequence
+    :block/title "Sequence"
+    :block/wave 5
+    :block/category :diagram
+    :block/description
+    "Mermaid sequenceDiagram with lifelines, activations, frames, and notes."
+    :block/default-engine :r3f-2d
+    :block/default-data sequence/default-data}
+   {:block/id :erd
+    :block/title "ERD"
+    :block/wave 5
+    :block/category :diagram
+    :block/description
+    "Mermaid erDiagram table cards with PK/FK/UK & crow's-foot cardinality."
+    :block/default-engine :r3f-2d
+    :block/default-data erd/default-data}
+   {:block/id :flowgraph
+    :block/title "Flowgraph"
+    :block/wave 5
+    :block/category :diagram
+    :block/description
+    "Sugiyama DAG flowchart with shapes, swimlanes, and optional ELK seam."
+    :block/default-engine :r3f-2d
+    :block/default-data flowgraph/default-data}])
 
 (def by-id
   "Lookup map from :block/id keyword to block descriptor map."
@@ -181,6 +209,10 @@
   (elasticgraph/build-ir data opts))
 (defmethod build-block :radialgraph [_ data opts]
   (radialgraph/build-ir data opts))
+(defmethod build-block :sequence [_ data opts] (sequence/build-ir data opts))
+(defmethod build-block :erd [_ data opts] (erd/build-ir data opts))
+(defmethod build-block :flowgraph [_ data opts]
+  (flowgraph/build-ir data opts))
 
 (defmethod build-block :default
   [block-id _ _]

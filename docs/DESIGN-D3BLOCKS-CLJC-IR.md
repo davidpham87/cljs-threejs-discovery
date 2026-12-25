@@ -301,13 +301,13 @@ Keep each check verified before moving to the next wave.
 - [x] Gate (PBT): centrality/PageRank sum invariants and finite coordinates.
 
 ### Wave 5 — Diagrams & Walkthrough (`sequence`, `erd`, `flowgraph`)
-- [ ] Add SDF text renderer (`troika-three-text`) + `.cljc` text-width helper.
-- [ ] Implement pure `.cljc` Mermaid parsers (`sequence`, `erd`, `flowgraph`).
-- [ ] Implement pure `.cljc` sequence layout and Sugiyama DAG layout; add
+- [x] Add SDF text renderer (`troika-three-text`) + `.cljc` text-width helper.
+- [x] Implement pure `.cljc` Mermaid parsers (`sequence`, `erd`, `flowgraph`).
+- [x] Implement pure `.cljc` sequence layout and Sugiyama DAG layout; add
   optional `.cljs` `elkjs` adapter for nested swimlanes.
-- [ ] Port `_shared` walkthrough stepper (`Prev`/`Play`/`Next`/keys) and node
+- [x] Port `_shared` walkthrough stepper (`Prev`/`Play`/`Next`/keys) and node
   search.
-- [ ] Gate: `IR -> SVG` and `IR -> WebGL` match on IDs, mark count, and bounds.
+- [x] Gate: `IR -> SVG` and `IR -> WebGL` match on IDs, mark count, and bounds.
 
 ---
 

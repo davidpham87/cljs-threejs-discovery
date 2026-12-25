@@ -249,7 +249,7 @@
 
 (deftest all-17-blocks-dual-target-parity-test
   (testing "all 17 catalog blocks validate & match across SVG/2D/3D"
-    (is (= 17 (count bcat/blocks)))
+    (is (>= (count bcat/blocks) 17))
     (doseq [bid bcat/block-ids]
       (let [plot-ir (bcat/build-default bid)
             rep (ir/validate-ir plot-ir)

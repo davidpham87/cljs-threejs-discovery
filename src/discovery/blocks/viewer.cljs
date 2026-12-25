@@ -3,7 +3,9 @@
    :r3f-2d (Ortho WebGL), and :r3f-3d (Persp WebGL) using discovery.ui.stage."
   (:require ["react" :as react]
             [discovery.blocks.catalog :as bcat]
+            [discovery.blocks.shared-chrome :as chrome]
             [discovery.blocks.tree :as tree-block]
+            [discovery.blocks.viewer-diagrams :as vdiag]
             [discovery.blocks.viewer-networks :as vnet]
             [discovery.ir :as ir]
             [discovery.layouts.movingbubbles :as mb-layout]
@@ -35,6 +37,11 @@
            :elastic-collapsed #{}
            :elastic-hulls? true
            :radial-focus nil
+           :seq-step nil
+           :seq-playing? false
+           :flow-dir :lr
+           :search-query ""
+           :theme :dark
            :contours? true
            :ramp :viridis
            :show-labels? true
@@ -52,6 +59,8 @@
     :elasticgraph {:collapsed-groups (:elastic-collapsed st)
                    :show-hulls? (:elastic-hulls? st)}
     :radialgraph {:focus (:radial-focus st) :metric (:net-metric st)}
+    :sequence (when (some? (:seq-step st)) {:step (inc (:seq-step st))})
+    :flowgraph {:direction (:flow-dir st)}
     {}))
 
 (defn- build-opts
@@ -64,10 +73,10 @@
          (block-extra-opts (:block-id st) st)))
 
 (defn- svg-block-view
-  [plot-ir]
+  [plot-ir bg]
   (let [tree (svg/render-ir plot-ir {:width 800 :height 500
                                      :padding 40 :y-flip? true
-                                     :background "#0b1120"})]
+                                     :background (or bg "#0b1120")})]
     [:div.ir-svg-frame
      (update tree 1 assoc :style {:width "100%" :height "100%"
                                   :maxHeight "100%" :display "block"})]))
@@ -76,9 +85,10 @@
   "Stable top-level scene component receiving :ir, :morph-t, and :split
    via params to avoid R3F unmount/remount churn on UI updates."
   [{:keys [backend params]}]
-  (let [plot-ir (:ir params)]
+  (let [plot-ir (:ir params)
+        bg (:bg (chrome/theme-for (:theme params)))]
     (if (= backend :svg)
-      [svg-block-view plot-ir]
+      [svg-block-view plot-ir bg]
       (r3f-ir/render-ir-scene plot-ir
                               {:engine backend
                                :morph-t (:morph-t params)
@@ -91,13 +101,13 @@
                                                       %1 %2))}))))
 
 (defn- make-stage-lesson
-  [spec engine]
+  [spec engine theme]
   {:lesson/id (keyword (str "ir-" (name (:block/id spec)) "-" (name engine)))
    :lesson/number (str "W" (:block/wave spec))
    :lesson/level (name (:block/category spec))
    :lesson/title (:block/title spec)
    :lesson/stage-engine engine
-   :lesson/background "#070b18"
+   :lesson/background (:bg (chrome/theme-for theme))
    :lesson/camera {:position [0.0 0.4 7.6] :fov 42 :near 0.1 :far 100}
    :lesson/target [0.0 0.0 0.0]
    :lesson/ortho-bounds {:min-x 0.0 :max-x 1.0 :min-y 0.0 :max-y 1.0}
@@ -116,7 +126,9 @@
                             :engine (or (:block/default-engine spec)
                                         (:engine s)))
                (not= id :movingbubbles)
-               (assoc :bubble-playing? false))))))
+               (assoc :bubble-playing? false)
+               (not= id :sequence)
+               (assoc :seq-playing? false))))))
 
 (defn- block-sidebar
   [active-id]
@@ -134,17 +146,14 @@
 
 (defn- engine-switcher
   [active-engine]
-  [:div.control-group
-   [:span.control-label "Render Engine"]
-   [:div.choice-row {:role "group" :aria-label "Render engine"}
-    (for [eng engines
-          :let [lbl (get-in sc/backend-specs [eng :backend/label])]]
-      ^{:key eng}
-      [:button.choice-btn
-       {:type "button"
-        :aria-pressed (= eng active-engine)
-        :on-click #(swap! !viewer assoc :engine eng)}
-       lbl])]])
+  (let [modes (mapv (fn [eng]
+                      {:id eng
+                       :label (get-in sc/backend-specs [eng :backend/label])})
+                    engines)]
+    [chrome/engine-mode-switcher
+     {:active-engine active-engine
+      :modes modes
+      :on-select #(swap! !viewer assoc :engine %)}]))
 
 (defn- range-control
   [id label val min-v max-v step-v on-val]
@@ -276,9 +285,82 @@
     :on-focus #(swap! !viewer assoc :radial-focus %)}
    plot-ir])
 
+(defn- apply-seq-action!
+  [total action]
+  (swap! !viewer
+         (fn [s]
+           (let [cur (if (some? (:seq-step s))
+                       (:seq-step s)
+                       (if (= action :toggle-play) 0 (max 0 (dec total))))
+                 nxt (chrome/step-walkthrough
+                      {:index cur :total total
+                       :playing? (boolean (:seq-playing? s))}
+                      action)]
+             (assoc s
+                    :seq-step (:index nxt)
+                    :seq-playing? (boolean (:playing? nxt)))))))
+
+(defn- tick-seq-step!
+  [total]
+  (swap! !viewer
+         (fn [s]
+           (let [cur (or (:seq-step s) 0)
+                 end-i (max 0 (dec total))]
+             (if (>= cur end-i)
+               (assoc s :seq-step end-i :seq-playing? false)
+               (assoc s :seq-step (inc cur)))))))
+
+(defn- use-seq-effects!
+  [seq-playing? total]
+  (react/useEffect
+   (fn []
+     (if (and seq-playing? (> total 1))
+       (let [id (js/setInterval #(tick-seq-step! total) 900)]
+         #(js/clearInterval id))
+       js/undefined))
+   #js [seq-playing? total])
+  (react/useEffect
+   (fn []
+     (let [on-key (fn [^js e]
+                    (when-let [act (chrome/key->step-action (.-key e) e)]
+                      (.preventDefault e)
+                      (apply-seq-action! total act)))]
+       (when (exists? js/window)
+         (.addEventListener js/window "keydown" on-key)
+         #(.removeEventListener js/window "keydown" on-key))))
+   #js [total]))
+
+(defn- sequence-panel-inner
+  [{:keys [seq-step seq-playing? total]}]
+  (use-seq-effects! seq-playing? total)
+  [vdiag/sequence-controls
+   {:step (or seq-step (max 0 (dec total)))
+    :total total
+    :playing? (boolean seq-playing?)
+    :on-action #(apply-seq-action! total %)}])
+
+(defn- sequence-panel
+  [st plot-ir]
+  (let [total (max 1 (long (get-in plot-ir [:ir/meta :sequence/step-count] 1)))]
+    [:f> sequence-panel-inner
+     {:seq-step (:seq-step st)
+      :seq-playing? (:seq-playing? st)
+      :total total}]))
+
+(defn- diagram-specific-control
+  [block-id st plot-ir]
+  (case block-id
+    :sequence [sequence-panel st plot-ir]
+    :flowgraph [vdiag/flowgraph-controls
+                {:direction (:flow-dir st)
+                 :on-direction #(swap! !viewer assoc :flow-dir %)}]
+    :erd [vdiag/erd-controls plot-ir]
+    (when (#{:heatmap :matrix :maps} block-id)
+      [ramp-switcher (:ramp st)])))
+
 (defn- block-specific-control
   [{:keys [block-id split morph-t focus-t bubble-time bubble-playing?
-           tree-orient tree-collapsed contours? ramp] :as st} plot-ir]
+           tree-orient tree-collapsed contours?] :as st} plot-ir]
   (case block-id
     :imageslider [range-control "ir-split" "Split Wipe" split 0.0 1.0 0.02
                   #(swap! !viewer assoc :split %)]
@@ -295,12 +377,18 @@
     :radialgraph [radialgraph-panel st plot-ir]
     :scatter [toggle-control "KDE Contours" contours?
               #(swap! !viewer assoc :contours? %)]
-    (when (#{:heatmap :matrix :maps} block-id) [ramp-switcher ramp])))
+    (diagram-specific-control block-id st plot-ir)))
 
 (defn- block-controls
-  [{:keys [engine show-labels?] :as st} plot-ir]
+  [{:keys [engine show-labels? search-query theme] :as st} plot-ir]
   [:div.ir-block-controls
    [engine-switcher engine]
+   [chrome/theme-toggle
+    {:theme theme :on-change #(swap! !viewer assoc :theme %)}]
+   [chrome/search-input
+    {:value search-query
+     :match-count (get-in plot-ir [:ir/meta :search/match-count])
+     :on-change #(swap! !viewer assoc :search-query %)}]
    [toggle-control "Show Labels" show-labels?
     #(swap! !viewer assoc :show-labels? %)]
    (block-specific-control st plot-ir)])
@@ -332,19 +420,29 @@
      :on-set-stage-mode (or ext-set #(swap! !viewer assoc :stage-mode %))
      :on-reset-view #(swap! !viewer update :view-reset-token (fnil inc 0))}))
 
+(defn- viewer-theme-styles
+  [theme]
+  (let [toks (chrome/theme-for theme)]
+    {:stage {:background (:bg toks) :color (:text toks)}
+     :panel {:background (:panel toks) :color (:text toks)
+             :borderColor (:border toks)}}))
+
 (defn viewer-shell
   "Renders the 3-column IR Blocks Studio sharing discovery.ui.stage."
   ([] (viewer-shell {}))
   ([shell-opts]
    (let [st @!viewer
+         styles (viewer-theme-styles (:theme st))
          spec (get bcat/by-id (:block-id st) (first bcat/blocks))
-         plot-ir (bcat/build-default (:block/id spec) (build-opts st))
-         lesson (make-stage-lesson spec (:engine st))]
+         raw-ir (bcat/build-default (:block/id spec) (build-opts st))
+         plot-ir (chrome/filter-ir-by-query raw-ir (:search-query st))
+         lesson (make-stage-lesson spec (:engine st) (:theme st))]
      [:<>
       [block-sidebar (:block/id spec)]
-      [:main#lesson-stage.studio-stage {:tab-index -1}
+      [:main#lesson-stage.studio-stage {:tab-index -1 :style (:stage styles)}
        [stage/stage (viewer-stage-props st lesson plot-ir shell-opts)]]
-      [:aside.studio-panel {:aria-label "IR Block Controls"}
+      [:aside.studio-panel {:aria-label "IR Block Controls"
+                            :style (:panel styles)}
        [:div.panel-body
         [block-controls st plot-ir]
         [ir-report-summary plot-ir]]]])))

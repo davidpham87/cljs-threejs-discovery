@@ -14,6 +14,10 @@
   [v fallback]
   (if (p/finite? v) (double v) (double fallback)))
 
+(defn- safe-opacity
+  [v fallback]
+  (color/clamp01 (safe-num v fallback)))
+
 (defn- normalize-engine
   [engine]
   (if (= engine :r3f-2d) :r3f-2d :r3f-3d))
@@ -117,7 +121,7 @@
      :size [w h d]
      :fill (or (:mark/fill m) (:mark/color m) "#60a5fa")
      :stroke (:mark/stroke m)
-     :opacity (color/clamp01 (or (:mark/opacity m) 1.0))}))
+     :opacity (safe-opacity (:mark/opacity m) 1.0)}))
 
 (defn- convert-arc
   [m vp engine]
@@ -135,7 +139,7 @@
        :depth (if (= engine :r3f-2d) 0.0
                   (* (max 0.0 (safe-num (:mark/depth m) 0.0)) vd))
        :fill (or (:mark/fill m) (:mark/color m) "#818cf8")
-       :opacity (color/clamp01 (or (:mark/opacity m) 1.0))})))
+       :opacity (safe-opacity (:mark/opacity m) 1.0)})))
 
 (defn- convert-quad-ribbon
   [m rib vp engine z]
@@ -154,7 +158,7 @@
      :width (* (max 0.002 (safe-num (:width rib) 0.02)) (second vp))
      :depth depth
      :fill (or (:mark/fill m) (:mark/color m) "#34d399")
-     :opacity (color/clamp01 (or (:mark/opacity m) 0.72))}))
+     :opacity (safe-opacity (:mark/opacity m) 0.72)}))
 
 (defn- convert-straight-ribbon
   [m rib vp engine]
@@ -167,7 +171,7 @@
      :width (* (max 0.002 (safe-num (:width rib) 0.02)) (second vp))
      :depth 0.0
      :fill (or (:mark/fill m) (:mark/color m) "#34d399")
-     :opacity (color/clamp01 (or (:mark/opacity m) 0.75))}))
+     :opacity (safe-opacity (:mark/opacity m) 0.75)}))
 
 (defn- convert-ribbon
   [m vp engine]
@@ -193,7 +197,7 @@
      :points pts
      :stroke (or (:mark/stroke m) (:mark/color m) "#94a3b8")
      :stroke-width (safe-num (:mark/stroke-width m) 1.5)
-     :opacity (color/clamp01 (or (:mark/opacity m) 1.0))}))
+     :opacity (safe-opacity (:mark/opacity m) 1.0)}))
 
 (defn- convert-bezier
   [m vp engine]
@@ -203,7 +207,7 @@
        :points pts
        :stroke (or (:mark/stroke m) (:mark/color m) "#a78bfa")
        :stroke-width (safe-num (:mark/stroke-width m) 1.5)
-       :opacity (color/clamp01 (or (:mark/opacity m) 1.0))})))
+       :opacity (safe-opacity (:mark/opacity m) 1.0)})))
 
 (defn- convert-poly
   [m vp engine]
@@ -219,7 +223,7 @@
        :fill (or (:mark/fill m) (:mark/color m) "#38bdf8")
        :stroke (:mark/stroke m)
        :stroke-width (max 0.0 (safe-num (:mark/stroke-width m) 0.0))
-       :opacity (color/clamp01 (or (:mark/opacity m) 0.8))})))
+       :opacity (safe-opacity (:mark/opacity m) 0.8)})))
 
 (defn- axis-ticks-plan
   [vp engine horiz? x1 y1 raw-ticks]
@@ -250,7 +254,8 @@
   {:id (ir/canonical-id (:mark/id m))
    :pos (world-pt vp engine (:mark/x m) (:mark/y m) (:mark/z m))
    :text (str (:mark/text m))
-   :font-size (max 6.0 (safe-num (:mark/font-size m) 12.0))
+   :font-size (max 6.0 (min 28.0 (safe-num (:mark/font-size m) 12.0)))
+   :opacity (safe-opacity (:mark/opacity m) 1.0)
    :fill (or (:mark/fill m) (:mark/color m) "#e2e8f0")
    :anchor (or (:mark/anchor m) "middle")})
 

@@ -26,8 +26,10 @@
    matching max supernode radius 0.055 so pinned supernodes stay in [0..1])."
   ([pt] (clamp-pin pt 0.06))
   ([pt pad]
-   [(clamp-unit-pad (nth pt 0) pad)
-    (clamp-unit-pad (nth pt 1) pad)]))
+   (let [x (when (and (sequential? pt) (>= (count pt) 1)) (nth pt 0))
+         y (when (and (sequential? pt) (>= (count pt) 2)) (nth pt 1))]
+     [(clamp-unit-pad x pad)
+      (clamp-unit-pad y pad)])))
 
 (defn- pin-key-rank
   [k]
@@ -158,6 +160,14 @@
                                            (* 0.35 (double h))))
       :else acc)))
 
+(defn- place-unreachable
+  [placed focus unreachable orr]
+  (let [clean (vec (remove #{focus} (clean-ring-ids unreachable)))
+        out (if (seq clean)
+              (merge placed (place-ring clean orr 0.25))
+              placed)]
+    (if (some? focus) (assoc out focus [0.5 0.5]) out)))
+
 (defn layout-radial-hops
   "Places focus at [0.5 0.5], hop rings concentrically up to max-r, and
    unreachable nodes on a distinct outer ring. Safe for empty hop-info."
@@ -167,15 +177,31 @@
    (let [mr (safe-radius max-r 0.36)
          orr (safe-radius outer-r 0.43)
          mh (if (and (number? max-hop) (p/finite? max-hop))
-              (max 0.0 (double max-hop))
-              0.0)
+              (max 0.0 (double max-hop)) 0.0)
          step (if (pos? mh) (/ mr mh) 0.0)
          init (if (some? focus) {focus [0.5 0.5]} {})
          placed (reduce-kv (partial place-radial-ring step)
                            init (if (map? rings) rings {}))]
-     (if (seq unreachable)
-       (merge placed (place-ring unreachable orr 0.25))
-       placed))))
+     (place-unreachable placed focus unreachable orr))))
+
+(defn- type-rank
+  [x]
+  (cond
+    (nil? x) 0
+    (number? x) 1
+    (string? x) 2
+    (keyword? x) 3
+    :else 4))
+
+(defn- safe-cmp
+  [a b]
+  (let [ra (type-rank a) rb (type-rank b)]
+    (cond
+      (not= ra rb) (compare ra rb)
+      (nil? a) 0
+      :else (try (compare a b)
+                 (catch #?(:clj ClassCastException :cljs :default) _
+                   (compare (str a) (str b)))))))
 
 (defn- group-anchor
   [idx n]
@@ -187,7 +213,7 @@
 
 (defn- place-group-members
   [acc members ax ay]
-  (let [sorted (sort-by :id members) nm (count sorted)
+  (let [sorted (sort-by :id safe-cmp members) nm (count sorted)
         r (if (= nm 1) 0.0 (min 0.13 (+ 0.05 (* 0.015 nm))))]
     (reduce (fn [m [mi {:keys [id]}]]
               (let [ang (* p/two-pi (/ (double mi) (max 1 nm)))
@@ -200,10 +226,12 @@
   "Positions nodes grouped into clusters arranged on a circle of anchors."
   ([nodes] (layout-grouped-2d nodes {}))
   ([nodes {:keys [pinned] :or {pinned {}}}]
-   (let [by-grp (group-by :group nodes)
-         gids (vec (sort (keys by-grp))) ng (count gids)
-         placed (reduce (fn [acc [gi gid]]
-                          (let [[ax ay] (group-anchor gi ng)]
-                            (place-group-members acc (get by-grp gid) ax ay)))
-                        {} (map-indexed vector gids))]
-     (apply-pins placed pinned 0.06))))
+   (if-not (and (coll? nodes) (not (map? nodes)))
+     {}
+     (let [by-grp (group-by :group (filter map? nodes))
+           gids (vec (sort safe-cmp (keys by-grp))) ng (count gids)
+           placed (reduce (fn [acc [gi gid]]
+                            (let [[ax ay] (group-anchor gi ng)]
+                              (place-group-members acc (get by-grp gid) ax ay)))
+                          {} (map-indexed vector gids))]
+       (apply-pins placed pinned 0.06)))))
