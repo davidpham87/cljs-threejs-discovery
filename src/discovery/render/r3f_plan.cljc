@@ -120,20 +120,49 @@
        :fill (or (:mark/fill m) (:mark/color m) "#818cf8")
        :opacity (color/clamp01 (or (:mark/opacity m) 1.0))})))
 
+(defn- convert-quad-ribbon
+  [m rib vp engine z]
+  (let [s (:source rib) t (:target rib) ctr (or (:center rib) [0.5 0.5])
+        s0 (world-pt vp engine (nth s 0 0.0) (nth s 1 0.0) z)
+        s1 (world-pt vp engine (nth s 2 0.0) (nth s 3 0.0) z)
+        t0 (world-pt vp engine (nth t 0 1.0) (nth t 1 1.0) z)
+        t1 (world-pt vp engine (nth t 2 1.0) (nth t 3 1.0) z)
+        depth (if (= engine :r3f-2d) 0.0
+                  (* (max 0.0 (safe-num (:mark/depth m) 0.0)) (nth vp 2)))]
+    {:id (ir/canonical-id (:mark/id m))
+     :mode (or (:mode rib) :sankey)
+     :s0 s0 :s1 s1 :t0 t0 :t1 t1
+     :center (world-pt vp engine (nth ctr 0 0.5) (nth ctr 1 0.5) z)
+     :source s0 :target t0
+     :width (* (max 0.002 (safe-num (:width rib) 0.02)) (second vp))
+     :depth depth
+     :fill (or (:mark/fill m) (:mark/color m) "#34d399")
+     :opacity (color/clamp01 (or (:mark/opacity m) 0.72))}))
+
+(defn- convert-straight-ribbon
+  [m rib vp engine]
+  (let [s-pt (or (ir/point-coords (:source rib)) [0.0 0.5 0.0])
+        t-pt (or (ir/point-coords (:target rib)) [1.0 0.5 0.0])]
+    {:id (ir/canonical-id (:mark/id m))
+     :mode :straight
+     :source (apply world-pt vp engine s-pt)
+     :target (apply world-pt vp engine t-pt)
+     :width (* (max 0.002 (safe-num (:width rib) 0.02)) (second vp))
+     :depth 0.0
+     :fill (or (:mark/fill m) (:mark/color m) "#34d399")
+     :opacity (color/clamp01 (or (:mark/opacity m) 0.75))}))
+
 (defn- convert-ribbon
   [m vp engine]
   (let [rib (or (:mark/ribbon m)
                 {:source [(:mark/x m) (:mark/y m)]
                  :target [(:mark/x2 m) (:mark/y2 m)]
                  :width (or (:mark/h m) 0.02)})
-        s-pt (or (ir/point-coords (:source rib)) [0.0 0.5 0.0])
-        t-pt (or (ir/point-coords (:target rib)) [1.0 0.5 0.0])]
-    {:id (ir/canonical-id (:mark/id m))
-     :source (apply world-pt vp engine s-pt)
-     :target (apply world-pt vp engine t-pt)
-     :width (* (max 0.002 (safe-num (:width rib) 0.02)) (second vp))
-     :fill (or (:mark/fill m) (:mark/color m) "#34d399")
-     :opacity (color/clamp01 (or (:mark/opacity m) 0.75))}))
+        s (:source rib) t (:target rib)]
+    (if (and (sequential? s) (>= (count s) 4)
+             (sequential? t) (>= (count t) 4))
+      (convert-quad-ribbon m rib vp engine (safe-num (:mark/z m) 0.0))
+      (convert-straight-ribbon m rib vp engine))))
 
 (defn- convert-line
   [m vp engine]

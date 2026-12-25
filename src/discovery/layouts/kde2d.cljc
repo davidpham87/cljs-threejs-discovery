@@ -25,18 +25,23 @@
     (let [a (double (first dom))
           b (double (second dom))
           lo (min a b)
-          hi (max a b)]
-      (if (< (- hi lo) 1e-6)
-        [(- lo 0.5) (+ hi 0.5)]
-        [lo hi]))
+          hi (max a b)
+          span (- hi lo)]
+      (cond
+        (not (p/finite? span)) fallback
+        (< span 1e-6) [(- lo 0.5) (+ hi 0.5)]
+        :else [lo hi]))
     fallback))
 
 (defn silverman-bw-1d
   "Computes 1D Silverman bandwidth with safe floor for empty/zero-var axes."
   [vals dom]
   (let [[d0 d1] (normalize-domain dom [0.0 1.0])
-        fvals (vec (filter p/finite? vals))
-        span (max 1e-6 (- (double d1) (double d0)))
+        fvals (if (sequential? vals) (vec (filter p/finite? vals)) [])
+        raw-span (- (double d1) (double d0))
+        span (if (and (p/finite? raw-span) (pos? raw-span))
+               (max 1e-6 raw-span)
+               1.0)
         n (max 1 (count fvals))
         sd (sample-std fvals)
         raw (* 1.06 sd (p/pow (double n) -0.2))]
@@ -46,22 +51,30 @@
 
 (defn- valid-points
   [pts]
-  (vec (keep (fn [pt]
-               (let [x (if (map? pt) (:x pt) (nth pt 0 nil))
-                     y (if (map? pt) (:y pt) (nth pt 1 nil))]
-                 (when (and (p/finite? x) (p/finite? y))
-                   [(double x) (double y)])))
-             pts)))
+  (if-not (sequential? pts)
+    []
+    (vec (keep (fn [pt]
+                 (let [x (cond (map? pt) (:x pt)
+                               (sequential? pt) (nth pt 0 nil)
+                               :else nil)
+                       y (cond (map? pt) (:y pt)
+                               (sequential? pt) (nth pt 1 nil)
+                               :else nil)]
+                   (when (and (p/finite? x) (p/finite? y))
+                     [(double x) (double y)])))
+               pts))))
 
 (defn- domain-pair
   [vals fallback]
   (if (empty? vals)
     fallback
-    (let [lo (reduce min vals)
-          hi (reduce max vals)]
-      (if (< (- hi lo) 1e-6)
-        [(- lo 0.5) (+ hi 0.5)]
-        [lo hi]))))
+    (let [lo (double (reduce min vals))
+          hi (double (reduce max vals))
+          span (- hi lo)]
+      (cond
+        (not (p/finite? span)) fallback
+        (< span 1e-6) [(- lo 0.5) (+ hi 0.5)]
+        :else [lo hi]))))
 
 (defn- kde-cell-val
   [pts x y inv-bx inv-by norm]
@@ -97,6 +110,30 @@
   [v]
   (if (p/finite? v) (max 0.25 (min 4.0 (double v))) 1.0))
 
+(defn- safe-span?
+  [[d0 d1]]
+  (let [span (- (double d1) (double d0))]
+    (and (p/finite? span) (pos? span))))
+
+(defn- zero-grid
+  [gx gy dx dy]
+  {:grid/nx gx :grid/ny gy :grid/domain-x dx :grid/domain-y dy
+   :grid/bw-x 0.12 :grid/bw-y 0.12
+   :grid/values (vec (repeat gy (vec (repeat gx 0.0))))
+   :grid/max-density 0.0 :grid/point-count 0})
+
+(defn- compute-grid-body
+  [vpts gx gy dx dy bw-scale]
+  (let [sc (safe-bw-scale bw-scale)
+        bx (* sc (silverman-bw-1d (map first vpts) dx))
+        by (* sc (silverman-bw-1d (map second vpts) dy))
+        rows (eval-grid-rows vpts gx gy dx dy bx by)
+        max-d (reduce max 0.0 (map #(reduce max 0.0 %) rows))]
+    {:grid/nx gx :grid/ny gy :grid/domain-x dx :grid/domain-y dy
+     :grid/bw-x bx :grid/bw-y by :grid/values rows
+     :grid/max-density (if (p/finite? max-d) max-d 0.0)
+     :grid/point-count (count vpts)}))
+
 (defn compute-grid
   "Computes a 2D Gaussian KDE density grid map over pts.
    opts: {:nx 24 :ny 24 :domain-x [min max] :domain-y [min max] :bw-scale 1.0}"
@@ -108,15 +145,10 @@
          dx (normalize-domain domain-x
                               (domain-pair (map first vpts) [0.0 1.0]))
          dy (normalize-domain domain-y
-                              (domain-pair (map second vpts) [0.0 1.0]))
-         sc (safe-bw-scale bw-scale)
-         bx (* sc (silverman-bw-1d (map first vpts) dx))
-         by (* sc (silverman-bw-1d (map second vpts) dy))
-         rows (eval-grid-rows vpts gx gy dx dy bx by)
-         max-d (reduce max 0.0 (map #(reduce max 0.0 %) rows))]
-     {:grid/nx gx :grid/ny gy :grid/domain-x dx :grid/domain-y dy
-      :grid/bw-x bx :grid/bw-y by :grid/values rows
-      :grid/max-density max-d :grid/point-count (count vpts)})))
+                              (domain-pair (map second vpts) [0.0 1.0]))]
+     (if-not (and (safe-span? dx) (safe-span? dy))
+       (zero-grid gx gy [0.0 1.0] [0.0 1.0])
+       (compute-grid-body vpts gx gy dx dy bw-scale)))))
 
 (defn- interp-edge
   [x0 y0 v0 x1 y1 v1 thr]
@@ -153,15 +185,18 @@
 
 (defn- cell-segments
   [rows nx ny ix iy thr]
-  (let [r0 (nth rows iy)
-        r1 (nth rows (inc iy))
-        vbl (nth r0 ix) vbr (nth r0 (inc ix))
-        vtr (nth r1 (inc ix)) vtl (nth r1 ix)
-        mask (+ (if (>= vbl thr) 1 0) (if (>= vbr thr) 2 0)
-                (if (>= vtr thr) 4 0) (if (>= vtl thr) 8 0))]
-    (when-let [pairs (get ms-edge-table mask)]
-      (let [pts (cell-edge-pts ix iy nx ny vbl vbr vtr vtl thr)]
-        (mapv (fn [[a b]] [(get pts a) (get pts b)]) pairs)))))
+  (let [r0 (when (< iy (count rows)) (nth rows iy))
+        r1 (when (< (inc iy) (count rows)) (nth rows (inc iy)))]
+    (when (and (sequential? r0) (sequential? r1)
+               (> (count r0) (inc ix)) (> (count r1) (inc ix)))
+      (let [vbl (nth r0 ix) vbr (nth r0 (inc ix))
+            vtr (nth r1 (inc ix)) vtl (nth r1 ix)]
+        (when (every? p/finite? [vbl vbr vtr vtl])
+          (let [mask (+ (if (>= vbl thr) 1 0) (if (>= vbr thr) 2 0)
+                        (if (>= vtr thr) 4 0) (if (>= vtl thr) 8 0))]
+            (when-let [pairs (get ms-edge-table mask)]
+              (let [pts (cell-edge-pts ix iy nx ny vbl vbr vtr vtl thr)]
+                (mapv (fn [[a b]] [(get pts a) (get pts b)]) pairs)))))))))
 
 (defn- pt-key
   [[x y]]
@@ -222,13 +257,30 @@
          :contour/segments segs
          :contour/polylines (chain-segments segs)}))))
 
+(defn- clamp-grid-dims
+  [values nx ny]
+  (when (and (sequential? values)
+             (sequential? (first values))
+             (p/finite? nx)
+             (p/finite? ny))
+    (let [rows (double (count values))
+          cols (double (count (first values)))
+          nx* (long (min (double nx) cols 256.0))
+          ny* (long (min (double ny) rows 256.0))]
+      (when (and (>= nx* 2) (>= ny* 2))
+        [nx* ny*]))))
+
 (defn extract-contours
   "Extracts normalized [0..1] marching-squares contour polylines at relative
    density fractions in levels (e.g. [0.2 0.45 0.7])."
   [grid levels]
-  (let [{:grid/keys [nx ny values max-density]} grid]
-    (if (or (not (p/finite? max-density))
+  (let [{:grid/keys [nx ny values max-density]} (when (map? grid) grid)
+        dims (clamp-grid-dims values nx ny)]
+    (if (or (nil? dims)
+            (not (sequential? levels))
+            (not (p/finite? max-density))
             (<= (double max-density) 1e-12))
       []
-      (vec (keep #(level-contour values nx ny (double max-density) %)
-                 levels)))))
+      (let [[nx* ny*] dims]
+        (vec (keep #(level-contour values nx* ny* (double max-density) %)
+                   levels))))))

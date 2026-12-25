@@ -9,6 +9,7 @@
             [discovery.r3f :as r3f]
             [discovery.render.r3f-plan :as plan]
             [discovery.render.svg-xml :as xml]
+            [discovery.render.webgl-geom :as wgeom]
             [reagent.core :as r]))
 
 (def ir->render-plan
@@ -153,7 +154,23 @@ void main() {
     (.setAttribute geom "position" (THREE/BufferAttribute. arr 3))
     geom))
 
-(defn- polyline-el
+(defn- thick-polyline-mesh
+  [{:keys [points stroke opacity stroke-width]} vp]
+  (let [world-w (* (max 0.5 (or stroke-width 1.5))
+                   (min (nth vp 0 1.0) (nth vp 1 1.0))
+                   0.0028)
+        geom (react/useMemo
+              #(wgeom/build-thick-polyline-geom points world-w)
+              #js [points world-w])]
+    (r3f/use-dispose! geom)
+    (when geom
+      [:mesh {:geometry geom}
+       [:meshStandardMaterial {:color stroke :side THREE/DoubleSide
+                               :roughness 0.4 :metalness 0.05
+                               :transparent (< opacity 0.99)
+                               :opacity opacity}]])))
+
+(defn- thin-polyline-el
   [{:keys [points stroke opacity]}]
   (let [geom (react/useMemo #(make-line-geometry points) #js [points])
         mat (react/useMemo
@@ -167,42 +184,42 @@ void main() {
     (when (>= (count points) 2)
       [:primitive {:object line}])))
 
-(defn- make-poly-geometry
-  [pts depth]
-  (let [shape (THREE/Shape.)
-        [x0 y0] (first pts)]
-    (.moveTo shape x0 y0)
-    (doseq [[x y] (rest pts)]
-      (.lineTo shape x y))
-    (.closePath shape)
-    (if (> depth 0.002)
-      (THREE/ExtrudeGeometry. shape #js {:depth depth :bevelEnabled false})
-      (THREE/ShapeGeometry. shape))))
+(defn- polyline-el
+  [{:keys [id points stroke-width] :as ln} vp]
+  (if (and (>= (count points) 2) (>= (or stroke-width 1.5) 1.8))
+    ^{:key id} [:f> thick-polyline-mesh ln vp]
+    ^{:key id} [:f> thin-polyline-el ln]))
 
 (defn- poly-mesh
   [{:keys [points z depth fill opacity]}]
   (let [geom (react/useMemo
               #(when (>= (count points) 3)
-                 (make-poly-geometry points depth))
-              #js [points depth])]
+                 (wgeom/build-polygon-geom points {:z z :depth depth}))
+              #js [points z depth])]
     (r3f/use-dispose! geom)
     (when geom
-      [:mesh {:position [0.0 0.0 z] :geometry geom}
+      [:mesh {:geometry geom}
        [:meshStandardMaterial {:color fill :side THREE/DoubleSide
-                               :roughness 0.5 :transparent true
+                               :roughness 0.5 :metalness 0.08
+                               :transparent (< opacity 0.99)
                                :opacity opacity}]])))
 
 (defn- arc-mesh
-  [{:keys [pos r-outer r-inner start-angle end-angle fill opacity]}]
-  (let [theta (- end-angle start-angle)]
-    [:mesh {:position pos}
-     [:ringGeometry {:args [(max 0.0 r-inner) (max 0.002 r-outer)
-                            24 1 start-angle (max 0.01 theta)]}]
-     [:meshStandardMaterial {:color fill :side THREE/DoubleSide
-                             :transparent (< opacity 0.99) :opacity opacity}]]))
+  [{:keys [pos r-outer r-inner start-angle end-angle depth fill opacity]}]
+  (let [geom (react/useMemo
+              #(wgeom/build-arc-geom r-inner r-outer start-angle end-angle
+                                     {:segments 28 :depth (or depth 0.0)})
+              #js [r-inner r-outer start-angle end-angle depth])]
+    (r3f/use-dispose! geom)
+    (when geom
+      [:mesh {:position pos :geometry geom}
+       [:meshStandardMaterial {:color fill :side THREE/DoubleSide
+                               :roughness 0.48 :metalness 0.12
+                               :transparent (< opacity 0.99)
+                               :opacity opacity}]])))
 
-(defn- ribbon-mesh
-  [{:keys [source target width fill opacity]}]
+(defn- straight-ribbon-mesh
+  [{:keys [id source target width fill opacity]}]
   (let [[sx sy sz] source
         [tx ty tz] target
         mx (* 0.5 (+ sx tx))
@@ -210,14 +227,36 @@ void main() {
         dx (- tx sx) dy (- ty sy)
         len (max 0.002 (js/Math.hypot dx dy))
         ang (js/Math.atan2 dy dx)]
+    ^{:key id}
     [:mesh {:position [mx my (* 0.5 (+ sz tz))] :rotation [0.0 0.0 ang]}
      [:planeGeometry {:args [len (max 0.002 width)]}]
      [:meshStandardMaterial {:color fill :side THREE/DoubleSide
                              :transparent true :opacity opacity}]]))
 
+(defn- quad-ribbon-mesh
+  [{:keys [mode s0 s1 t0 t1 center depth fill opacity]}]
+  (let [geom (react/useMemo
+              #(wgeom/build-bezier-ribbon-geom
+                s0 s1 t0 t1 {:mode mode :center center
+                             :segments 20 :depth (or depth 0.0)})
+              #js [mode s0 s1 t0 t1 center depth])]
+    (r3f/use-dispose! geom)
+    (when geom
+      [:mesh {:geometry geom}
+       [:meshStandardMaterial {:color fill :side THREE/DoubleSide
+                               :roughness 0.45 :metalness 0.08
+                               :transparent true :opacity opacity}]])))
+
+(defn- ribbon-mesh
+  [{:keys [id mode s0 s1 t0 t1] :as rb}]
+  (if (and s0 s1 t0 t1 (not= mode :straight))
+    ^{:key id} [:f> quad-ribbon-mesh rb]
+    (straight-ribbon-mesh rb)))
+
 (defn- axis-el
-  [{:keys [p0 p1 stroke]}]
-  [:f> polyline-el {:points [p0 p1] :stroke stroke :opacity 0.85}])
+  [{:keys [id p0 p1 stroke]} vp]
+  (polyline-el {:id id :points [p0 p1] :stroke stroke :opacity 0.85
+                :stroke-width 1.0} vp))
 
 (defn- label-el
   [{:keys [id pos text fill font-size]} ortho?]
@@ -313,7 +352,7 @@ void main() {
   [plan plot-ir opts]
   (let [{:keys [points rects arcs ribbons lines beziers polys axes labels
                 images]} (:batches plan)
-        engine (:engine plan)
+        engine (:engine plan) vp (:viewport plan)
         morph-u (effective-morph-u plot-ir opts)
         has-div? (boolean (some #(= "divider" (:id %)) lines))]
     [:group {:name (str "ir-" (:ir-id plan))}
@@ -321,12 +360,12 @@ void main() {
        [:f> points-batch {:items points :engine engine :morph-t morph-u}])
      (for [rt rects] (rect-mesh rt))
      (for [pl polys] ^{:key (:id pl)} [:f> poly-mesh pl])
-     (for [ac arcs] ^{:key (:id ac)} (arc-mesh ac))
-     (for [rb ribbons] ^{:key (:id rb)} (ribbon-mesh rb))
-     (for [ln lines] ^{:key (:id ln)} [:f> polyline-el ln])
-     (for [bz beziers] ^{:key (:id bz)} [:f> polyline-el bz])
-     (for [ax axes] ^{:key (:id ax)} (axis-el ax))
-     (for [im images] ^{:key (:id im)} (image-el im opts has-div?))
+     (for [ac arcs] ^{:key (:id ac)} [:f> arc-mesh ac])
+     (for [rb ribbons] (ribbon-mesh rb))
+     (for [ln lines] (polyline-el ln vp))
+     (for [bz beziers] (polyline-el bz vp))
+     (for [ax axes] (axis-el ax vp))
+     (for [im images] (image-el im opts has-div?))
      (when (not= false (:show-labels? opts))
        (for [lb labels] (label-el lb (= engine :r3f-2d))))]))
 

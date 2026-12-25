@@ -282,10 +282,10 @@ Keep each check verified before moving to the next wave.
 - [x] Gate: each block renders in **2D SVG** and **2D/3D WebGL** from one IR.
 
 ### Wave 2 — Flows, Curves & Maps (`timeseries`, `chord`, `sankey`, `maps`)
-- [ ] Add thick instanced polylines and Bézier ribbon strip `BufferGeometry`.
-- [ ] Implement pure `.cljc` `sankey` solver and `chord` angle solver.
-- [ ] Add Mercator projection + `earcut` choropleth fills to `topojson.cljc`.
-- [ ] Gate (PBT): flow conservation (`sum(in) == sum(out)` within `1e-6`),
+- [x] Add thick instanced polylines and Bézier ribbon strip `BufferGeometry`.
+- [x] Implement pure `.cljc` `sankey` solver and `chord` angle solver.
+- [x] Add Mercator projection + `earcut` choropleth fills to `topojson.cljc`.
+- [x] Gate (PBT): flow conservation (`sum(in) == sum(out)` within `1e-6`),
   non-negative widths, deterministic ordering.
 
 ### Wave 3 — Hierarchies & Time (`tree`, `treemap`, `circlepacking`, `movingbubbles`)

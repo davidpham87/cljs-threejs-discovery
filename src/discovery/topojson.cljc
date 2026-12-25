@@ -1,7 +1,8 @@
 (ns discovery.topojson
   "Pure cross-platform (.cljc) TopoJSON v1 decoder and spherical projections.
    Zero Three.js, React, Reagent, or DOM imports."
-  (:require [discovery.math :as m]
+  (:require [discovery.layouts.geo-mercator :as merc]
+            [discovery.math :as m]
             [discovery.platform :as p]))
 
 (def sample-topology
@@ -26,33 +27,50 @@
 (defn decode-arc
   "Decodes a delta-encoded TopoJSON arc into [[lon lat] ...] degrees."
   [raw-arc [sx sy] [tx ty]]
-  (let [sx (double (or sx 1.0))
-        sy (double (or sy 1.0))
-        tx (double (or tx 0.0))
-        ty (double (or ty 0.0))]
-    (loop [pts (seq raw-arc) ax 0.0 ay 0.0 out (transient [])]
-      (if-let [[dx dy] (first pts)]
-        (let [nx (+ ax (double dx))
-              ny (+ ay (double dy))]
-          (recur (next pts) nx ny
-                 (conj! out [(+ (* nx sx) tx) (+ (* ny sy) ty)])))
-        (persistent! out)))))
+  (if-not (sequential? raw-arc)
+    []
+    (let [sx (if (p/finite? sx) (double sx) 1.0)
+          sy (if (p/finite? sy) (double sy) 1.0)
+          tx (if (p/finite? tx) (double tx) 0.0)
+          ty (if (p/finite? ty) (double ty) 0.0)]
+      (loop [pts (seq raw-arc) ax 0.0 ay 0.0 out (transient [])]
+        (if-not pts
+          (persistent! out)
+          (let [pt (first pts)]
+            (if (and (sequential? pt) (>= (count pt) 2)
+                     (p/finite? (nth pt 0)) (p/finite? (nth pt 1)))
+              (let [nx (+ ax (double (nth pt 0)))
+                    ny (+ ay (double (nth pt 1)))]
+                (recur (next pts) nx ny
+                       (conj! out [(+ (* nx sx) tx) (+ (* ny sy) ty)])))
+              (recur (next pts) ax ay out))))))))
 
 (defn decode-arcs
   "Decodes all quantized delta-encoded arcs in a TopoJSON topology."
   [topology]
-  (let [{:keys [scale translate]} (:transform topology)]
-    (mapv #(decode-arc % (or scale [1.0 1.0]) (or translate [0.0 0.0]))
-          (:arcs topology))))
+  (let [arcs (when (map? topology) (:arcs topology))
+        {:keys [scale translate]} (when (map? topology) (:transform topology))]
+    (if-not (sequential? arcs)
+      []
+      (mapv #(decode-arc % (or scale [1.0 1.0]) (or translate [0.0 0.0]))
+            arcs))))
 
 (defn resolve-arc-ref
   "Resolves an arc index; negative indices use bit-not to reverse the arc."
   [decoded-arcs idx]
-  (if (neg? idx)
-    (if-let [arc (nth decoded-arcs (bit-not idx) nil)]
-      (into [] (rseq arc))
-      [])
-    (or (nth decoded-arcs idx nil) [])))
+  (if-not (and (sequential? decoded-arcs) (integer? idx))
+    []
+    (let [n (count decoded-arcs)]
+      (if (neg? idx)
+        (let [rev-idx (bit-not idx)]
+          (if (and (>= rev-idx 0) (< rev-idx n))
+            (if-let [arc (nth decoded-arcs rev-idx nil)]
+              (into [] (rseq arc))
+              [])
+            []))
+        (if (< idx n)
+          (or (nth decoded-arcs idx nil) [])
+          [])))))
 
 (defn stitch-ring
   "Stitches consecutive arc refs into a ring, dropping seam duplicates."
@@ -85,11 +103,13 @@
 
 (defn- unwrap-lon
   [prev lon]
-  (loop [u (double lon)]
-    (let [d (- u prev)]
-      (cond (> d 180.0) (recur (- u 360.0))
-            (< d -180.0) (recur (+ u 360.0))
-            :else u))))
+  (if-not (and (p/finite? prev) (p/finite? lon))
+    (if (p/finite? prev) (double prev) 0.0)
+    (let [p0 (double prev)
+          d (+ (- (double lon) p0) 180.0)]
+      (if-not (p/finite? d)
+        p0
+        (+ p0 (- (mod d 360.0) 180.0))))))
 
 (defn unwrap-ring
   "Unwraps consecutive ring longitudes so adjacent steps span <= 180 deg."
@@ -161,3 +181,34 @@
    (reduce (fn [acc arc] (append-arc-segments! acc arc radius))
            (transient [])
            (decode-arcs topology))))
+
+(defn topology->features
+  "Extracts polygon features [{:id :rings :props}] from a TopoJSON topology."
+  ([topology] (topology->features topology :countries))
+  ([topology object-key]
+   (let [decoded (decode-arcs topology)
+         obj (or (get-in topology [:objects object-key])
+                 (get-in topology [:objects :countries])
+                 (get-in topology [:objects :land]))
+         geoms (cond
+                 (nil? obj) []
+                 (= "GeometryCollection" (:type obj)) (:geometries obj)
+                 :else [obj])]
+     (mapv (fn [idx g]
+             {:id (str (or (:id g) (get-in g [:properties :id]) idx))
+              :name (or (get-in g [:properties :name]) (:id g) (str "R" idx))
+              :props (or (:properties g) {})
+              :rings (geometry->rings decoded g)})
+           (range)
+           geoms))))
+
+(defn topology->mercator-rings
+  "Extracts land/country rings and aspect-fits them into [pad..1-pad]."
+  ([topology] (topology->mercator-rings topology {}))
+  ([topology opts]
+   (merc/fit-bounds (topology->land-rings topology) opts)))
+
+(defn triangulate-ring
+  "Ear-clips a 2D polygon ring into triangle triples via geo-mercator."
+  [ring]
+  (merc/triangulate-ring ring))

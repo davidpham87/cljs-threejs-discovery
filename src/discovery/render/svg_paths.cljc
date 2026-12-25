@@ -49,36 +49,48 @@
 (defn shape-path
   "Returns SVG path 'd' for :square, :diamond, or :triangle, else nil."
   [shape cx cy r]
-  (case shape
-    :square (str "M" (fmt-num (- cx r)) "," (fmt-num (- cy r))
-                 "h" (fmt-num (* 2.0 r)) "v" (fmt-num (* 2.0 r))
-                 "h" (fmt-num (* -2.0 r)) "Z")
-    :diamond (str "M" (fmt-num cx) "," (fmt-num (- cy r))
-                  "L" (fmt-num (+ cx r)) "," (fmt-num cy)
-                  "L" (fmt-num cx) "," (fmt-num (+ cy r))
-                  "L" (fmt-num (- cx r)) "," (fmt-num cy) "Z")
-    :triangle (str "M" (fmt-num cx) "," (fmt-num (- cy r))
-                   "L" (fmt-num (+ cx r)) "," (fmt-num (+ cy r))
-                   "L" (fmt-num (- cx r)) "," (fmt-num (+ cy r)) "Z")
-    nil))
+  (let [cx (safe-num cx 0.0)
+        cy (safe-num cy 0.0)
+        r (max 0.0 (safe-num r 0.0))]
+    (case shape
+      :square (str "M" (fmt-num (- cx r)) "," (fmt-num (- cy r))
+                   "h" (fmt-num (* 2.0 r)) "v" (fmt-num (* 2.0 r))
+                   "h" (fmt-num (* -2.0 r)) "Z")
+      :diamond (str "M" (fmt-num cx) "," (fmt-num (- cy r))
+                    "L" (fmt-num (+ cx r)) "," (fmt-num cy)
+                    "L" (fmt-num cx) "," (fmt-num (+ cy r))
+                    "L" (fmt-num (- cx r)) "," (fmt-num cy) "Z")
+      :triangle (str "M" (fmt-num cx) "," (fmt-num (- cy r))
+                     "L" (fmt-num (+ cx r)) "," (fmt-num (+ cy r))
+                     "L" (fmt-num (- cx r)) "," (fmt-num (+ cy r)) "Z")
+      nil)))
 
 (defn polar-xy
   "Converts polar offset (r, angle) around (cx, cy) into SVG coordinates."
   [cx cy r angle y-flip?]
-  (let [sy (p/sin angle)]
-    [(+ cx (* r (p/cos angle)))
+  (let [cx (safe-num cx 0.0)
+        cy (safe-num cy 0.0)
+        r (safe-num r 0.0)
+        a (safe-num angle 0.0)
+        sy (p/sin a)]
+    [(+ cx (* r (p/cos a)))
      (if y-flip? (- cy (* r sy)) (+ cy (* r sy)))]))
 
 (defn full-ring-subpath
   "Builds a closed circular SVG subpath from two semicircular arcs."
   [cx cy r a0 sweep y-flip?]
-  (let [mid (+ a0 p/pi)
+  (let [cx (safe-num cx 0.0)
+        cy (safe-num cy 0.0)
+        r (max 0.0 (safe-num r 0.0))
+        a0 (safe-num a0 0.0)
+        sw (if (= 1 sweep) 1 0)
+        mid (+ a0 p/pi)
         [x0 y0] (polar-xy cx cy r a0 y-flip?)
         [xm ym] (polar-xy cx cy r mid y-flip?)]
     (str "M" (fmt-num x0) "," (fmt-num y0)
-         " A" (fmt-num r) "," (fmt-num r) " 0 0," sweep
+         " A" (fmt-num r) "," (fmt-num r) " 0 0," sw
          " " (fmt-num xm) "," (fmt-num ym)
-         " A" (fmt-num r) "," (fmt-num r) " 0 0," sweep
+         " A" (fmt-num r) "," (fmt-num r) " 0 0," sw
          " " (fmt-num x0) "," (fmt-num y0) " Z")))
 
 (defn- annular-wedge-d
@@ -94,12 +106,24 @@
          " A" (fmt-num r-in) "," (fmt-num r-in) " 0 " large? ","
          (- 1 sweep) " " (fmt-num ix0) "," (fmt-num iy0) " Z")))
 
+(defn- wedge-arc-flags
+  [a0 a1 y-flip?]
+  (let [raw-span (- a1 a0)
+        large? (if (or (not (p/finite? raw-span)) (> (p/abs raw-span) p/pi))
+                 1 0)
+        base-sw (if (>= a1 a0) 1 0)]
+    [large? (if y-flip? (- 1 base-sw) base-sw)]))
+
 (defn wedge-path-d
   "Builds an SVG path 'd' for a pie wedge or annular arc sector."
   [cx cy r-out r-in a0 a1 y-flip?]
-  (let [large? (if (> (p/abs (- a1 a0)) p/pi) 1 0)
-        base-sw (if (>= a1 a0) 1 0)
-        sweep (if y-flip? (- 1 base-sw) base-sw)
+  (let [cx (safe-num cx 0.0)
+        cy (safe-num cy 0.0)
+        r-out (max 0.0 (safe-num r-out 0.0))
+        r-in (max 0.0 (min r-out (safe-num r-in 0.0)))
+        a0 (safe-num a0 0.0)
+        a1 (safe-num a1 0.0)
+        [large? sweep] (wedge-arc-flags a0 a1 y-flip?)
         [x0 y0] (polar-xy cx cy r-out a0 y-flip?)
         [x1 y1] (polar-xy cx cy r-out a1 y-flip?)]
     (if (pos? r-in)
@@ -110,10 +134,12 @@
            " " (fmt-num x1) "," (fmt-num y1) " Z"))))
 
 (defn- ribbon-ctrl-pts
-  [sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1]
-  (let [horiz? (> (p/abs (- sy0 sy1)) (p/abs (- sx0 sx1)))
-        cx (* 0.25 (+ sx0 sx1 tx0 tx1))
-        cy (* 0.25 (+ sy0 sy1 ty0 ty1))
+  [sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1 mode center]
+  (let [horiz? (if mode
+                 (= mode :sankey)
+                 (> (p/abs (- sy0 sy1)) (p/abs (- sx0 sx1))))
+        cx (if center (nth center 0) (* 0.25 (+ sx0 sx1 tx0 tx1)))
+        cy (if center (nth center 1) (* 0.25 (+ sy0 sy1 ty0 ty1)))
         mx0 (* 0.5 (+ sx0 tx0))
         mx1 (* 0.5 (+ tx1 sx1))]
     (if horiz?
@@ -121,13 +147,16 @@
       [cx cy cx cy cx cy cx cy])))
 
 (defn- quad-ribbon-d
-  [ctx s t]
+  [ctx s t mode center]
   (let [pts [(map-x ctx (nth s 0 0.0)) (map-y ctx (nth s 1 0.0))
              (map-x ctx (nth s 2 0.0)) (map-y ctx (nth s 3 0.0))
              (map-x ctx (nth t 0 1.0)) (map-y ctx (nth t 1 1.0))
              (map-x ctx (nth t 2 1.0)) (map-y ctx (nth t 3 1.0))]
         [sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1] pts
-        [c1x c1y c2x c2y d1x d1y d2x d2y] (apply ribbon-ctrl-pts pts)]
+        ctr (when (and (sequential? center) (>= (count center) 2))
+              [(map-x ctx (nth center 0)) (map-y ctx (nth center 1))])
+        [c1x c1y c2x c2y d1x d1y d2x d2y]
+        (ribbon-ctrl-pts sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1 mode ctr)]
     (str "M" (fmt-num sx0) "," (fmt-num sy0)
          " C" (fmt-num c1x) "," (fmt-num c1y)
          " " (fmt-num c2x) "," (fmt-num c2y)
@@ -156,10 +185,10 @@
 
 (defn ribbon-path-d
   "Builds SVG path 'd' for a quad or endpoint-pair cubic ribbon."
-  [ctx {:keys [source target width]}]
+  [ctx {:keys [source target width mode center]}]
   (if (and (sequential? source) (>= (count source) 4)
            (sequential? target) (>= (count target) 4))
-    (quad-ribbon-d ctx source target)
+    (quad-ribbon-d ctx source target mode center)
     (straight-ribbon-d ctx source target width)))
 
 (defn bezier-path-d

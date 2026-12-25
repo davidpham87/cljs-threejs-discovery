@@ -18,6 +18,7 @@
            :engine :r3f-3d
            :split 0.5
            :morph-t 0.35
+           :focus-t 50.0
            :contours? true
            :ramp :viridis
            :show-labels? true
@@ -29,9 +30,10 @@
   (let [bid (:block-id st)
         base {:contours? (:contours? st)
               :morph-t (:morph-t st)
+              :focus-t (:focus-t st)
               :split (:split st)
               :show-labels? (:show-labels? st)}]
-    (if (#{:heatmap :matrix} bid)
+    (if (#{:heatmap :matrix :maps} bid)
       (assoc base :ramp (or (:ramp st)
                             (if (= bid :matrix) :rd-bu :viridis)))
       base)))
@@ -138,7 +140,7 @@
        (name rp)])]])
 
 (defn- block-controls
-  [{:keys [block-id engine split morph-t contours? ramp show-labels?]}]
+  [{:keys [block-id engine split morph-t focus-t contours? ramp show-labels?]}]
   [:div.ir-block-controls
    [engine-switcher engine]
    [toggle-control "Show Labels" show-labels?
@@ -149,10 +151,13 @@
    (when (= block-id :particles)
      [range-control "ir-morph" "Morph t" morph-t 0.0 1.0 0.02
       #(swap! !viewer assoc :morph-t %)])
+   (when (= block-id :timeseries)
+     [range-control "ir-focus" "Focus t" focus-t 0.0 100.0 2.0
+      #(swap! !viewer assoc :focus-t %)])
    (when (= block-id :scatter)
      [toggle-control "KDE Contours" contours?
       #(swap! !viewer assoc :contours? %)])
-   (when (#{:heatmap :matrix} block-id)
+   (when (#{:heatmap :matrix :maps} block-id)
      [ramp-switcher ramp])])
 
 (defn- ir-report-summary

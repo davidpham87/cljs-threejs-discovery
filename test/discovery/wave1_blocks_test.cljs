@@ -106,9 +106,10 @@
 
 (deftest wave1-registry-and-dual-target-parity-test
   (testing "catalog exposes all 6 Wave 1 blocks and rejects unknown IDs"
-    (is (= [:violin :scatter :heatmap :matrix :particles :imageslider]
-           bcat/block-ids))
-    (is (= 6 (count bcat/blocks)))
+    (let [reg (set bcat/block-ids)]
+      (is (every? reg [:violin :scatter :heatmap :matrix
+                       :particles :imageslider])))
+    (is (>= (count bcat/blocks) 6))
     (is (thrown? js/Error (bcat/build-default :no-such-block))))
   (testing "every Wave 1 block validates & matches across SVG, r3f-2d, r3f-3d"
     (doseq [bid bcat/block-ids]

@@ -8,12 +8,23 @@
   #?(:clj (int (.charAt s (int i)))
      :cljs (.charCodeAt s i)))
 
+(defn- xml-nonchar?
+  [cp]
+  (or (<= 0xfdd0 cp 0xfdef)
+      (= (bit-and cp 0xfffe) 0xfffe)))
+
 (defn- xml-invalid-unit?
   [c]
   (or (<= 0x0000 c 0x0008)
       (= c 0x000b) (= c 0x000c)
       (<= 0x000e c 0x001f)
-      (= c 0xfffe) (= c 0xffff)))
+      (xml-nonchar? c)))
+
+(defn- surrogate-cp
+  [hi lo]
+  (+ 0x10000
+     (bit-shift-left (- hi 0xd800) 10)
+     (- lo 0xdc00)))
 
 (defn- step-xml-char
   [^String s i n]
@@ -22,7 +33,8 @@
       (and (<= 0xd800 c 0xdbff)
            (< (inc i) n)
            (<= 0xdc00 (char-code-at s (inc i)) 0xdfff))
-      [(subs s i (+ i 2)) (+ i 2)]
+      (let [cp (surrogate-cp c (char-code-at s (inc i)))]
+        [(when-not (xml-nonchar? cp) (subs s i (+ i 2))) (+ i 2)])
       (or (<= 0xd800 c 0xdfff) (xml-invalid-unit? c))
       [nil (inc i)]
       :else [(subs s i (inc i)) (inc i)])))
@@ -81,6 +93,17 @@
     (empty? (str raw)) "id-empty"
     :else (str "id-v-" (apply str (map encode-id-char (str raw))))))
 
+(defn- nonchar-or-format?
+  [cp]
+  (or (<= 0xd800 cp 0xdfff)
+      (xml-nonchar? cp)
+      (<= 0xfff9 cp 0xfffb)
+      (= cp 0x110bd) (= cp 0x110cd)
+      (<= 0x13430 cp 0x1343f) (<= 0x1bca0 cp 0x1bca3)
+      (<= 0x1d173 cp 0x1d17a) (>= cp 0xe0000)
+      #?(:clj (= (Character/getType (int cp)) Character/FORMAT)
+         :cljs false)))
+
 (defn- forbidden-cp?
   [cp]
   (or (<= 0x0000 cp 0x001f)
@@ -93,14 +116,9 @@
       (<= 0x2000 cp 0x200f) (<= 0x2028 cp 0x202f)
       (<= 0x205f cp 0x206f) (= cp 0x2236) (= cp 0x2800)
       (= cp 0x3000) (= cp 0x3164)
-      (<= 0xd800 cp 0xdfff) (= cp 0xfe13) (= cp 0xfe55) (= cp 0xfeff)
+      (= cp 0xfe13) (= cp 0xfe55) (= cp 0xfeff)
       (= cp 0xff0f) (= cp 0xff1a) (= cp 0xff3c) (= cp 0xffa0)
-      (<= 0xfff9 cp 0xfffb) (<= 0xfffe cp 0xffff)
-      (= cp 0x110bd) (= cp 0x110cd)
-      (<= 0x13430 cp 0x1343f) (<= 0x1bca0 cp 0x1bca3)
-      (<= 0x1d173 cp 0x1d17a) (>= cp 0xe0000)
-      #?(:clj (= (Character/getType (int cp)) Character/FORMAT)
-         :cljs false)))
+      (nonchar-or-format? cp)))
 
 (defn- code-point-at
   [^String s i]

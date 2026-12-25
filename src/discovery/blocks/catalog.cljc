@@ -1,16 +1,19 @@
 (ns discovery.blocks.catalog
   "Open pure .cljc registry and multimethod dispatch for IR chart blocks.
-   Wave 1 registers 6 clean-room blocks: violin, scatter, heatmap, matrix,
-   particles, and imageslider."
-  (:require [discovery.blocks.heatmap :as heatmap]
+   Registers Wave 1 (6) and Wave 2 (4) clean-room blocks: 10 total."
+  (:require [discovery.blocks.chord :as chord]
+            [discovery.blocks.heatmap :as heatmap]
             [discovery.blocks.imageslider :as imageslider]
+            [discovery.blocks.maps :as maps]
             [discovery.blocks.matrix :as matrix]
             [discovery.blocks.particles :as particles]
+            [discovery.blocks.sankey :as sankey]
             [discovery.blocks.scatter :as scatter]
+            [discovery.blocks.timeseries :as timeseries]
             [discovery.blocks.violin :as violin]))
 
 (def blocks
-  "Ordered vector of registered Wave 1 block descriptor maps."
+  "Ordered vector of registered block descriptor maps."
   [{:block/id :violin
     :block/title "Violin"
     :block/wave 1
@@ -53,7 +56,35 @@
     :block/category :comparison
     :block/description "Split before/after image comparison (SVG & GL wipe)."
     :block/default-engine :svg
-    :block/default-data imageslider/default-data}])
+    :block/default-data imageslider/default-data}
+   {:block/id :timeseries
+    :block/title "Timeseries"
+    :block/wave 2
+    :block/category :temporal
+    :block/description "Multi-series :time scale lines with bisect focus."
+    :block/default-engine :r3f-2d
+    :block/default-data timeseries/default-data}
+   {:block/id :chord
+    :block/title "Chord"
+    :block/wave 2
+    :block/category :flow
+    :block/description "Circular chord diagram with sub-arc ribbon slots."
+    :block/default-engine :r3f-3d
+    :block/default-data chord/default-data}
+   {:block/id :sankey
+    :block/title "Sankey"
+    :block/wave 2
+    :block/category :flow
+    :block/description "Iterative relaxation flow diagram with cubic bands."
+    :block/default-engine :r3f-3d
+    :block/default-data sankey/default-data}
+   {:block/id :maps
+    :block/title "Maps"
+    :block/wave 2
+    :block/category :geo
+    :block/description "Mercator choropleth with ear-clipped 3D extrusion."
+    :block/default-engine :r3f-3d
+    :block/default-data maps/default-data}])
 
 (def by-id
   "Lookup map from :block/id keyword to block descriptor map."
@@ -74,6 +105,11 @@
 (defmethod build-block :particles [_ data opts] (particles/build-ir data opts))
 (defmethod build-block :imageslider [_ data opts]
   (imageslider/build-ir data opts))
+(defmethod build-block :timeseries [_ data opts]
+  (timeseries/build-ir data opts))
+(defmethod build-block :chord [_ data opts] (chord/build-ir data opts))
+(defmethod build-block :sankey [_ data opts] (sankey/build-ir data opts))
+(defmethod build-block :maps [_ data opts] (maps/build-ir data opts))
 
 (defmethod build-block :default
   [block-id _ _]
