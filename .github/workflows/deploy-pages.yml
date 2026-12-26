@@ -35,10 +35,13 @@ jobs:
       - name: Run unit tests
         run: npm test
       - name: Build production release
-        run: npm run release
+        run: |
+          npm run release
+          npx shadow-cljs release sketchbook
       - name: Prepare Pages artifact
         run: |
-          rm -rf public/js/cljs-runtime public/js/manifest.edn
+          rm -rf public/js/cljs-runtime public/js/manifest.edn \
+            public/js/sketchbook/cljs-runtime public/js/sketchbook/manifest.edn
           touch public/.nojekyll
       - name: Setup Pages
         uses: actions/configure-pages@v5
