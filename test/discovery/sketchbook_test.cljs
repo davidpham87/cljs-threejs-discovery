@@ -10,7 +10,8 @@
             [discovery.render.svg :as svg]
             [discovery.render.svg-xml :as xml]
             [discovery.sketchbook.catalog :as skcat]
-            [discovery.sketchbook.massive :as massive]))
+            [discovery.sketchbook.massive :as massive]
+            [discovery.sketchbook.scale-gen :as sgen]))
 
 (deftest sketchbook-covers-all-20-blocks-test
   (testing "every registered IR block has 3 structured test.check presets"
@@ -80,6 +81,21 @@
       (is (false? (:safe-auto? est5)))
       (is (true? (:opt-in-ok? est5)))
       (is (false? (:opt-in-ok? est100))))))
+
+(deftest all-20-blocks-support-5k-and-100k-test
+  (testing "every block supports test.check-seeded :5k and :100k scales"
+    (doseq [bid bcat/block-ids
+            sc-id [:5k :100k]
+            :let [pkt (sgen/generate-scaled bid nil sc-id 42 {})
+                  min-raw (if (= sc-id :100k) 99000 4900)]]
+      (is (>= (:scale/raw-count pkt) min-raw)
+          (str "Raw count too low for " bid " " sc-id))
+      (is (js/Number.isFinite (:scale/gen-ms pkt)))
+      (if (= :ir-agg (:scale/render-mode pkt))
+        (is (:valid? (ir/validate-ir (:scale/ir pkt)))
+            (str "Aggregated IR invalid for " bid " " sc-id))
+        (is (pos? (:scale/gpu-bytes pkt))
+            (str "Missing GPU bytes for " bid " " sc-id))))))
 
 (deftest sketchbook-usage-snippet-test
   (testing "usage snippets reference block, preset, seed, and engine"

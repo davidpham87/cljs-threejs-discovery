@@ -1,8 +1,7 @@
 (ns discovery.sketchbook.app
   "Interactive Sketchbook app showcasing all 20 Plot IR blocks with live
-   clojure.test.check structured dataset generators, SVG/2D/3D switching,
-   copyable usage snippets, SVG download, live property checks, and
-   WebGL-only 5k / 100k point-cloud scaling demos."
+   clojure.test.check structured datasets at Std, 5k, and 100k scale across
+   SVG, 2D Ortho WebGL, and 3D Perspective WebGL."
   (:require [cljs.pprint :as pprint]
             [discovery.blocks.catalog :as bcat]
             [discovery.blocks.shared-chrome :as chrome]
@@ -12,8 +11,8 @@
             [discovery.render.svg :as svg]
             [discovery.render.svg-xml :as xml]
             [discovery.sketchbook.catalog :as skcat]
-            [discovery.sketchbook.massive :as massive]
-            [discovery.sketchbook.massive-view :as mview]
+            [discovery.sketchbook.scale-gen :as sgen]
+            [discovery.sketchbook.scale-view :as sview]
             [discovery.stage-contract :as sc]
             [discovery.ui.stage :as stage]
             [reagent.core :as r]
@@ -21,19 +20,16 @@
 
 (def ^:private engines [:svg :r3f-2d :r3f-3d])
 (defonce ^:private root-ref (atom nil))
-(defonce ^:private !massive-cache (atom nil))
+(defonce ^:private !scale-cache (atom nil))
 
 (defn- first-preset-id
   [block-id]
   (:preset/id (first (skcat/presets-for block-id))))
 
 (defonce ^:private !state
-  (r/atom {:mode :block
-           :block-id :chord
+  (r/atom {:block-id :chord
            :preset-id :hub
-           :massive-scale :5k
-           :massive-preset :galaxy
-           :svg-bench nil
+           :scale :std
            :engine :r3f-3d
            :theme :dark
            :seed 42
@@ -47,31 +43,34 @@
            :copied? false
            :view-reset-token 0}))
 
-(defn- get-massive-buf
-  [preset-id scale-id seed]
-  (let [key [preset-id scale-id (long seed)]
-        cached @!massive-cache]
-    (if (= (:key cached) key)
-      (:buf cached)
-      (let [buf (massive/generate-buffer
-                 preset-id (massive/count-for-scale scale-id) seed)]
-        (reset! !massive-cache {:key key :buf buf})
-        buf))))
+(defn- get-scale-packet
+  [bid pid scale-id seed opts]
+  (let [ck [bid pid scale-id (long seed) (select-keys opts [:ramp :show-labels?])]
+        cached @!scale-cache]
+    (if (= (:key cached) ck)
+      (:packet cached)
+      (let [pkt (sgen/generate-scaled bid pid scale-id seed opts)]
+        (reset! !scale-cache {:key ck :packet pkt})
+        pkt))))
 
 (defn- select-block!
   [bid]
   (let [spec (get bcat/by-id bid)]
     (swap! !state assoc
-           :mode :block :block-id bid :preset-id (first-preset-id bid)
+           :block-id bid :preset-id (first-preset-id bid)
            :engine (or (:block/default-engine spec) :r3f-2d)
            :ramp (if (= bid :matrix) :rd-bu :viridis)
            :check-result nil :copied? false)))
 
-(defn- select-massive!
+(defn- select-scale!
   [scale-id]
-  (swap! !state assoc :mode :massive :massive-scale scale-id
-         :engine (if (= :svg (:engine @!state)) :r3f-3d (:engine @!state))
-         :svg-bench nil :copied? false))
+  (swap! !state
+         (fn [s]
+           (let [gpu? (and (not= :std scale-id)
+                           (sgen/gpu-mode? (:block-id s)))]
+             (assoc s :scale scale-id :check-result nil :copied? false
+                    :engine (if (and gpu? (= :svg (:engine s)))
+                              :r3f-3d (:engine s)))))))
 
 (defn- step-block!
   [delta]
@@ -82,10 +81,8 @@
 
 (defn- shuffle-seed!
   []
-  (let [next-seed (inc (mod (+ (* 1103515245 (long (:seed @!state))) 12345)
-                            99999))]
-    (swap! !state assoc :seed next-seed :check-result nil
-           :svg-bench nil :copied? false)))
+  (let [nxt (inc (mod (+ (* 1103515245 (long (:seed @!state))) 12345) 99999))]
+    (swap! !state assoc :seed nxt :check-result nil :copied? false)))
 
 (defn- run-check!
   []
@@ -95,7 +92,7 @@
 
 (defn- download-svg!
   [block-id plot-ir theme]
-  (when (exists? js/document)
+  (when (and plot-ir (exists? js/document))
     (let [bg (:bg (chrome/theme-for theme))
           tree (svg/render-ir plot-ir {:width 800 :height 500 :padding 40
                                        :y-flip? true :background bg})
@@ -141,43 +138,45 @@
     [:h1 "CLJS IR Blocks Sketchbook"]
     [:span subtitle]]
    [:div.header-actions
-    (when (= :block (:mode st))
-      [:<>
-       [:button.action-btn {:type "button" :on-click #(step-block! -1)} "Prev"]
-       [:button.action-btn {:type "button" :on-click #(step-block! 1)} "Next"]])
+    [:button.action-btn {:type "button" :on-click #(step-block! -1)} "Prev"]
+    [:button.action-btn {:type "button" :on-click #(step-block! 1)} "Next"]
     [:button.action-btn {:type "button" :on-click shuffle-seed!}
      (str "Seed: " (:seed st) " ↻")]
     [:a.action-btn.sketch-link {:href "index.html"} "Discovery Studio"]]])
 
-(defn- massive-nav-items
-  [mode scale-id]
-  (for [{:scale/keys [id label]} massive/scales]
-    ^{:key id}
-    [:li
-     [:button.lesson-btn
-      {:type "button"
-       :aria-current (when (and (= mode :massive) (= id scale-id)) "page")
-       :on-click #(select-massive! id)}
-      [:span.lesson-title (str label " Cloud")]
-      [:span.level-pill "WebGL only"]]]))
-
 (defn- sketch-sidebar
-  [st]
-  (let [block-mode? (= :block (:mode st))]
-    [:nav.studio-sidebar {:aria-label "Sketchbook Blocks"}
-     [:div.sketch-nav-hdr "WebGL Scale (vs SVG)"]
-     [:ol.lesson-list (massive-nav-items (:mode st) (:massive-scale st))]
-     [:div.sketch-nav-hdr "20 Plot IR Blocks"]
-     [:ol.lesson-list
-      (for [{:block/keys [id title category wave]} bcat/blocks]
+  [active-id]
+  [:nav.studio-sidebar {:aria-label "Sketchbook Blocks"}
+   [:div.sketch-nav-hdr "20 Plot IR Blocks (Std/5k/100k)"]
+   [:ol.lesson-list
+    (for [{:block/keys [id title category wave]} bcat/blocks]
+      ^{:key id}
+      [:li
+       [:button.lesson-btn
+        {:type "button"
+         :aria-current (when (= id active-id) "page")
+         :on-click #(select-block! id)}
+        [:span.lesson-title title]
+        [:span.level-pill (str "W" wave " · " (name category))]]])]])
+
+(defn- scale-picker
+  [active-scale block-id]
+  (let [gpu? (sgen/gpu-mode? block-id)]
+    [:div.control-group
+     [:span.control-label "Dataset Scale (test.check)"]
+     [:div.choice-row {:role "group" :aria-label "Dataset scale"}
+      (for [{:scale/keys [id label]} sgen/scales]
         ^{:key id}
-        [:li
-         [:button.lesson-btn
-          {:type "button"
-           :aria-current (when (and block-mode? (= id (:block-id st))) "page")
-           :on-click #(select-block! id)}
-          [:span.lesson-title title]
-          [:span.level-pill (str "W" wave " · " (name category))]]])]]))
+        [:button.choice-btn
+         {:type "button" :aria-pressed (= id active-scale)
+          :on-click #(select-scale! id)}
+         label])]
+     [:p.sketch-summary
+      (if (= :std active-scale)
+        "Standard interactive sample rendered in both SVG and WebGL."
+        (if gpu?
+          "GPU typed-buffer fast path (1-2 draw calls; SVG guarded)."
+          "Raw N test.check events aggregated into compact IR (SVG+WebGL)."))]]))
 
 (defn- preset-picker
   [block-id active-preset]
@@ -192,27 +191,6 @@
        label])]
    (when-let [p (skcat/find-preset block-id active-preset)]
      [:p.sketch-summary (:preset/summary p)])])
-
-(defn- massive-picker
-  [st]
-  [:div.control-group
-   [:span.control-label "Massive Point Cloud Scale"]
-   [:div.choice-row {:role "group" :aria-label "Cloud scale"}
-    (for [{:scale/keys [id label]} massive/scales]
-      ^{:key id}
-      [:button.choice-btn
-       {:type "button" :aria-pressed (= id (:massive-scale st))
-        :on-click #(select-massive! id)}
-       (str label " points")])]
-   [:span.control-label "Structure"]
-   [:div.choice-row {:role "group" :aria-label "Cloud structure"}
-    (for [{:preset/keys [id label summary]} massive/presets]
-      ^{:key id}
-      [:button.choice-btn
-       {:type "button" :title summary
-        :aria-pressed (= id (:massive-preset st))
-        :on-click #(swap! !state assoc :massive-preset id :svg-bench nil)}
-       label])]])
 
 (defn- engine-controls
   [st plot-ir]
@@ -242,11 +220,12 @@
 (defn- extra-block-control
   [st]
   (case (:block-id st)
-    :scatter [:label.control-group.toggle-row
-              [:input {:type "checkbox" :checked (:contours? st)
-                       :on-change #(swap! !state assoc :contours?
-                                          (.. % -target -checked))}]
-              [:span.control-label "KDE Contours"]]
+    :scatter (when (= :std (:scale st))
+               [:label.control-group.toggle-row
+                [:input {:type "checkbox" :checked (:contours? st)
+                         :on-change #(swap! !state assoc :contours?
+                                            (.. % -target -checked))}]
+                [:span.control-label "KDE Contours"]])
     :particles [range-ctl "Morph t" (:morph-t st)
                 #(swap! !state assoc :morph-t %)]
     :imageslider [range-ctl "Split" (:split st)
@@ -287,7 +266,16 @@
       [:summary "Generated dataset preview (EDN)"]
       [:pre.sketch-code [:code preview]]])])
 
-(defn- block-snippet-panel
+(defn- scaled-snippet
+  [st]
+  (str "(require '[discovery.sketchbook.scale-gen :as sgen])\n\n"
+       ";; test.check-seeded " (name (:scale st)) " dataset for :"
+       (name (:block-id st)) "\n"
+       "(def pkt (sgen/generate-scaled :" (name (:block-id st))
+       " :" (name (:preset-id st)) " :" (name (:scale st))
+       " " (:seed st) " {}))"))
+
+(defn- std-snippet-panel
   [st data]
   (let [snippet (skcat/usage-snippet (:block-id st) (:preset-id st)
                                      (:seed st) (:engine st))
@@ -296,20 +284,11 @@
                   (str (subs edn-str 0 900) "\n...") edn-str)]
     [snippet-box st snippet preview]))
 
-(defn- massive-snippet
-  [st]
-  (str "(require '[discovery.sketchbook.massive :as massive])\n\n"
-       ";; Zero-GC Float32Array (1 WebGL draw call)\n"
-       "(def cloud (massive/generate-buffer :" (name (:massive-preset st))
-       " " (massive/count-for-scale (:massive-scale st))
-       " " (:seed st) "))\n"
-       ";; => {:positions Float32Array :colors Float32Array :sizes ...}"))
-
 (defn- sketch-stage-shell
   [st toks subtitle lesson params aside-body]
   [:div.studio-shell.sketch-shell
    [sketch-header st subtitle]
-   [sketch-sidebar st]
+   [sketch-sidebar (:block-id st)]
    [:main#lesson-stage.studio-stage
     {:tab-index -1 :style {:background (:bg toks) :color (:text toks)}}
     [stage/stage {:lesson lesson :lessons [] :paused? false
@@ -324,29 +303,39 @@
                                  :borderColor (:border toks)}}
     [:div.panel-body aside-body]]])
 
-(defn- render-massive-view
-  [st toks]
-  (let [buf (get-massive-buf (:massive-preset st) (:massive-scale st)
-                             (:seed st))
-        title (str (name (:massive-scale st)) " "
-                   (name (:massive-preset st)))
-        lesson (make-stage-lesson :massive "GPU" "scale" title
-                                  (:engine st) (:theme st)
-                                  mview/massive-scene-component)
-        params {:massive-buf buf :svg-bench (:svg-bench st)
-                :on-svg-bench #(swap! !state assoc :svg-bench %)
-                :on-switch-engine #(swap! !state assoc :engine %)}]
-    [sketch-stage-shell st toks (str title " · WebGL-only vs SVG")
-     lesson params
-     [:<>
-      [:div.ir-block-controls [massive-picker st] [engine-controls st nil]]
-      [mview/massive-metrics-panel buf (:svg-bench st)]
-      [snippet-box st (massive-snippet st) nil]]]))
+(defn- scaled-aside
+  [st pkt gpu?]
+  [:<>
+   [:div.ir-block-controls
+    [scale-picker (:scale st) (:block-id st)]
+    [preset-picker (:block-id st) (:preset-id st)]
+    [engine-controls st (when-not gpu? (:scale/ir pkt))]
+    [extra-block-control st]]
+   [sview/scale-metrics-panel pkt]
+   [snippet-box st (scaled-snippet st) nil]])
 
-(defn- render-block-view
-  [st toks]
+(defn- render-scaled-view
+  [st toks spec]
   (let [bid (:block-id st)
-        spec (get bcat/by-id bid (first bcat/blocks))
+        pkt (get-scale-packet bid (:preset-id st) (:scale st)
+                              (:seed st) (build-opts st))
+        gpu? (not= :ir-agg (:scale/render-mode pkt))
+        sfn (if gpu? sview/scale-scene-component viewer/ir-scene-component)
+        params (if gpu? {:scale-packet pkt :split (:split st)
+                         :on-switch-engine #(swap! !state assoc :engine %)}
+                   (assoc st :ir (:scale/ir pkt)))
+        lid (keyword (str (name bid) "-" (name (:scale st))))
+        lesson (make-stage-lesson lid (name (:scale st))
+                                  (name (:block/category spec))
+                                  (:block/title spec) (:engine st)
+                                  (:theme st) sfn)]
+    [sketch-stage-shell st toks
+     (str (:block/title spec) " · " (name (:scale st)) " test.check")
+     lesson params [scaled-aside st pkt gpu?]]))
+
+(defn- render-std-view
+  [st toks spec]
+  (let [bid (:block-id st)
         data (skcat/generate-dataset bid (:preset-id st) (:seed st) (:size st))
         plot-ir (bcat/build-block bid data (build-opts st))
         lesson (make-stage-lesson bid (str "W" (:block/wave spec))
@@ -358,20 +347,22 @@
      lesson (assoc st :ir plot-ir)
      [:<>
       [:div.ir-block-controls
+       [scale-picker (:scale st) bid]
        [preset-picker bid (:preset-id st)]
        [engine-controls st plot-ir]
        [extra-block-control st]]
       [check-badge plot-ir (:check-result st)]
-      [block-snippet-panel st data]]]))
+      [std-snippet-panel st data]]]))
 
 (defn sketchbook-app
   "Root Reagent component for the IR Blocks Sketchbook app."
   []
   (let [st @!state
+        spec (get bcat/by-id (:block-id st) (first bcat/blocks))
         toks (chrome/theme-for (:theme st))]
-    (if (= :massive (:mode st))
-      [render-massive-view st toks]
-      [render-block-view st toks])))
+    (if (= :std (:scale st))
+      [render-std-view st toks spec]
+      [render-scaled-view st toks spec])))
 
 (defn ^:dev/after-load mount-root
   []
