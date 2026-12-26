@@ -226,21 +226,34 @@ void main() {
          [:f> cloud-mesh {:buf buf :ortho? ortho?
                           :morph-t (:morph-t params)}])])))
 
+(defn- graph-extra-stats
+  [pkt]
+  [:<>
+   (when (:scale/node-count pkt)
+     [:<> [:dt "Nodes"] [:dd (str (:scale/node-count pkt))]])
+   (when (:scale/edge-count pkt)
+     [:<> [:dt "Edges"] [:dd (str (:scale/edge-count pkt))]])
+   (when (:scale/layers pkt)
+     [:<> [:dt "Layers"] [:dd (str (:scale/layers pkt))]])
+   (when (pos? (or (:scale/decision-count pkt) 0))
+     [:<> [:dt "Decisions"] [:dd (str (:scale/decision-count pkt))]])])
+
 (defn scale-metrics-panel
   "Inspector summary for any 5k/100k test.check-seeded scale packet."
   [pkt]
-  (let [n (:scale/raw-count pkt)
+  (let [n (+ (or (:scale/node-count pkt) (:scale/raw-count pkt))
+             (or (:scale/edge-count pkt) 0))
         mode (:scale/render-mode pkt)
-        est (massive/estimate-svg-metrics n)]
+        est (massive/estimate-svg-metrics n)
+        rlbl (if (= mode :ir-agg) "Aggregated IR" (draw-call-label mode))]
     [:section.ir-inspector {:aria-label "Scale Metrics"}
      [:h2 "test.check Scale Metrics"]
      [:p.sketch-summary (:scale/summary pkt)]
      [:dl.ir-stats
-      [:dt "Raw N"] [:dd (str n)]
+      [:dt "Raw N"] [:dd (str (:scale/raw-count pkt))]
+      [graph-extra-stats pkt]
       [:dt "Gen time"] [:dd (str (p/format-num (:scale/gen-ms pkt) 1) " ms")]
-      [:dt "Render"] [:dd (if (= mode :ir-agg)
-                            "Aggregated IR (SVG+WebGL)"
-                            (draw-call-label mode))]
+      [:dt "Render"] [:dd rlbl]
       (when (pos? (:scale/gpu-bytes pkt))
         [:<> [:dt "GPU buf"] [:dd (fmt-mb (:scale/gpu-bytes pkt))]])
       [:dt "Raw SVG"] [:dd (str (:dom-nodes est) " nodes (~"

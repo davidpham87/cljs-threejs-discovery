@@ -143,46 +143,86 @@
 
 ;; --- Networks (d3graph / elasticgraph / radialgraph) ------------------------
 
-(defn- node-radial-ring
-  [i u1 u2 u3]
-  (let [ring (if (< i 8) 0 (inc (mod i 3)))
-        r (* 0.12 ring) a (* p/two-pi u1)]
-    [(+ (* r (p/cos a)) (* 0.025 (gauss u2 u3)))
-     (+ (* r (p/sin a)) (* 0.025 (gauss u3 u1)))
-     (* 0.08 (- ring 1.5)) ring]))
+(defn- radial-layers-for
+  [n]
+  (if (>= n 50000) 24 12))
 
-(defn- node-islands
-  [i n-nodes u1 u2 u3]
-  (let [iso? (>= i (long (* 0.84 n-nodes)))
-        cx (if iso? 0.34 -0.10) cy (if iso? 0.28 -0.04)
-        r (* (if iso? 0.08 0.24) (p/sqrt u1)) a (* p/two-pi u2)]
+(defn- node-radial-ego
+  [i n-nodes layers u1 u2 u3]
+  (let [rel (p/pow (/ (double i) (double n-nodes)) 0.65)
+        lvl (if (zero? i) 0 (inc (min (dec layers) (int (* (dec layers) rel)))))
+        r (* 0.45 (/ (double lvl) (double layers)))
+        a (+ (* p/two-pi u1) (* 0.35 lvl))
+        [cr cg cb] (color/turbo (/ (double lvl) (double layers)))]
+    [(+ (* r (p/cos a)) (* 0.008 (gauss u2 u3)))
+     (+ (* r (p/sin a)) (* 0.008 (gauss u3 u1)))
+     (* 0.14 (- (/ (double lvl) (double layers)) 0.5)) cr cg cb]))
+
+(defn- node-radial-islands
+  [i n-nodes layers u1 u2 u3]
+  (let [cut (long (* 0.84 n-nodes))
+        iso? (>= i cut)
+        l-max (max 6 (if iso? (quot layers 3) (- layers 2)))
+        rel (if iso? (/ (double (- i cut)) (max 1.0 (double (- n-nodes cut))))
+                (/ (double i) (max 1.0 (double cut))))
+        lvl (min l-max (int (* l-max (p/pow rel 0.7))))
+        r (* (if iso? 0.09 0.30) (/ (double (inc lvl)) (double (inc l-max))))
+        a (* p/two-pi u2)
+        [cx cy] (if iso? [0.34 0.28] [-0.10 -0.04])
+        [cr cg cb] (if iso? (color/plasma 0.85)
+                       (color/viridis (/ (double lvl) (double l-max))))]
     [(+ cx (* r (p/cos a))) (+ cy (* r (p/sin a)))
-     (* 0.07 (gauss u3 u1)) (if iso? 4 (mod i 3))]))
+     (* 0.09 (gauss u3 u1)) cr cg cb]))
+
+(defn- node-radial-shortcut
+  [i n-nodes layers u1 u2 u3]
+  (let [den (max 1.0 (p/log (inc (double n-nodes))))
+        frac (/ (p/log (inc (double i))) den)
+        lvl (if (zero? i) 0 (inc (min (dec layers)
+                                      (int (* (dec layers) frac)))))
+        r (* 0.45 (/ (double lvl) (double layers)))
+        slots (max 1 (inc (* lvl 12)))
+        a (+ (* p/two-pi (/ (double (mod i slots)) (double slots)))
+             (* 0.04 (gauss u1 u2)))
+        [cr cg cb] (color/viridis (/ (double lvl) (double layers)))]
+    [(* r (p/cos a)) (* r (p/sin a))
+     (* 0.10 (- (/ (double lvl) (double layers)) 0.5)) cr cg cb]))
+
+(defn- node-scale-star
+  [i u1 u2 u3]
+  (let [ring (if (< i 12) 0 (inc (mod i 5)))
+        r (* 0.085 ring) a (* p/two-pi u1)
+        [cr cg cb] (color/turbo (/ (double ring) 5.0))]
+    [(+ (* r (p/cos a)) (* 0.02 (gauss u2 u3)))
+     (+ (* r (p/sin a)) (* 0.02 (gauss u3 u1)))
+     (* 0.09 (- ring 2.5)) cr cg cb]))
 
 (defn- node-clusters
   [preset-id i n-nodes u1 u2 u3]
   (case preset-id
     :lattice (let [a (* p/two-pi (/ (double i) (double n-nodes)))
-                   r (+ 0.34 (* 0.03 (gauss u1 u2)))]
-               [(* r (p/cos a)) (* r (p/sin a)) (* 0.06 (gauss u2 u3))
-                (mod (quot i 20) 4)])
-    :layered (let [g (mod i 4)]
+                   r (+ 0.34 (* 0.035 (gauss u1 u2)))
+                   [cr cg cb] (color/hex->rgb
+                               (color/category-color (mod (quot i 25) 6)))]
+               [(* r (p/cos a)) (* r (p/sin a)) (* 0.07 (gauss u2 u3))
+                cr cg cb])
+    :layered (let [g (mod i 4)
+                   [cr cg cb] (color/hex->rgb (color/category-color g))]
                [(+ -0.34 (* 0.23 g) (* 0.045 (gauss u1 u2)))
-                (* 0.16 (gauss u2 u3)) (* 0.08 (gauss u3 u1)) g])
-    :shortcut (let [lvl (min 4 (int (/ (p/log (inc i)) (p/log 3.0))))
-                    r (* 0.095 lvl)
-                    a (* p/two-pi (/ (double i) (max 1.0 (double n-nodes))))]
-                [(* r (p/cos a)) (* r (p/sin a)) (* 0.06 (- lvl 2.0)) lvl])
-    (let [g (mod i 3) ga (* g (/ p/two-pi 3.0))]
-      [(+ (* 0.25 (p/cos ga)) (* 0.065 (gauss u1 u2)))
-       (+ (* 0.25 (p/sin ga)) (* 0.065 (gauss u2 u3)))
-       (* 0.08 (gauss u3 u1)) g])))
+                (* 0.18 (gauss u2 u3)) (* 0.08 (gauss u3 u1)) cr cg cb])
+    (let [g (mod i 3) ga (* g (/ p/two-pi 3.0))
+          [cr cg cb] (color/hex->rgb (color/category-color g))]
+      [(+ (* 0.25 (p/cos ga)) (* 0.068 (gauss u1 u2)))
+       (+ (* 0.25 (p/sin ga)) (* 0.068 (gauss u2 u3)))
+       (* 0.08 (gauss u3 u1)) cr cg cb])))
 
 (defn- graph-node-xyz
-  [preset-id i n-nodes u1 u2 u3]
+  [preset-id i n-nodes layers u1 u2 u3]
   (case preset-id
-    (:scale-free :star :ego) (node-radial-ring i u1 u2 u3)
-    :islands (node-islands i n-nodes u1 u2 u3)
+    :ego (node-radial-ego i n-nodes layers u1 u2 u3)
+    :islands (node-radial-islands i n-nodes layers u1 u2 u3)
+    :shortcut (node-radial-shortcut i n-nodes layers u1 u2 u3)
+    (:scale-free :star) (node-scale-star i u1 u2 u3)
     (node-clusters preset-id i n-nodes u1 u2 u3)))
 
 (defn- target-grouped
@@ -192,18 +232,27 @@
         k (max 1 (quot n-nodes groups))]
     (min (dec n-nodes) (+ ng (* groups (mod (long (* u2 k)) k))))))
 
+(defn- target-islands
+  [a n-nodes u1 u2]
+  (let [cut (long (* 0.84 n-nodes))]
+    (if (>= a cut)
+      (+ cut (quot (max 0 (dec (- a cut))) 2))
+      (if (and (pos? a) (< u1 0.82))
+        (quot (dec a) 2)
+        (mod (long (* u2 cut)) (max 1 cut))))))
+
 (defn- pick-edge-target
   [preset-id i n-nodes u1 u2]
   (let [a (mod i n-nodes)]
     (case preset-id
-      :lattice (mod (+ a 1 (mod (long (* u1 4.0)) 4)) n-nodes)
+      :lattice (mod (+ a 1 (mod (long (* u1 5.0)) 5)) n-nodes)
       (:scale-free :star) (if (< u1 0.55)
-                            (mod (long (* u2 8.0)) (min 8 n-nodes))
-                            (mod (+ a 1 (long (* u2 12.0))) n-nodes))
-      :islands (let [cut (long (* 0.84 n-nodes))]
-                 (if (>= a cut)
-                   (+ cut (mod (inc a) (max 1 (- n-nodes cut))))
-                   (mod (long (* u1 cut)) (max 1 cut))))
+                            (mod (long (* u2 12.0)) (min 12 n-nodes))
+                            (mod (+ a 1 (long (* u2 16.0))) n-nodes))
+      :ego (if (and (pos? a) (< u1 0.85))
+             (quot (dec a) 2)
+             (mod (+ a 1 (mod (long (* u2 8.0)) 8)) n-nodes))
+      :islands (target-islands a n-nodes u1 u2)
       :layered (target-grouped a n-nodes 4 0.82 u1 u2)
       :shortcut (if (< u1 0.12)
                   (mod (long (* u2 n-nodes)) n-nodes)
@@ -211,22 +260,22 @@
       (target-grouped a n-nodes 3 0.86 u1 u2))))
 
 (defn- fill-graph-nodes!
-  [preset-id n-nodes seed npos ncol nsz]
+  [preset-id n-nodes layers seed npos ncol nsz]
   #?(:cljs
-     (loop [i 0 s (long seed)]
-       (when (< i n-nodes)
-         (let [s1 (lcg s) s2 (lcg s1) s3 (lcg s2)
-               [x y z grp] (graph-node-xyz preset-id i n-nodes
-                                           (unit s1) (unit s2) (unit s3))
-               [cr cg cb] (color/hex->rgb (color/category-color grp))
-               o (* 3 i)]
-           (aset npos o x) (aset npos (+ o 1) y) (aset npos (+ o 2) z)
-           (aset ncol o cr) (aset ncol (+ o 1) cg) (aset ncol (+ o 2) cb)
-           (aset nsz i 0.015)
-           (recur (inc i) s3))))))
+     (let [pt-sz (if (>= n-nodes 50000) 0.008 0.013)]
+       (loop [i 0 s (long seed)]
+         (when (< i n-nodes)
+           (let [s1 (lcg s) s2 (lcg s1) s3 (lcg s2)
+                 [x y z cr cg cb] (graph-node-xyz preset-id i n-nodes layers
+                                                  (unit s1) (unit s2) (unit s3))
+                 o (* 3 i)]
+             (aset npos o x) (aset npos (+ o 1) y) (aset npos (+ o 2) z)
+             (aset ncol o cr) (aset ncol (+ o 1) cg) (aset ncol (+ o 2) cb)
+             (aset nsz i pt-sz)
+             (recur (inc i) s3)))))))
 
 (defn- write-edge-seg!
-  [npos epos ecol i a b]
+  [npos epos ecol i a b shortcut?]
   #?(:cljs
      (let [ao (* 3 a) bo (* 3 b) eo (* 6 i)]
        (aset epos eo (aget npos ao))
@@ -235,9 +284,13 @@
        (aset epos (+ eo 3) (aget npos bo))
        (aset epos (+ eo 4) (aget npos (inc bo)))
        (aset epos (+ eo 5) (aget npos (+ bo 2)))
-       (aset ecol eo 0.22) (aset ecol (+ eo 1) 0.56) (aset ecol (+ eo 2) 0.88)
-       (aset ecol (+ eo 3) 0.54) (aset ecol (+ eo 4) 0.36)
-       (aset ecol (+ eo 5) 0.96))))
+       (if shortcut?
+         (do (aset ecol eo 0.96) (aset ecol (+ eo 1) 0.62)
+             (aset ecol (+ eo 2) 0.05) (aset ecol (+ eo 3) 0.96)
+             (aset ecol (+ eo 4) 0.35) (aset ecol (+ eo 5) 0.45))
+         (do (aset ecol eo 0.22) (aset ecol (+ eo 1) 0.56)
+             (aset ecol (+ eo 2) 0.88) (aset ecol (+ eo 3) 0.54)
+             (aset ecol (+ eo 4) 0.36) (aset ecol (+ eo 5) 0.96))))))
 
 (defn- fill-graph-edges!
   [preset-id n-nodes n-edges seed npos epos ecol]
@@ -245,36 +298,48 @@
      (loop [i 0 s (long (+ seed 991))]
        (when (< i n-edges)
          (let [s1 (lcg s) s2 (lcg s1)
+               u1 (unit s1) u2 (unit s2)
                a (mod i n-nodes)
-               raw (pick-edge-target preset-id i n-nodes (unit s1) (unit s2))
-               b (if (= a raw) (mod (inc a) n-nodes) raw)]
-           (write-edge-seg! npos epos ecol i a b)
+               raw (pick-edge-target preset-id i n-nodes u1 u2)
+               b (if (= a raw) (mod (inc a) n-nodes) raw)
+               sc? (and (= preset-id :shortcut) (< u1 0.12))]
+           (write-edge-seg! npos epos ecol i a b sc?)
            (recur (inc i) s2))))))
 
 #?(:cljs
    (defn- gen-graph-cljs
-     [preset-id n-nodes n-edges seed t0]
+     [block-id preset-id n-nodes n-edges layers seed t0]
      (let [npos (js/Float32Array. (* 3 n-nodes))
            ncol (js/Float32Array. (* 3 n-nodes))
            nsz (js/Float32Array. n-nodes)
            epos (js/Float32Array. (* 6 n-edges))
            ecol (js/Float32Array. (* 6 n-edges))]
-       (fill-graph-nodes! preset-id n-nodes seed npos ncol nsz)
+       (fill-graph-nodes! preset-id n-nodes layers seed npos ncol nsz)
        (fill-graph-edges! preset-id n-nodes n-edges seed npos epos ecol)
-       {:mode :gpu-graph :count n-edges :node-count n-nodes
+       {:mode :gpu-graph :count n-nodes :node-count n-nodes
+        :edge-count n-edges
+        :layers (when (= block-id :radialgraph) layers)
         :positions npos :colors ncol :sizes nsz
         :edge-positions epos :edge-colors ecol
         :gpu-bytes (+ (* 28 n-nodes) (* 48 n-edges))
-        :gen-ms (- (now-ms) t0) :preset-tag (name (or preset-id :default))})))
+        :gen-ms (- (now-ms) t0)
+        :preset-tag (str (name (or preset-id :default))
+                         (when (= block-id :radialgraph)
+                           (str " · " layers " layers")))})))
 
 (defn gen-graph-buf
-  "Builds :gpu-graph buffers faithfully matching the chosen network preset."
-  [block-id preset-id n-edges seed]
-  (let [n-nodes (if (>= n-edges 50000) 4000 500)
+  "Builds :gpu-graph buffers with full 5k/100k nodes & edges (12/24 layers
+   for radialgraph)."
+  [block-id preset-id n seed]
+  (let [n-nodes (max 2 (long n))
+        n-edges (if (>= n-nodes 50000) n-nodes (* 2 n-nodes))
+        layers (radial-layers-for n-nodes)
         t0 (now-ms)]
-    #?(:cljs (gen-graph-cljs preset-id n-nodes n-edges seed t0)
-       :clj {:mode :gpu-graph :count n-edges :node-count n-nodes
-             :sample (graph-node-xyz preset-id 12 n-nodes 0.3 0.6 0.4)
+    #?(:cljs (gen-graph-cljs block-id preset-id n-nodes n-edges layers seed t0)
+       :clj {:mode :gpu-graph :count n-nodes :node-count n-nodes
+             :edge-count n-edges
+             :layers (when (= block-id :radialgraph) layers)
+             :sample (graph-node-xyz preset-id 12 n-nodes layers 0.3 0.6 0.4)
              :gpu-bytes (+ (* 28 n-nodes) (* 48 n-edges))
              :gen-ms (- (now-ms) t0)})))
 

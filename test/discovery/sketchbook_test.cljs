@@ -125,6 +125,27 @@
       (is (= 3 (count (set sigs)))
           (str "Expected 3 distinct 5k structures for " bid " " pids)))))
 
+(deftest tree-sequence-flow-and-radial-layers-scale-test
+  (testing "tree/sequence/flowgraph/graphs scale nodes, edges, decisions & layers"
+    (doseq [bid [:tree :sequence :flowgraph :d3graph :elasticgraph :radialgraph]
+            :let [p5 (sgen/generate-scaled bid nil :5k 42 {})
+                  p100 (sgen/generate-scaled bid nil :100k 42 {})]]
+      (is (= :gpu-graph (:scale/render-mode p5)))
+      (is (>= (:scale/node-count p5) 5000))
+      (is (>= (:scale/node-count p100) 100000))
+      (is (>= (:scale/edge-count p5) 4999))
+      (is (>= (:scale/edge-count p100) 99999)))
+    (let [rad5 (sgen/generate-scaled :radialgraph :ego :5k 42 {})
+          rad100 (sgen/generate-scaled :radialgraph :ego :100k 42 {})
+          tr5 (sgen/generate-scaled :tree :bushy :5k 42 {})
+          tr100 (sgen/generate-scaled :tree :bushy :100k 42 {})
+          fl5 (sgen/generate-scaled :flowgraph :decision :5k 42 {})
+          fl100 (sgen/generate-scaled :flowgraph :decision :100k 42 {})]
+      (is (= 12 (:scale/layers rad5)))
+      (is (= 24 (:scale/layers rad100)))
+      (is (> (:scale/layers tr100) (:scale/layers tr5)))
+      (is (> (:scale/decision-count fl100) (:scale/decision-count fl5) 2000)))))
+
 (deftest sketchbook-usage-snippet-test
   (testing "usage snippets reference block, preset, seed, and engine"
     (let [s-svg (skcat/usage-snippet :sankey :energy 42 :svg)
