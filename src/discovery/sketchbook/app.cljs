@@ -322,6 +322,7 @@
         gpu? (not= :ir-agg (:scale/render-mode pkt))
         sfn (if gpu? sview/scale-scene-component viewer/ir-scene-component)
         params (if gpu? {:scale-packet pkt :split (:split st)
+                         :morph-t (:morph-t st)
                          :on-switch-engine #(swap! !state assoc :engine %)}
                    (assoc st :ir (:scale/ir pkt)))
         lid (keyword (str (name bid) "-" (name (:scale st))))

@@ -10,13 +10,15 @@
             [discovery.sketchbook.massive :as massive]))
 
 (def ^:private pt-vert
-  "attribute vec3 aColor; attribute float aSize;
-uniform float uScale; uniform float uOrtho; uniform float uPtScale;
+  "attribute vec3 aFrom; attribute vec3 aColor; attribute float aSize;
+uniform float uMorph; uniform float uScale;
+uniform float uOrtho; uniform float uPtScale;
 varying vec3 vColor;
 void main() {
   vColor = aColor;
-  vec3 pos = vec3(position.x * uScale, position.y * uScale,
-                  uOrtho > 0.5 ? 0.0 : position.z * uScale);
+  vec3 p = mix(aFrom, position, uMorph);
+  vec3 pos = vec3(p.x * uScale, p.y * uScale,
+                  uOrtho > 0.5 ? 0.0 : p.z * uScale);
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   float d = uOrtho > 0.5 ? 1.0 : max(1.0, -mv.z * 0.22);
   gl_PointSize = clamp(aSize * uPtScale / d, 1.3, 10.0);
@@ -52,10 +54,13 @@ void main() {
 
 (defn- make-cloud-geom
   [buf]
-  (doto (THREE/BufferGeometry.)
-    (.setAttribute "position" (THREE/BufferAttribute. (:positions buf) 3))
-    (.setAttribute "aColor" (THREE/BufferAttribute. (:colors buf) 3))
-    (.setAttribute "aSize" (THREE/BufferAttribute. (:sizes buf) 1))))
+  (let [pos (:positions buf)
+        frm (or (:from-positions buf) pos)]
+    (doto (THREE/BufferGeometry.)
+      (.setAttribute "position" (THREE/BufferAttribute. pos 3))
+      (.setAttribute "aFrom" (THREE/BufferAttribute. frm 3))
+      (.setAttribute "aColor" (THREE/BufferAttribute. (:colors buf) 3))
+      (.setAttribute "aSize" (THREE/BufferAttribute. (:sizes buf) 1)))))
 
 (defn- make-cloud-mat
   [ortho? pt-sc]
@@ -63,18 +68,23 @@ void main() {
    #js {:vertexShader pt-vert :fragmentShader pt-frag
         :transparent true :depthWrite false
         :blending THREE/AdditiveBlending
-        :uniforms (js-obj "uScale" (js-obj "value" (if ortho? 0.92 4.6))
+        :uniforms (js-obj "uMorph" (js-obj "value" 1.0)
+                          "uScale" (js-obj "value" (if ortho? 0.92 4.6))
                           "uOrtho" (js-obj "value" (if ortho? 1.0 0.0))
                           "uPtScale" (js-obj "value" pt-sc))}))
 
 (defn- cloud-mesh
-  [{:keys [buf ortho?]}]
+  [{:keys [buf ortho? morph-t]}]
   (let [n (:count buf)
         geom (react/useMemo #(make-cloud-geom buf) #js [buf])
         pt-sc (if (>= n 50000) (if ortho? 200.0 210.0) (if ortho? 420.0 340.0))
-        mat (react/useMemo #(make-cloud-mat ortho? pt-sc) #js [ortho? pt-sc])]
+        mat (react/useMemo #(make-cloud-mat ortho? pt-sc) #js [ortho? pt-sc])
+        u (if (:from-positions buf) (or morph-t 0.5) 1.0)]
     (r3f/use-dispose! geom)
     (r3f/use-dispose! mat)
+    (react/useEffect
+     #(do (j/assoc-in! mat [:uniforms :uMorph :value] u) js/undefined)
+     #js [mat u])
     [:points {:geometry geom :material mat}]))
 
 (defn- lines-mesh
@@ -213,7 +223,8 @@ void main() {
          :gpu-graph [:f> graph-mesh {:buf buf :ortho? ortho?}]
          :gpu-texture [:f> texture-wipe-mesh {:buf buf :ortho? ortho?
                                               :split (:split params)}]
-         [:f> cloud-mesh {:buf buf :ortho? ortho?}])])))
+         [:f> cloud-mesh {:buf buf :ortho? ortho?
+                          :morph-t (:morph-t params)}])])))
 
 (defn scale-metrics-panel
   "Inspector summary for any 5k/100k test.check-seeded scale packet."

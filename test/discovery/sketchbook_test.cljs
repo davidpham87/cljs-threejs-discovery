@@ -82,6 +82,24 @@
       (is (true? (:opt-in-ok? est5)))
       (is (false? (:opt-in-ok? est100))))))
 
+(defn- arr-sample
+  [arr]
+  (when arr
+    (let [n (alength arr)
+          step (max 1 (quot n 16))]
+      (mapv #(aget arr %) (range 0 n step)))))
+
+(defn- packet-signature
+  [pkt]
+  (if (= :ir-agg (:scale/render-mode pkt))
+    (:scale/data pkt)
+    (let [b (:scale/buf pkt)]
+      [(arr-sample (:positions b))
+       (arr-sample (:edge-positions b))
+       (arr-sample (:rgba b))
+       (arr-sample (:rgba-a b))
+       (arr-sample (:colors b))])))
+
 (deftest all-20-blocks-support-5k-and-100k-test
   (testing "every block supports test.check-seeded :5k and :100k scales"
     (doseq [bid bcat/block-ids
@@ -96,6 +114,16 @@
             (str "Aggregated IR invalid for " bid " " sc-id))
         (is (pos? (:scale/gpu-bytes pkt))
             (str "Missing GPU bytes for " bid " " sc-id))))))
+
+(deftest all-60-presets-distinct-at-5k-test
+  (testing "every block follows its 3 Dataset Structure presets at 5k"
+    (doseq [bid bcat/block-ids
+            :let [pids (mapv :preset/id (skcat/presets-for bid))
+                  sigs (mapv #(packet-signature
+                               (sgen/generate-scaled bid % :5k 42 {}))
+                             pids)]]
+      (is (= 3 (count (set sigs)))
+          (str "Expected 3 distinct 5k structures for " bid " " pids)))))
 
 (deftest sketchbook-usage-snippet-test
   (testing "usage snippets reference block, preset, seed, and engine"
