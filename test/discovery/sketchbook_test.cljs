@@ -1,13 +1,16 @@
 (ns discovery.sketchbook-test
   "Property-based tests (real clojure.test.check) covering all 20 IR blocks
-   × 3 structured Sketchbook presets = 60 generative dataset pipelines."
+   × 3 structured Sketchbook presets = 60 generative dataset pipelines,
+   chord isotropic circle-fit regression tests, and 5k/100k WebGL scaling."
   (:require [cljs.test :refer [deftest is testing]]
             [clojure.string :as str]
             [discovery.blocks.catalog :as bcat]
             [discovery.ir :as ir]
+            [discovery.render.r3f-plan :as plan]
             [discovery.render.svg :as svg]
             [discovery.render.svg-xml :as xml]
-            [discovery.sketchbook.catalog :as skcat]))
+            [discovery.sketchbook.catalog :as skcat]
+            [discovery.sketchbook.massive :as massive]))
 
 (deftest sketchbook-covers-all-20-blocks-test
   (testing "every registered IR block has 3 structured test.check presets"
@@ -44,6 +47,39 @@
           (str "SVG export invalid for " bid " / " pid))
       (is (pos? (ir/ir-mark-count plot-ir))
           (str "Empty IR for " bid " / " pid)))))
+
+(deftest chord-ribbons-fit-inner-circle-in-svg-2d-and-3d-test
+  (testing "chord IR uses :square aspect so ribbons sit flush on arc r-inner"
+    (let [plot-ir (skcat/build-sketch-ir :chord :hub 42 20 {})
+          svg-str (xml/hiccup->svg-str
+                   (svg/render-ir plot-ir {:width 800 :height 500
+                                           :padding 40 :y-flip? true}))
+          p3d (plan/ir->render-plan plot-ir {:engine :r3f-3d})
+          arc-r (:r-inner (first (:arcs p3d)))
+          [cx cy] (:pos (first (:arcs p3d)))
+          dist2 #(js/Math.hypot (- (nth % 0) cx) (- (nth % 1) cy))]
+      (is (= :square (:ir/aspect plot-ir)))
+      (is (str/includes? svg-str " A") "chord SVG ribbons use arc end caps")
+      (doseq [rib (:ribbons p3d)]
+        (doseq [pt [(:s0 rib) (:s1 rib) (:t0 rib) (:t1 rib)]]
+          (is (< (js/Math.abs (- (dist2 pt) arc-r)) 1e-5)
+              (str "Ribbon endpoint drifted from circle: " (:id rib))))))))
+
+(deftest massive-5k-and-100k-webgl-datasets-test
+  (testing "5k and 100k typed buffers are deterministic, finite, and guarded"
+    (let [b5a (massive/generate-buffer :galaxy 5000 42)
+          b5b (massive/generate-buffer :galaxy 5000 42)
+          b100 (massive/generate-buffer :torus 100000 7)
+          est5 (massive/estimate-svg-metrics 5000)
+          est100 (massive/estimate-svg-metrics 100000)]
+      (is (= 5000 (:count b5a)))
+      (is (= 100000 (:count b100)))
+      (is (= (aget (:positions b5a) 15) (aget (:positions b5b) 15)))
+      (is (js/Number.isFinite (aget (:positions b100) 0)))
+      (is (js/Number.isFinite (aget (:positions b100) 299999)))
+      (is (false? (:safe-auto? est5)))
+      (is (true? (:opt-in-ok? est5)))
+      (is (false? (:opt-in-ok? est100))))))
 
 (deftest sketchbook-usage-snippet-test
   (testing "usage snippets reference block, preset, seed, and engine"

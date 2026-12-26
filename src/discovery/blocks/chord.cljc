@@ -45,8 +45,9 @@
                 [tx1 ty1] (polar-pt cx cy r-in (:end-angle target))]
             (ir/make-mark :ribbon id
                           {:mark/ribbon {:source [sx0 sy0 sx1 sy1]
-                                         :target [tx0 ty0 tx1 ty1]
+                                         :target [tx1 ty1 tx0 ty0]
                                          :mode :chord
+                                         :r-inner r-in
                                          :center [cx cy]
                                          :width 0.02}
                            :mark/fill color
@@ -97,6 +98,7 @@
          depth (safe-depth (:depth opts))]
      (ir/make-ir :chord :chord (chord-ir-marks groups chords depth opts)
                  {:depth depth
+                  :aspect :square
                   :meta {:title "Chord Diagram"
                          :chord/group-count (count groups)
                          :chord/chord-count (count chords)

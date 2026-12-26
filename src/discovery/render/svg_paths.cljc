@@ -18,13 +18,14 @@
 (defn map-x
   "Maps unit x [0..1] into SVG viewport pixel x."
   [ctx x]
-  (+ (:pad ctx) (* (safe-num x 0.0) (:inner-w ctx))))
+  (+ (or (:pad-x ctx) (:pad ctx)) (* (safe-num x 0.0) (:inner-w ctx))))
 
 (defn map-y
   "Maps unit y [0..1] into SVG viewport pixel y (respects :y-flip?)."
   [ctx y]
   (let [u (safe-num y 0.0)]
-    (+ (:pad ctx) (* (if (:y-flip? ctx) (- 1.0 u) u) (:inner-h ctx)))))
+    (+ (or (:pad-y ctx) (:pad ctx))
+       (* (if (:y-flip? ctx) (- 1.0 u) u) (:inner-h ctx)))))
 
 (defn map-w
   "Maps unit width into SVG viewport pixels."
@@ -146,25 +147,47 @@
       [mx0 sy0 mx0 ty0 mx1 ty1 mx1 sy1]
       [cx cy cx cy cx cy cx cy])))
 
+(defn- arc-sweep-flag
+  [cx cy ax ay bx by]
+  (let [ux (- ax cx) uy (- ay cy)
+        vx (- bx cx) vy (- by cy)]
+    (if (>= (- (* ux vy) (* uy vx)) 0.0) 1 0)))
+
+(defn- chord-end-cmd
+  [ctr r-px ax ay bx by]
+  (if (and ctr (pos? r-px))
+    (let [[cx cy] ctr
+          sw (arc-sweep-flag cx cy ax ay bx by)]
+      (str " A" (fmt-num r-px) "," (fmt-num r-px) " 0 0," sw
+           " " (fmt-num bx) "," (fmt-num by)))
+    (str " L" (fmt-num bx) "," (fmt-num by))))
+
+(defn- quad-ribbon-pts
+  [ctx s t]
+  [(map-x ctx (nth s 0 0.0)) (map-y ctx (nth s 1 0.0))
+   (map-x ctx (nth s 2 0.0)) (map-y ctx (nth s 3 0.0))
+   (map-x ctx (nth t 0 1.0)) (map-y ctx (nth t 1 1.0))
+   (map-x ctx (nth t 2 1.0)) (map-y ctx (nth t 3 1.0))])
+
 (defn- quad-ribbon-d
-  [ctx s t mode center]
-  (let [pts [(map-x ctx (nth s 0 0.0)) (map-y ctx (nth s 1 0.0))
-             (map-x ctx (nth s 2 0.0)) (map-y ctx (nth s 3 0.0))
-             (map-x ctx (nth t 0 1.0)) (map-y ctx (nth t 1 1.0))
-             (map-x ctx (nth t 2 1.0)) (map-y ctx (nth t 3 1.0))]
-        [sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1] pts
+  [ctx s t mode center r-inner]
+  (let [[sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1] (quad-ribbon-pts ctx s t)
         ctr (when (and (sequential? center) (>= (count center) 2))
               [(map-x ctx (nth center 0)) (map-y ctx (nth center 1))])
         [c1x c1y c2x c2y d1x d1y d2x d2y]
-        (ribbon-ctrl-pts sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1 mode ctr)]
+        (ribbon-ctrl-pts sx0 sy0 sx1 sy1 tx0 ty0 tx1 ty1 mode ctr)
+        r-px (if (and (= mode :chord) (p/finite? r-inner) (pos? r-inner))
+               (map-r ctx r-inner) 0.0)]
     (str "M" (fmt-num sx0) "," (fmt-num sy0)
          " C" (fmt-num c1x) "," (fmt-num c1y)
          " " (fmt-num c2x) "," (fmt-num c2y)
          " " (fmt-num tx0) "," (fmt-num ty0)
-         " L" (fmt-num tx1) "," (fmt-num ty1)
+         (chord-end-cmd ctr r-px tx0 ty0 tx1 ty1)
          " C" (fmt-num d1x) "," (fmt-num d1y)
          " " (fmt-num d2x) "," (fmt-num d2y)
-         " " (fmt-num sx1) "," (fmt-num sy1) " Z")))
+         " " (fmt-num sx1) "," (fmt-num sy1)
+         (when (pos? r-px) (chord-end-cmd ctr r-px sx1 sy1 sx0 sy0))
+         " Z")))
 
 (defn- straight-ribbon-d
   [ctx source target width]
@@ -185,10 +208,10 @@
 
 (defn ribbon-path-d
   "Builds SVG path 'd' for a quad or endpoint-pair cubic ribbon."
-  [ctx {:keys [source target width mode center]}]
+  [ctx {:keys [source target width mode center r-inner]}]
   (if (and (sequential? source) (>= (count source) 4)
            (sequential? target) (>= (count target) 4))
-    (quad-ribbon-d ctx source target mode center)
+    (quad-ribbon-d ctx source target mode center r-inner)
     (straight-ribbon-d ctx source target width)))
 
 (defn bezier-path-d

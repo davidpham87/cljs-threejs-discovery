@@ -21,7 +21,7 @@
 (defn make-ir
   "Constructs a canonical open Plot IR envelope map."
   ([id kind marks] (make-ir id kind marks {}))
-  ([id kind marks {:keys [width height depth axes meta]
+  ([id kind marks {:keys [width height depth axes meta aspect]
                    :or {width 1.0 height 1.0 depth 0.0}}]
    (cond-> {:ir/id id
             :ir/kind kind
@@ -29,6 +29,7 @@
             :ir/height (double height)
             :ir/depth (double depth)
             :ir/marks (vec marks)}
+     aspect (assoc :ir/aspect aspect)
      axes (assoc :ir/axes axes)
      meta (assoc :ir/meta meta))))
 

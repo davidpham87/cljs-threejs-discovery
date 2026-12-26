@@ -294,13 +294,19 @@
 (defmethod render-mark :default [_ _] nil)
 
 (defn- build-svg-ctx
-  [opts]
+  [plot-ir opts]
   (let [w (max 0.0 (sp/safe-num (:width opts) 800))
         h (max 0.0 (sp/safe-num (:height opts) 500))
-        pad (max 0.0 (sp/safe-num (:padding opts) 32))]
+        pad (max 0.0 (sp/safe-num (:padding opts) 32))
+        raw-w (max 1.0 (- w (* 2.0 pad)))
+        raw-h (max 1.0 (- h (* 2.0 pad)))
+        sq? (= :square (:ir/aspect plot-ir))
+        iw (if sq? (min raw-w raw-h) raw-w)
+        ih (if sq? (min raw-w raw-h) raw-h)]
     {:width w :height h :pad pad
-     :inner-w (max 1.0 (- w (* 2.0 pad)))
-     :inner-h (max 1.0 (- h (* 2.0 pad)))
+     :pad-x (+ pad (* 0.5 (- raw-w iw)))
+     :pad-y (+ pad (* 0.5 (- raw-h ih)))
+     :inner-w iw :inner-h ih
      :y-flip? (boolean (:y-flip? opts))}))
 
 (defn- svg-root-attrs
@@ -317,7 +323,7 @@
   "Renders a canonical Plot IR map into pure SVG Hiccup."
   ([plot-ir] (render-ir plot-ir {}))
   ([plot-ir {:keys [background title desc] :as opts}]
-   (let [ctx (build-svg-ctx opts)
+   (let [ctx (build-svg-ctx plot-ir opts)
          eff-title (or title (get-in plot-ir [:ir/meta :title]))
          eff-desc (or desc (get-in plot-ir [:ir/meta :desc]))
          root [:svg (svg-root-attrs plot-ir ctx)]
