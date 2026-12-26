@@ -1,6 +1,7 @@
 {:source-paths ["src" "test"]
  :dependencies [[reagent "1.2.0"]
-                [applied-science/js-interop "0.4.2"]]
+                [applied-science/js-interop "0.4.2"]
+                [org.clojure/test.check "1.1.1"]]
  :builds {:app {:target :browser
                 :output-dir "public/js"
                 :asset-path "js"
@@ -10,6 +11,17 @@
                 :modules {:app {:entries [discovery.core]
                                 :init-fn discovery.core/init!}}
                 :devtools {:after-load discovery.core/mount-root}}
+          :sketchbook {:target :browser
+                       :output-dir "public/js/sketchbook"
+                       :asset-path "js/sketchbook"
+                       :js-options {:entry-keys ["module" "browser" "main"]}
+                       :compiler-options {:infer-externs :auto
+                                          :output-feature-set :es2020}
+                       :modules {:sketchbook
+                                 {:entries [discovery.sketchbook.app]
+                                  :init-fn discovery.sketchbook.app/init!}}
+                       :devtools
+                       {:after-load discovery.sketchbook.app/mount-root}}
           :test {:target :node-test
                  :output-to "target/test.js"
                  :ns-regexp "^discovery\\..*-test$"}}

@@ -1850,5 +1850,75 @@
     margin: 0;
     font-weight: 600;
   }
+
+  .sketch-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .sketch-summary {
+    margin: 0.35rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+
+  .sketch-check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-block: 0.75rem 0.45rem;
+  }
+
+  .sketch-check-row h2 {
+    margin: 0;
+  }
+
+  .sketch-pill {
+    margin: 0 0 0.55rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sketch-pill.is-pass {
+    background: rgba(16, 185, 129, 0.16);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+
+  .sketch-pill.is-fail {
+    background: rgba(244, 63, 94, 0.16);
+    color: #f43f5e;
+    border: 1px solid rgba(244, 63, 94, 0.35);
+  }
+
+  .sketch-code {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt, rgba(15, 23, 42, 0.45));
+    font-size: 0.74rem;
+    line-height: 1.45;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .sketch-details {
+    margin-top: 0.65rem;
+  }
+
+  .sketch-details summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+  }
 }
 

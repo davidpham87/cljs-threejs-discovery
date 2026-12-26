@@ -95,6 +95,7 @@
   [lesson paused? mode]
   [:div.header-actions
    [mode-toggle-btns mode]
+   [:a.action-btn.sketch-link {:href "sketchbook.html"} "Sketchbook"]
    (when (= mode :lessons)
      [:<>
       [hdr-btn {:aria-pressed paused?
@@ -116,7 +117,7 @@
    [:div.studio-brand
     [:h1 "CLJS × Three.js Discovery Studio"]
     [:span (if (= mode :ir-blocks)
-             "Wave 1 Canonical Plot IR Blocks"
+             "Canonical Plot IR Blocks (20/20)"
              (str (:lesson/number lesson) ". " (:lesson/title lesson)))]]
    [header-actions lesson paused? mode]])
 
