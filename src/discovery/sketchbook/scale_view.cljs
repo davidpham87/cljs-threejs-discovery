@@ -229,6 +229,9 @@ void main() {
 (defn- graph-extra-stats
   [pkt]
   [:<>
+   (when (or (:scale/complexity-label pkt) (:scale/complexity pkt))
+     [:<> [:dt "Complexity"]
+      [:dd (or (:scale/complexity-label pkt) (str (:scale/complexity pkt)))]])
    (when (:scale/node-count pkt)
      [:<> [:dt "Nodes"] [:dd (str (:scale/node-count pkt))]])
    (when (:scale/edge-count pkt)

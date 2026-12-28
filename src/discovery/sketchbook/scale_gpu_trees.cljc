@@ -1,6 +1,6 @@
 (ns discovery.sketchbook.scale-gpu-trees
   "Pure .cljc test.check-seeded 5k/100k GPU graph generators for :tree,
-   :sequence, and :flowgraph with full node, edge, decision, and layer scale."
+   :sequence, and :flowgraph with n-scaled layers, lifelines, and decisions."
   (:require [discovery.color :as color]
             [discovery.platform :as p]
             [discovery.sketchbook.gen-helpers :as gh]))
@@ -10,6 +10,14 @@
 (defn- now-ms []
   #?(:cljs (if (exists? js/performance) (.now js/performance) (.now js/Date))
      :clj (/ (double (System/nanoTime)) 1e6)))
+
+(defn- scale-t
+  [n]
+  (gh/clamp (/ (- (p/log (max 1000.0 (double n))) (p/log 5000.0))
+               (- (p/log 100000.0) (p/log 5000.0)))
+            0.0 1.0))
+
+(defn- lerp-int [lo hi t] (long (p/round (+ lo (* t (- hi lo))))))
 
 (defn- tc-rate
   [preset-id seed lo hi]
@@ -39,11 +47,13 @@
 
 ;; --- 1. Tree (:balanced / :spine / :bushy) ----------------------------------
 
-(defn- tree-layers [preset-id n]
-  (case preset-id
-    :spine (if (>= n 50000) 180 60)
-    :bushy (if (>= n 50000) 20 10)
-    (max 4 (int (p/ceil (/ (p/log (inc (double n))) (p/log 2.0)))))))
+(defn- tree-layers
+  [preset-id n]
+  (let [t (scale-t n)]
+    (case preset-id
+      :spine (lerp-int 60 180 t)
+      :bushy (lerp-int 10 20 t)
+      (max 4 (int (p/ceil (/ (p/log (inc (double n))) (p/log 2.0))))))))
 
 (defn- tree-node-balanced
   [i layers]
@@ -57,7 +67,7 @@
     [(- (* 0.88 u) 0.44) (- 0.42 (* 0.84 v)) (* 0.12 (- v 0.5)) cr cg cb]))
 
 (defn- tree-node-spine
-  [i n layers u1]
+  [i n layers t u1]
   (let [spine-n (min (dec n) layers)]
     (if (< i spine-n)
       (let [v (/ (double i) (double (max 1 (dec spine-n))))
@@ -67,22 +77,24 @@
             anchor (mod k spine-n)
             side (if (even? k) 1.0 -1.0)
             hop (+ 1.0 (double (mod (quot k spine-n) 14)))
+            jit (/ 0.014 (+ 1.0 (* 0.7 t)))
             v (/ (double anchor) (double (max 1 (dec spine-n))))
             [cr cg cb] (color/viridis (min 1.0 (/ hop 14.0)))]
         [(* side (+ 0.03 (* 0.40 (/ hop 14.0))))
-         (+ (- 0.44 (* 0.88 v)) (* 0.015 (- u1 0.5)))
+         (+ (- 0.44 (* 0.88 v)) (* jit (- u1 0.5)))
          (* 0.06 side) cr cg cb]))))
 
 (defn- tree-node-bushy
-  [i n layers u1]
+  [i n layers t u1]
   (let [den (max 1.0 (p/log (inc (double n))))
         frac (/ (p/log (inc (double i))) den)
         lvl (if (zero? i) 0 (inc (min (dec layers)
                                       (int (* (dec layers) frac)))))
         r (* 0.45 (/ (double lvl) (double layers)))
         slots (max 1 (* 8 (inc lvl)))
+        jit (/ 0.05 (+ 1.0 (* 0.8 t)))
         a (+ (* p/two-pi (/ (double (mod i slots)) (double slots)))
-             (* 0.06 (- u1 0.5)))
+             (* jit (- u1 0.5)))
         [cr cg cb] (color/turbo (/ (double lvl) (double layers)))]
     [(* r (p/cos a)) (* r (p/sin a))
      (* 0.14 (- (/ (double lvl) (double layers)) 0.5)) cr cg cb]))
@@ -99,21 +111,22 @@
     (quot (dec i) 2)))
 
 (defn- tree-node-xyz
-  [preset-id i n layers u1]
+  [preset-id i n layers t u1]
   (case preset-id
-    :spine (tree-node-spine i n layers u1)
-    :bushy (tree-node-bushy i n layers u1)
+    :spine (tree-node-spine i n layers t u1)
+    :bushy (tree-node-bushy i n layers t u1)
     (tree-node-balanced i layers)))
 
 #?(:cljs
    (defn- fill-tree-buffers!
-     [preset-id n layers seed npos ncol nsz epos ecol]
-     (let [pt-sz (if (>= n 50000) 0.008 0.012)]
+     [preset-id n layers t seed npos ncol nsz epos ecol]
+     (let [pt-sz (+ 0.011 (* -0.0042 t))]
        (loop [i 0 s (long seed)]
          (when (< i n)
            (let [s1 (lcg s)]
              (write-node! npos ncol nsz i
-                          (tree-node-xyz preset-id i n layers (unit s1)) pt-sz)
+                          (tree-node-xyz preset-id i n layers t (unit s1))
+                          pt-sz)
              (recur (inc i) s1))))
        (dotimes [e (dec n)]
          (let [child (inc e) par (tree-parent preset-id child n layers)]
@@ -121,37 +134,43 @@
 
 #?(:cljs
    (defn- gen-tree-cljs
-     [preset-id n layers seed t0]
-     (let [ne (dec n)
+     [preset-id n layers t seed t0]
+     (let [ne (dec n) lbl (str layers " layers")
            npos (js/Float32Array. (* 3 n)) ncol (js/Float32Array. (* 3 n))
            nsz (js/Float32Array. n)
            epos (js/Float32Array. (* 6 ne)) ecol (js/Float32Array. (* 6 ne))]
-       (fill-tree-buffers! preset-id n layers seed npos ncol nsz epos ecol)
+       (fill-tree-buffers! preset-id n layers t seed npos ncol nsz epos ecol)
        {:mode :gpu-graph :count n :node-count n :edge-count ne :layers layers
+        :complexity layers :complexity-label lbl
         :positions npos :colors ncol :sizes nsz
         :edge-positions epos :edge-colors ecol
         :gpu-bytes (+ (* 28 n) (* 48 ne)) :gen-ms (- (now-ms) t0)
-        :preset-tag (str (name preset-id) " · " layers " layers")})))
+        :preset-tag (str (name preset-id) " · " lbl)})))
 
 (defn gen-tree-buf
-  "Builds :gpu-graph buffers for :tree with full 5k/100k nodes & n-1 edges."
+  "Builds :gpu-graph buffers for :tree with n-scaled nodes, edges, and layers."
   [preset-id n seed]
   (let [cnt (max 4 (long n))
+        t (scale-t cnt)
         layers (tree-layers preset-id cnt)
+        lbl (str layers " layers")
         t0 (now-ms)]
-    #?(:cljs (gen-tree-cljs preset-id cnt layers seed t0)
+    #?(:cljs (gen-tree-cljs preset-id cnt layers t seed t0)
        :clj {:mode :gpu-graph :count cnt :node-count cnt :edge-count (dec cnt)
-             :layers layers :sample (tree-node-xyz preset-id 9 cnt layers 0.4)
+             :layers layers :complexity layers :complexity-label lbl
+             :sample (tree-node-xyz preset-id 9 cnt layers t 0.4)
              :gpu-bytes (+ (* 28 cnt) (* 48 (dec cnt)))
              :gen-ms (- (now-ms) t0)})))
 
 ;; --- 2. Sequence (:oauth / :retry / :fanout) --------------------------------
 
-(defn- seq-cols [preset-id n]
-  (case preset-id
-    :retry (if (>= n 50000) 8 5)
-    :fanout (if (>= n 50000) 16 8)
-    (if (>= n 50000) 10 6)))
+(defn- seq-cols
+  [preset-id n]
+  (let [t (scale-t n)]
+    (case preset-id
+      :retry (lerp-int 5 8 t)
+      :fanout (lerp-int 8 16 t)
+      (lerp-int 6 10 t))))
 
 (defn- seq-msg-pair
   [preset-id i cols u1 rate]
@@ -176,8 +195,8 @@
 
 #?(:cljs
    (defn- fill-seq-buffers!
-     [preset-id n cols seed rate npos ncol nsz epos ecol]
-     (let [pt-sz (if (>= n 50000) 0.007 0.011)]
+     [preset-id n cols t seed rate npos ncol nsz epos ecol]
+     (let [pt-sz (+ 0.010 (* -0.0038 t))]
        (loop [i 0 s (long seed) decs 0]
          (if (>= i n)
            decs
@@ -196,62 +215,68 @@
 
 #?(:cljs
    (defn- gen-sequence-cljs
-     [preset-id n cols seed rate t0]
-     (let [nn (* 2 n)
+     [preset-id n cols t seed rate t0]
+     (let [nn (* 2 n) lbl (str cols " lifelines")
            npos (js/Float32Array. (* 3 nn)) ncol (js/Float32Array. (* 3 nn))
            nsz (js/Float32Array. nn)
            epos (js/Float32Array. (* 6 n)) ecol (js/Float32Array. (* 6 n))
-           decs (fill-seq-buffers! preset-id n cols seed rate
+           decs (fill-seq-buffers! preset-id n cols t seed rate
                                    npos ncol nsz epos ecol)]
        {:mode :gpu-graph :count n :node-count nn :edge-count n
-        :layers cols :decision-count decs
-        :positions npos :colors ncol :sizes nsz
+        :layers cols :complexity cols :complexity-label lbl
+        :decision-count decs :positions npos :colors ncol :sizes nsz
         :edge-positions epos :edge-colors ecol
         :gpu-bytes (+ (* 28 nn) (* 48 n)) :gen-ms (- (now-ms) t0)
-        :preset-tag (str (name preset-id) " · " cols " lifelines")})))
+        :preset-tag (str (name preset-id) " · " lbl)})))
 
 (defn gen-sequence-buf
-  "Builds :gpu-graph buffers for :sequence with 5k/100k messages & lifelines."
+  "Builds :gpu-graph buffers for :sequence with n-scaled messages & lifelines."
   [preset-id n seed]
   (let [cnt (max 4 (long n))
+        t (scale-t cnt)
         cols (seq-cols preset-id cnt)
+        lbl (str cols " lifelines")
         rate (tc-rate preset-id seed 0.18 0.36)
         t0 (now-ms)]
-    #?(:cljs (gen-sequence-cljs preset-id cnt cols seed rate t0)
+    #?(:cljs (gen-sequence-cljs preset-id cnt cols t seed rate t0)
        :clj {:mode :gpu-graph :count cnt :node-count (* 2 cnt) :edge-count cnt
-             :layers cols :decision-count (long (* cnt rate))
+             :layers cols :complexity cols :complexity-label lbl
+             :decision-count (long (* cnt rate))
              :sample (seq-msg-pair preset-id 7 cols 0.2 rate)
              :gpu-bytes (+ (* 28 (* 2 cnt)) (* 48 cnt))
              :gen-ms (- (now-ms) t0)})))
 
 ;; --- 3. Flowgraph (:cicd / :swimlane / :decision) ---------------------------
 
-(defn- flow-layers [preset-id n]
-  (case preset-id
-    :swimlane (if (>= n 50000) 8 4)
-    :decision (max 4 (int (p/ceil (/ (p/log (inc (double n))) (p/log 2.0)))))
-    (if (>= n 50000) 18 10)))
+(defn- flow-layers
+  [preset-id n]
+  (let [t (scale-t n)]
+    (case preset-id
+      :swimlane (lerp-int 4 8 t)
+      :decision (max 4 (int (p/ceil (/ (p/log (inc (double n))) (p/log 2.0)))))
+      (lerp-int 10 18 t))))
 
 (defn- flow-node-swimlane
-  [i n layers u1]
+  [i n layers t u1]
   (let [lane (mod i layers)
         col-t (/ (double (quot i layers)) (double (max 1 (quot n layers))))
         dec? (zero? (mod i 5))
+        jit (/ 0.036 (+ 1.0 (* 0.8 t)))
         [cr cg cb] (if dec? [0.98 0.72 0.14]
                        (color/hex->rgb (color/category-color lane)))]
     [(- (* 0.88 col-t) 0.44)
      (+ (- (* 0.82 (/ (double lane) (double (max 1 (dec layers))))) 0.41)
-        (* 0.04 (- u1 0.5)))
+        (* jit (- u1 0.5)))
      (if dec? 0.09 (* 0.04 lane)) cr cg cb dec?]))
 
 (defn- flow-node-xyz
-  [preset-id i n layers u1]
+  [preset-id i n layers t u1]
   (case preset-id
     :decision (let [[x y z] (tree-node-balanced i layers)
                     dec? (< i (quot n 2))
                     [cr cg cb] (if dec? [0.98 0.72 0.14] [0.22 0.80 0.62])]
                 [x y (if dec? 0.08 z) cr cg cb dec?])
-    :swimlane (flow-node-swimlane i n layers u1)
+    :swimlane (flow-node-swimlane i n layers t u1)
     (let [stage (mod i layers)
           row-t (/ (double (quot i layers)) (double (max 1 (quot n layers))))
           dec? (zero? (mod i 4))
@@ -278,12 +303,13 @@
 
 #?(:cljs
    (defn- fill-flow-nodes!
-     [preset-id n layers seed pt-sz npos ncol nsz]
+     [preset-id n layers t seed pt-sz npos ncol nsz]
      (loop [i 0 s (long seed) dc 0]
        (if (>= i n)
          dc
          (let [s1 (lcg s)
-               [x y z r g b d?] (flow-node-xyz preset-id i n layers (unit s1))]
+               [x y z r g b d?] (flow-node-xyz preset-id i n layers t
+                                               (unit s1))]
            (write-node! npos ncol nsz i [x y z r g b]
                         (if d? (* 1.35 pt-sz) pt-sz))
            (recur (inc i) s1 (if d? (inc dc) dc)))))))
@@ -298,32 +324,44 @@
            (write-edge! npos epos ecol e a b rgb)
            (recur (inc e) s1))))))
 
+(defn- flow-label
+  [preset-id layers]
+  (case preset-id
+    :swimlane (str layers " lanes")
+    :decision (str layers " decision depths")
+    (str layers " stages")))
+
 #?(:cljs
    (defn- gen-flow-cljs
-     [preset-id n layers seed rate t0]
-     (let [ne (dec n) pt-sz (if (>= n 50000) 0.008 0.012)
+     [preset-id n layers t seed rate t0]
+     (let [ne (dec n) pt-sz (+ 0.011 (* -0.0042 t))
+           lbl (flow-label preset-id layers)
            npos (js/Float32Array. (* 3 n)) ncol (js/Float32Array. (* 3 n))
            nsz (js/Float32Array. n)
            epos (js/Float32Array. (* 6 ne)) ecol (js/Float32Array. (* 6 ne))
-           decs (fill-flow-nodes! preset-id n layers seed pt-sz npos ncol nsz)]
+           decs (fill-flow-nodes! preset-id n layers t seed pt-sz
+                                  npos ncol nsz)]
        (fill-flow-edges! preset-id ne layers seed rate npos epos ecol)
        {:mode :gpu-graph :count n :node-count n :edge-count ne
-        :layers layers :decision-count decs
-        :positions npos :colors ncol :sizes nsz
+        :layers layers :complexity layers :complexity-label lbl
+        :decision-count decs :positions npos :colors ncol :sizes nsz
         :edge-positions epos :edge-colors ecol
         :gpu-bytes (+ (* 28 n) (* 48 ne)) :gen-ms (- (now-ms) t0)
-        :preset-tag (str (name preset-id) " · " decs " decisions")})))
+        :preset-tag (str (name preset-id) " · " lbl " · " decs " decisions")})))
 
 (defn gen-flow-buf
-  "Builds :gpu-graph buffers for :flowgraph with 5k/100k nodes & decisions."
+  "Builds :gpu-graph buffers for :flowgraph with n-scaled stages & decisions."
   [preset-id n seed]
   (let [cnt (max 4 (long n))
+        t (scale-t cnt)
         layers (flow-layers preset-id cnt)
+        lbl (flow-label preset-id layers)
         rate (tc-rate preset-id seed 0.14 0.30)
         t0 (now-ms)]
-    #?(:cljs (gen-flow-cljs preset-id cnt layers seed rate t0)
+    #?(:cljs (gen-flow-cljs preset-id cnt layers t seed rate t0)
        :clj {:mode :gpu-graph :count cnt :node-count cnt :edge-count (dec cnt)
-             :layers layers :decision-count (quot cnt 2)
-             :sample (flow-node-xyz preset-id 7 cnt layers rate)
+             :layers layers :complexity layers :complexity-label lbl
+             :decision-count (quot cnt 2)
+             :sample (flow-node-xyz preset-id 7 cnt layers t rate)
              :gpu-bytes (+ (* 28 cnt) (* 48 (dec cnt)))
              :gen-ms (- (now-ms) t0)})))

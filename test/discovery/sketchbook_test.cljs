@@ -87,7 +87,10 @@
   (when arr
     (let [n (alength arr)
           step (max 1 (quot n 16))]
-      (mapv #(aget arr %) (range 0 n step)))))
+      (mapv (fn [idx]
+              (let [base (* idx step)]
+                (aget arr (min (dec n) (+ base (mod idx 3))))))
+            (range 16)))))
 
 (defn- packet-signature
   [pkt]
@@ -126,7 +129,7 @@
           (str "Expected 3 distinct 5k structures for " bid " " pids)))))
 
 (deftest tree-sequence-flow-and-radial-layers-scale-test
-  (testing "tree/sequence/flowgraph/graphs scale nodes, edges, decisions & layers"
+  (testing "tree/sequence/flowgraph/graphs scale nodes, edges & layers"
     (doseq [bid [:tree :sequence :flowgraph :d3graph :elasticgraph :radialgraph]
             :let [p5 (sgen/generate-scaled bid nil :5k 42 {})
                   p100 (sgen/generate-scaled bid nil :100k 42 {})]]
@@ -145,6 +148,26 @@
       (is (= 24 (:scale/layers rad100)))
       (is (> (:scale/layers tr100) (:scale/layers tr5)))
       (is (> (:scale/decision-count fl100) (:scale/decision-count fl5) 2000)))))
+
+(deftest complexity-grows-monotonically-with-sample-size-test
+  (testing "every block x preset grows structural complexity from 5k to 100k"
+    (doseq [bid bcat/block-ids
+            preset (skcat/presets-for bid)
+            :let [pid (:preset/id preset)
+                  p5 (sgen/generate-scaled bid pid :5k 42 {})
+                  p100 (sgen/generate-scaled bid pid :100k 42 {})]]
+      (is (pos? (or (:scale/complexity p5) 0))
+          (str "Missing 5k complexity for " bid " " pid))
+      (is (> (:scale/complexity p100) (:scale/complexity p5))
+          (str "Complexity must grow 5k->100k for " bid " " pid
+               " (" (:scale/complexity p5) " vs " (:scale/complexity p100) ")"))
+      (is (string? (:scale/complexity-label p100))
+          (str "Missing complexity label for " bid " " pid))
+      (when (= :ir-agg (:scale/render-mode p5))
+        (is (> (ir/ir-mark-count (:scale/ir p100))
+               (ir/ir-mark-count (:scale/ir p5)))
+            (str "Aggregated IR mark count should grow 5k->100k for "
+                 bid " " pid))))))
 
 (deftest sketchbook-usage-snippet-test
   (testing "usage snippets reference block, preset, seed, and engine"

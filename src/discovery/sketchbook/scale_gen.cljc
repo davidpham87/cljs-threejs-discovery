@@ -46,6 +46,8 @@
     {:scale/id scale-id :scale/block-id block-id
      :scale/preset-id pid :scale/seed (long seed)
      :scale/raw-count (:raw-count agg) :scale/render-mode :ir-agg
+     :scale/complexity (:complexity agg)
+     :scale/complexity-label (:complexity-label agg)
      :scale/gen-ms (:gen-ms agg) :scale/summary (:detail agg)
      :scale/gpu-bytes 0 :scale/data (:data agg) :scale/ir plot-ir}))
 
@@ -70,6 +72,8 @@
      :scale/raw-count (:count buf) :scale/render-mode mode
      :scale/node-count (:node-count buf) :scale/edge-count (:edge-count buf)
      :scale/layers (:layers buf) :scale/decision-count (:decision-count buf)
+     :scale/complexity (:complexity buf)
+     :scale/complexity-label (:complexity-label buf)
      :scale/gen-ms (:gen-ms buf) :scale/gpu-bytes (:gpu-bytes buf)
      :scale/summary (str (:count buf) " " (name block-id) " · "
                          (or (:preset-tag buf) (name pid))
